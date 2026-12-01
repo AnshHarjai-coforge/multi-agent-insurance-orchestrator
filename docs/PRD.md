@@ -459,7 +459,6 @@ The shapes follow real-world sources (researched 2026-12-01), simplified to one 
 {
   "application_id": "APP-1004",
   "submitted_at": "2026-11-02T14:05:00Z",
-  "product": "personal_auto",
   "applicant": {"first_name": "Jordan", "last_name": "Reyes", "date_of_birth": "1991-06-03",
                 "license_number": "RE447192", "license_state": "OH", "date_first_licensed": "2008-07-21",
                 "address": {"street": "12 Elm St", "city": "Columbus", "state": "OH", "zip": "43215"}},
@@ -476,19 +475,20 @@ The shapes follow real-world sources (researched 2026-12-01), simplified to one 
 **MVR** (keyed by license number + state)
 
 ```json
-{"record_id": "MVR-OH-RE447192", "source_type": "mvr", "report_date": "2026-11-02",
- "subject": {"license_number": "RE447192", "license_state": "OH", "full_name": "REYES, JORDAN", "date_of_birth": "1991-06-03"},
- "license": {"license_class": "D", "status": "VALID", "expiration_date": "2028-06-03", "suspension": null},
+{"record_id": "MVR-OH-RE447192", "report_date": "2026-11-02",
+ "license_number": "RE447192", "license_state": "OH", "full_name": "REYES, JORDAN", "date_of_birth": "1991-06-03",
+ "license_class": "D", "license_status": "VALID", "license_expiration_date": "2028-06-03",
+ "suspension_type": null, "suspension_reason": null,
  "violations": []}
 ```
 
-A violation entry: `{"violation_date": "2025-01-10", "conviction_date": "2025-02-21", "acd_code": "A21", "description": "DUI - ALCOHOL", "state_points": 6}`. A suspended license carries `"suspension": {"suspension_type": "DRIVING", "reason": "DUI conviction", "effective_date": "...", "reinstatement_eligible_date": "..."}`, where the type is `DRIVING` or `ADMINISTRATIVE` (for example unpaid fines).
+A violation entry: `{"violation_date": "2025-01-10", "conviction_date": "2025-02-21", "acd_code": "A21", "description": "DUI - ALCOHOL", "state_points": 6}`. A suspended license has `"license_status": "SUSPENDED"`, `"suspension_type": "DRIVING"` and a `suspension_reason`, where the type is `DRIVING` or `ADMINISTRATIVE` (for example unpaid fines).
 
 **Claims history** (keyed by license number + date of birth)
 
 ```json
-{"record_id": "CLM-88213", "source_type": "claims", "report_date": "2026-11-02", "lookback_years": 7,
- "subject": {"license_number": "RE447192", "date_of_birth": "1991-06-03", "full_name": "REYES, JORDAN"},
+{"record_id": "CLM-88213", "report_date": "2026-11-02",
+ "license_number": "RE447192", "date_of_birth": "1991-06-03", "full_name": "REYES, JORDAN",
  "claims": [{"claim_number": "C-5521", "date_of_loss": "2025-09-14", "claim_type": "CO", "fault": "AF",
              "amount_paid": 6840, "status": "C", "subject_role": "VEHICLE_OPERATOR", "vin": "1HGCV1F37LA012345"}]}
 ```
@@ -498,14 +498,14 @@ Claim types: CO collision, CP comprehensive, GL glass, BI bodily injury, PD prop
 **Vehicle registry** (keyed by VIN) and **territory** (keyed by ZIP)
 
 ```json
-{"record_id": "VEH-1HGCV1F37LA012345", "source_type": "vehicle", "vin": "1HGCV1F37LA012345",
+{"record_id": "VEH-1HGCV1F37LA012345", "vin": "1HGCV1F37LA012345",
  "model_year": 2020, "make": "HONDA", "model": "ACCORD", "trim": "LX", "body_class": "Sedan/Saloon",
  "engine_hp": 192, "fuel_type": "Gasoline", "ncap_overall_rating": 5, "theft_index": 120,
- "registration": {"state": "OH", "zip": "43215"}}
+ "registered_state": "OH", "registered_zip": "43215"}
 ```
 
 ```json
-{"record_id": "TER-43215", "source_type": "territory", "zip": "43215", "state": "OH",
+{"record_id": "TER-43215", "zip": "43215", "state": "OH",
  "territory_code": "OH-012", "relativity": 1.12, "risk_tier": "MEDIUM"}
 ```
 
@@ -569,7 +569,7 @@ id = "K-LICENSE-REVOKED"   # also: license suspended for driving; DUI within 60 
 id = "F-LICENSE-SUSPENDED-ADMIN"   # also: license expired
 ```
 
-The file also holds the lookback windows, the major and DUI violation codes, the at-fault claim codes, the minimum paid amount for a claim to count, the intake field lists and limits, the required sources, the severity of each conflict type and the gate switches. TOML is read with the standard library `tomllib`, so no extra dependency is needed, and comments can explain each illustrative rule. The hand-computed expected score, factors and gates for every scenario are in `data/synthetic/scenarios.json`.
+A `[history]` section holds the lookback windows, the major and DUI violation codes, the at-fault claim codes, the minimum paid amount for a claim to count and the 30-day lapse limit. Phase 2 adds the intake field lists and limits, the required sources, the severity of each conflict type and the gate switches, when the code that uses them is built. TOML is read with the standard library `tomllib`, so no extra dependency is needed, and comments can explain each illustrative rule. The hand-computed expected score, factors and gates for every scenario are in `data/synthetic/scenarios.json`.
 
 ---
 
