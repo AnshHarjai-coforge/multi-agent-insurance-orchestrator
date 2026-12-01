@@ -36,7 +36,7 @@
 | Repo layout | `scripts/` (thin runnable entry points) + `src/` (all code, as sub-packages) + `src/config.py` (`Settings` class) | Your requested layout. Scripts contain no business logic: they read flags, call `src`, and print results. |
 | Configuration | `Settings` class with defaults in `src/config.py`. `.env` overrides the defaults, and real environment variables override `.env` (used for CI secrets). | One place to change any parameter quickly. Secrets never have defaults in code. |
 | Design principles | **KISS first.** Decouple at a few named seams (P.3). Add an interface only where two real implementations exist today. | Every line stays explainable, and components can still be swapped. |
-| Tooling | Python 3.13 (pinned through uv; your machine has 3.15), `uv`, `ruff` (lint + format), `mypy`, `pytest`, GitHub Actions | Fast, lockfile-based and standard. Ruff is configured so it does not push idiomatic rewrites. |
+| Tooling | Python 3.12 (pinned through uv; your machine has 3.15), `uv`, `ruff` (lint + format), `mypy`, `pytest`, GitHub Actions | Fast, lockfile-based and standard. Ruff is configured so it does not push idiomatic rewrites. |
 
 ## Working agreements (from you)
 
@@ -802,7 +802,7 @@ multi-agent-insurance-orchestrator/
 ├── README.md                     # extended: setup, how to run each script, demo, architecture links
 ├── pyproject.toml                # dependencies + ruff/mypy/pytest settings; uv installs src/ as a package
 ├── uv.lock
-├── .python-version               # 3.13 (uv downloads it if missing)
+├── .python-version               # 3.12 (uv downloads it if missing)
 ├── .env.example                  # every overridable setting, documented, no secrets
 ├── .gitignore                    # + data/runtime/
 ├── .github/workflows/ci.yml      # format · lint · types · tests · pipeline smoke
@@ -1028,7 +1028,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | R11 | Fully automated DENY | **Decided: allowed** (your choice), only with verified evidence and no REFER gate; flagged as illustrative. A policy switch `allow_automated_deny=false` can still force REFER |
 | R12 | Auth method | Default API key (`ANTHROPIC_FOUNDRY_API_KEY` + `ANTHROPIC_FOUNDRY_RESOURCE`); Entra ID supported through an optional `azure-identity` extra (`AUTH_MODE=entra_id` in `.env`) |
 | R13 | Library versions drift | Resolve and lock in Phase 0; verify GitHub Action versions at that time |
-| R14 | Your machine has Python 3.15, and some libraries may not publish 3.15 builds yet | Pin 3.13 in `.python-version`; uv downloads it automatically; CI uses the same version |
+| R14 | Your machine has Python 3.15, and some libraries may not publish 3.15 builds yet | Pin 3.12 in `.python-version`; uv downloads it automatically; CI uses the same version |
 | R15 | KISS vs. framework concepts: LangGraph, Pydantic and LangSmith bring patterns you will need to explain | Kept to the minimum set listed in P.4 rule 6, each commented where it is used, and covered in the end-of-phase walkthroughs |
 | R16 | The spending cap (M.5) relies on the case store, which arrives in Phase 5. Live calls in Phases 3–4 (smoke test, `run_agent.py`) happen before it exists, and timed-out attempts have no usage to count (R7) | **Open: to decide before Phase 3.** Until then, those calls run only with the owner's approval each time, and their cost is read from Azure Cost Management |
 
