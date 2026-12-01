@@ -51,7 +51,6 @@ def minimal_raw_application() -> dict:
     return {
         "application_id": "APP-9001",
         "submitted_at": "2026-11-02T14:05:00Z",
-        "product": "personal_auto",
         "applicant": {},
         "vehicle": {},
     }

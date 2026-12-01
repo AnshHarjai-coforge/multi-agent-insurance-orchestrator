@@ -1,7 +1,6 @@
 [
   {
     "record_id": "VEH-4T1C11AK8NU612345",
-    "source_type": "vehicle",
     "vin": "4T1C11AK8NU612345",
     "model_year": 2022,
     "make": "TOYOTA",
@@ -12,14 +11,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 5,
     "theft_index": 85,
-    "registration": {
-      "state": "OH",
-      "zip": "43017"
-    }
+    "registered_state": "OH",
+    "registered_zip": "43017"
   },
   {
     "record_id": "VEH-1G1FH1R75K0118842",
-    "source_type": "vehicle",
     "vin": "1G1FH1R75K0118842",
     "model_year": 2019,
     "make": "CHEVROLET",
@@ -30,14 +26,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 5,
     "theft_index": 310,
-    "registration": {
-      "state": "OH",
-      "zip": "44105"
-    }
+    "registered_state": "OH",
+    "registered_zip": "44105"
   },
   {
     "record_id": "VEH-3N1AB7APXGY254871",
-    "source_type": "vehicle",
     "vin": "3N1AB7APXGY254871",
     "model_year": 2016,
     "make": "NISSAN",
@@ -48,14 +41,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 4,
     "theft_index": 95,
-    "registration": {
-      "state": "OH",
-      "zip": "43215"
-    }
+    "registered_state": "OH",
+    "registered_zip": "43215"
   },
   {
     "record_id": "VEH-1HGCV1F37LA012345",
-    "source_type": "vehicle",
     "vin": "1HGCV1F37LA012345",
     "model_year": 2020,
     "make": "HONDA",
@@ -66,14 +56,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 5,
     "theft_index": 120,
-    "registration": {
-      "state": "OH",
-      "zip": "43215"
-    }
+    "registered_state": "OH",
+    "registered_zip": "43215"
   },
   {
     "record_id": "VEH-JM3KFBCM9M0377120",
-    "source_type": "vehicle",
     "vin": "JM3KFBCM9M0377120",
     "model_year": 2021,
     "make": "MAZDA",
@@ -84,14 +71,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 5,
     "theft_index": 60,
-    "registration": {
-      "state": "AZ",
-      "zip": "85281"
-    }
+    "registered_state": "AZ",
+    "registered_zip": "85281"
   },
   {
     "record_id": "VEH-3KPFL4A73JE198330",
-    "source_type": "vehicle",
     "vin": "3KPFL4A73JE198330",
     "model_year": 2018,
     "make": "KIA",
@@ -102,14 +86,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 4,
     "theft_index": 260,
-    "registration": {
-      "state": "OH",
-      "zip": "43230"
-    }
+    "registered_state": "OH",
+    "registered_zip": "43230"
   },
   {
     "record_id": "VEH-4S4BTANC4M3152209",
-    "source_type": "vehicle",
     "vin": "4S4BTANC4M3152209",
     "model_year": 2021,
     "make": "SUBARU",
@@ -120,14 +101,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 5,
     "theft_index": 45,
-    "registration": {
-      "state": "OH",
-      "zip": "43204"
-    }
+    "registered_state": "OH",
+    "registered_zip": "43204"
   },
   {
     "record_id": "VEH-1G11C5SL6FF203117",
-    "source_type": "vehicle",
     "vin": "1G11C5SL6FF203117",
     "model_year": 2015,
     "make": "CHEVROLET",
@@ -138,14 +116,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 5,
     "theft_index": 90,
-    "registration": {
-      "state": "OH",
-      "zip": "43017"
-    }
+    "registered_state": "OH",
+    "registered_zip": "43017"
   },
   {
     "record_id": "VEH-JTDKARFU8K3081562",
-    "source_type": "vehicle",
     "vin": "JTDKARFU8K3081562",
     "model_year": 2019,
     "make": "TOYOTA",
@@ -156,14 +131,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 4,
     "theft_index": 70,
-    "registration": {
-      "state": "OH",
-      "zip": "43215"
-    }
+    "registered_state": "OH",
+    "registered_zip": "43215"
   },
   {
     "record_id": "VEH-1N4AL3AP7HC143908",
-    "source_type": "vehicle",
     "vin": "1N4AL3AP7HC143908",
     "model_year": 2017,
     "make": "NISSAN",
@@ -174,14 +146,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 4,
     "theft_index": 130,
-    "registration": {
-      "state": "OH",
-      "zip": "44105"
-    }
+    "registered_state": "OH",
+    "registered_zip": "44105"
   },
   {
     "record_id": "VEH-5XYP6DHC2NG264017",
-    "source_type": "vehicle",
     "vin": "5XYP6DHC2NG264017",
     "model_year": 2022,
     "make": "KIA",
@@ -192,14 +161,11 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 5,
     "theft_index": 70,
-    "registration": {
-      "state": "OH",
-      "zip": "44105"
-    }
+    "registered_state": "OH",
+    "registered_zip": "44105"
   },
   {
     "record_id": "VEH-1FTEW1E54LF330981",
-    "source_type": "vehicle",
     "vin": "1FTEW1E54LF330981",
     "model_year": 2020,
     "make": "FORD",
@@ -210,9 +176,7 @@
     "fuel_type": "Gasoline",
     "ncap_overall_rating": 4,
     "theft_index": 110,
-    "registration": {
-      "state": "OH",
-      "zip": "45202"
-    }
+    "registered_state": "OH",
+    "registered_zip": "45202"
   }
 ]

@@ -1,28 +1,36 @@
 """Records from the four outside data sources that Enrichment looks up.
 
-Each shape follows its real-world counterpart, simplified:
+The four main record classes (one per source file in data/synthetic/sources/):
 
-- MVR: the state motor vehicle report, with AAMVA ACD violation codes.
-- Claims: a C.L.U.E.-style claims history covering 7 years.
-- Vehicle: an NHTSA-style VIN decode with a crash-test rating and a theft index.
-- Territory: a ZIP code's rating territory and relativity.
+1. MvrRecord        the state driving record, found by license number + state
+2. ClaimsRecord     the claims history, found by license number + date of birth
+3. VehicleRecord    the vehicle registry entry, found by VIN
+4. TerritoryRecord  the area risk for a ZIP code, found by ZIP
+
+Every other class in this file is a small piece of one of those four: a list of
+allowed values, or one entry in a list (a violation, a claim). Each section below
+starts with its pieces and ends with its main record class.
 """
 
 from datetime import date
 from enum import StrEnum
-from typing import Literal
 
 from pydantic import BaseModel
 
 
 class SourceType(StrEnum):
-    """Where a piece of evidence comes from: the application or one of the sources."""
+    """The four sources, plus the application itself, as places evidence comes from."""
 
     APPLICATION = "application"
     MVR = "mvr"
     CLAIMS = "claims"
     VEHICLE = "vehicle"
     TERRITORY = "territory"
+
+
+# ---------------------------------------------------------------------------------
+# 1. Driving record (MVR)
+# ---------------------------------------------------------------------------------
 
 
 class LicenseStatus(StrEnum):
@@ -43,33 +51,6 @@ class SuspensionType(StrEnum):
     ADMINISTRATIVE = "ADMINISTRATIVE"
 
 
-class MvrSubject(BaseModel):
-    """The driver the MVR belongs to."""
-
-    license_number: str
-    license_state: str
-    full_name: str
-    date_of_birth: date
-
-
-class Suspension(BaseModel):
-    """Details of a current license suspension."""
-
-    suspension_type: SuspensionType
-    reason: str
-    effective_date: date
-    reinstatement_eligible_date: date | None
-
-
-class LicenseInfo(BaseModel):
-    """The license itself: class, status and any suspension."""
-
-    license_class: str
-    status: LicenseStatus
-    expiration_date: date
-    suspension: Suspension | None
-
-
 class Violation(BaseModel):
     """One conviction on the driving record."""
 
@@ -83,15 +64,26 @@ class Violation(BaseModel):
 
 
 class MvrRecord(BaseModel):
-    """A motor vehicle report, found by license number and state."""
+    """MAIN RECORD 1: a state driving record, found by license number and state."""
 
     record_id: str
-    # A fixed value, so a record placed in the wrong file is rejected on load.
-    source_type: Literal["mvr"]
     report_date: date
-    subject: MvrSubject
-    license: LicenseInfo
+    license_number: str
+    license_state: str
+    full_name: str
+    date_of_birth: date
+    license_class: str
+    license_status: LicenseStatus
+    license_expiration_date: date
+    # Both None unless the license is suspended.
+    suspension_type: SuspensionType | None
+    suspension_reason: str | None
     violations: list[Violation]
+
+
+# ---------------------------------------------------------------------------------
+# 2. Claims history
+# ---------------------------------------------------------------------------------
 
 
 class ClaimType(StrEnum):
@@ -130,14 +122,6 @@ class SubjectRole(StrEnum):
     VEHICLE_OPERATOR = "VEHICLE_OPERATOR"
 
 
-class ClaimsSubject(BaseModel):
-    """The person the claims history belongs to."""
-
-    license_number: str
-    date_of_birth: date
-    full_name: str
-
-
 class Claim(BaseModel):
     """One claim in the claims history. Amounts are whole US dollars."""
 
@@ -152,30 +136,26 @@ class Claim(BaseModel):
 
 
 class ClaimsRecord(BaseModel):
-    """A claims history report, found by license number and date of birth."""
+    """MAIN RECORD 2: a claims history, found by license number and date of birth."""
 
     record_id: str
-    # A fixed value, so a record placed in the wrong file is rejected on load.
-    source_type: Literal["claims"]
     report_date: date
-    lookback_years: int
-    subject: ClaimsSubject
+    license_number: str
+    date_of_birth: date
+    full_name: str
+    # Covers the last 7 years; an empty list means "found, no claims".
     claims: list[Claim]
 
 
-class Registration(BaseModel):
-    """Where the vehicle is registered."""
-
-    state: str
-    zip: str
+# ---------------------------------------------------------------------------------
+# 3. Vehicle registry
+# ---------------------------------------------------------------------------------
 
 
 class VehicleRecord(BaseModel):
-    """A vehicle registry entry and VIN decode, found by VIN."""
+    """MAIN RECORD 3: a vehicle registry entry and VIN decode, found by VIN."""
 
     record_id: str
-    # A fixed value, so a record placed in the wrong file is rejected on load.
-    source_type: Literal["vehicle"]
     vin: str
     model_year: int
     make: str
@@ -188,7 +168,13 @@ class VehicleRecord(BaseModel):
     ncap_overall_rating: int | None
     # Theft claims compared with the average vehicle, where 100 is average.
     theft_index: int
-    registration: Registration
+    registered_state: str
+    registered_zip: str
+
+
+# ---------------------------------------------------------------------------------
+# 4. Territory (area risk)
+# ---------------------------------------------------------------------------------
 
 
 class RiskTier(StrEnum):
@@ -200,11 +186,9 @@ class RiskTier(StrEnum):
 
 
 class TerritoryRecord(BaseModel):
-    """A rating territory, found by ZIP code. This is shared reference data."""
+    """MAIN RECORD 4: a rating territory, found by ZIP code. Shared reference data."""
 
     record_id: str
-    # A fixed value, so a record placed in the wrong file is rejected on load.
-    source_type: Literal["territory"]
     zip: str
     state: str
     territory_code: str

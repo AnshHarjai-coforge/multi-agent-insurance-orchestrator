@@ -82,14 +82,13 @@ class Disclosures(BaseModel):
 class RawApplication(BaseModel):
     """A submitted application, checked only for structure.
 
-    The identity fields, the timestamp and the two main sections are required:
+    The application ID, the timestamp and the two main sections are required:
     without them there is no case to work on. Everything else may be missing or
     nonsensical; Intake finds and reports those problems.
     """
 
     application_id: str
     submitted_at: datetime
-    product: str
     applicant: RawApplicant
     vehicle: RawVehicle
     coverage_requested: CoverageRequested | None = None
@@ -127,7 +126,6 @@ class NormalizedApplication(BaseModel):
 
     application_id: str
     submitted_at: datetime
-    product: str
     applicant: NormalizedApplicant
     vehicle: NormalizedVehicle
     coverage_requested: CoverageRequested | None

@@ -16,25 +16,16 @@ def suspended_mvr_payload() -> dict:
     """Return an MVR payload for a license suspended after a DUI."""
     return {
         "record_id": "MVR-OH-TS551908",
-        "source_type": "mvr",
         "report_date": "2026-11-02",
-        "subject": {
-            "license_number": "TS551908",
-            "license_state": "OH",
-            "full_name": "SAMPLE, TEST",
-            "date_of_birth": "1992-07-19",
-        },
-        "license": {
-            "license_class": "D",
-            "status": "SUSPENDED",
-            "expiration_date": "2028-07-19",
-            "suspension": {
-                "suspension_type": "DRIVING",
-                "reason": "DUI conviction",
-                "effective_date": "2025-03-01",
-                "reinstatement_eligible_date": "2027-03-01",
-            },
-        },
+        "license_number": "TS551908",
+        "license_state": "OH",
+        "full_name": "SAMPLE, TEST",
+        "date_of_birth": "1992-07-19",
+        "license_class": "D",
+        "license_status": "SUSPENDED",
+        "license_expiration_date": "2028-07-19",
+        "suspension_type": "DRIVING",
+        "suspension_reason": "DUI conviction",
         "violations": [
             {
                 "violation_date": "2025-01-10",
@@ -51,14 +42,10 @@ def claims_payload(fault: str) -> dict:
     """Return a claims history payload with one collision claim."""
     return {
         "record_id": "CLM-90001",
-        "source_type": "claims",
         "report_date": "2026-11-02",
-        "lookback_years": 7,
-        "subject": {
-            "license_number": "TS551908",
-            "date_of_birth": "1992-07-19",
-            "full_name": "SAMPLE, TEST",
-        },
+        "license_number": "TS551908",
+        "date_of_birth": "1992-07-19",
+        "full_name": "SAMPLE, TEST",
         "claims": [
             {
                 "claim_number": "C-0001",
@@ -79,13 +66,12 @@ def test_mvr_record_with_driving_suspension_validates():
 
     record = MvrRecord.model_validate(payload)
 
-    assert record.license.suspension is not None
-    assert record.license.suspension.suspension_type == SuspensionType.DRIVING
+    assert record.suspension_type == SuspensionType.DRIVING
 
 
 def test_mvr_record_rejects_unknown_license_status():
     payload = suspended_mvr_payload()
-    payload["license"]["status"] = "PAUSED"
+    payload["license_status"] = "PAUSED"
 
     with pytest.raises(ValidationError):
         MvrRecord.model_validate(payload)
@@ -114,17 +100,9 @@ def test_claims_record_rejects_yes_no_fault():
         ClaimsRecord.model_validate(payload)
 
 
-def test_record_in_wrong_file_is_rejected_by_source_type():
-    payload = claims_payload("AF")
-
-    with pytest.raises(ValidationError):
-        MvrRecord.model_validate(payload)
-
-
 def test_territory_record_rejects_unknown_tier():
     payload = {
         "record_id": "TER-43215",
-        "source_type": "territory",
         "zip": "43215",
         "state": "OH",
         "territory_code": "OH-012",

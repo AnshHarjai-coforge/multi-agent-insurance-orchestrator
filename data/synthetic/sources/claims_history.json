@@ -1,26 +1,18 @@
 [
   {
     "record_id": "CLM-10288",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "XC209114",
-      "date_of_birth": "1979-04-18",
-      "full_name": "CHEN, MARGARET"
-    },
+    "license_number": "XC209114",
+    "date_of_birth": "1979-04-18",
+    "full_name": "CHEN, MARGARET",
     "claims": []
   },
   {
     "record_id": "CLM-20417",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "TB774520",
-      "date_of_birth": "2005-08-09",
-      "full_name": "BROOKS, TYLER"
-    },
+    "license_number": "TB774520",
+    "date_of_birth": "2005-08-09",
+    "full_name": "BROOKS, TYLER",
     "claims": [
       {
         "claim_number": "C-7730",
@@ -36,14 +28,10 @@
   },
   {
     "record_id": "CLM-88213",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "RE447192",
-      "date_of_birth": "1991-06-03",
-      "full_name": "REYES, JORDAN"
-    },
+    "license_number": "RE447192",
+    "date_of_birth": "1991-06-03",
+    "full_name": "REYES, JORDAN",
     "claims": [
       {
         "claim_number": "C-5521",
@@ -59,26 +47,18 @@
   },
   {
     "record_id": "CLM-40551",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "RK563018",
-      "date_of_birth": "1986-09-30",
-      "full_name": "KIM, RACHEL"
-    },
+    "license_number": "RK563018",
+    "date_of_birth": "1986-09-30",
+    "full_name": "KIM, RACHEL",
     "claims": []
   },
   {
     "record_id": "CLM-31175",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "RW118306",
-      "date_of_birth": "1974-03-11",
-      "full_name": "WALSH, ROBERT"
-    },
+    "license_number": "RW118306",
+    "date_of_birth": "1974-03-11",
+    "full_name": "WALSH, ROBERT",
     "claims": [
       {
         "claim_number": "C-4410",
@@ -94,50 +74,34 @@
   },
   {
     "record_id": "CLM-61734",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "MH551908",
-      "date_of_birth": "1992-07-19",
-      "full_name": "HILL, MARCUS"
-    },
+    "license_number": "MH551908",
+    "date_of_birth": "1992-07-19",
+    "full_name": "HILL, MARCUS",
     "claims": []
   },
   {
     "record_id": "CLM-72290",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "SA884213",
-      "date_of_birth": "1995-12-05",
-      "full_name": "ALVAREZ, SOFIA"
-    },
+    "license_number": "SA884213",
+    "date_of_birth": "1995-12-05",
+    "full_name": "ALVAREZ, SOFIA",
     "claims": []
   },
   {
     "record_id": "CLM-83346",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "KT920447",
-      "date_of_birth": "2003-05-14",
-      "full_name": "TRAN, KEVIN"
-    },
+    "license_number": "KT920447",
+    "date_of_birth": "2003-05-14",
+    "full_name": "TRAN, KEVIN",
     "claims": []
   },
   {
     "record_id": "CLM-55902",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "EF337160",
-      "date_of_birth": "1988-02-27",
-      "full_name": "FOSTER, EMILY"
-    },
+    "license_number": "EF337160",
+    "date_of_birth": "1988-02-27",
+    "full_name": "FOSTER, EMILY",
     "claims": [
       {
         "claim_number": "C-2981",
@@ -153,14 +117,10 @@
   },
   {
     "record_id": "CLM-77420",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "RE447192",
-      "date_of_birth": "1985-11-30",
-      "full_name": "REYES, JOSE"
-    },
+    "license_number": "RE447192",
+    "date_of_birth": "1985-11-30",
+    "full_name": "REYES, JOSE",
     "claims": [
       {
         "claim_number": "C-6604",
@@ -186,14 +146,10 @@
   },
   {
     "record_id": "CLM-60318",
-    "source_type": "claims",
     "report_date": "2026-11-02",
-    "lookback_years": 7,
-    "subject": {
-      "license_number": "PL730055",
-      "date_of_birth": "1968-12-14",
-      "full_name": "LANE, PATRICIA"
-    },
+    "license_number": "PL730055",
+    "date_of_birth": "1968-12-14",
+    "full_name": "LANE, PATRICIA",
     "claims": [
       {
         "claim_number": "C-3307",
