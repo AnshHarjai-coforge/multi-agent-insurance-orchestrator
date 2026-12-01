@@ -1,0 +1,76 @@
+"""Every tunable parameter of the application, with its default, in one place."""
+
+from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The repo root, so the env file and data paths work from whichever folder a script
+# is started in.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    """All tunable parameters.
+
+    Edit the defaults here. A value in the project's env file replaces a default,
+    and a real environment variable replaces both. Variable names are the field
+    names in capitals, for example FOUNDRY_DEPLOYMENT.
+    """
+
+    # pydantic-settings reads the env file and the environment and lets them replace
+    # these defaults. Its built-in order is: environment variable, then env file,
+    # then the default written here.
+    model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
+
+    # LLM
+    # "foundry" or "fake" (fake = no network, used by CI)
+    llm_mode: str = "foundry"
+    # The Foundry deployment name, passed to the SDK as `model`.
+    foundry_deployment: str = "claude-opus-5"
+    # "api_key" or "entra_id"
+    auth_mode: str = "api_key"
+    # These two names match the variables the Anthropic SDK documents for Foundry.
+    anthropic_foundry_resource: str = ""
+    # Secret: set it in the env file, never here.
+    anthropic_foundry_api_key: SecretStr | None = None
+    llm_timeout_seconds: float = 90.0
+    llm_max_tokens: int = 16000
+    effort_intake: str = "low"
+    effort_enrichment: str = "low"
+    effort_risk_scoring: str = "medium"
+    effort_recommendation: str = "medium"
+
+    # Retry-then-escalate
+    max_attempts: int = 3
+    retry_initial_seconds: float = 1.0
+
+    # Batch runs; kept low so a batch stays inside the Foundry rate limits.
+    batch_concurrency: int = 2
+
+    # Prices in USD per million tokens for Claude Opus 5.
+    # Source: platform.claude.com/docs/en/about-claude/pricing (checked 2026-11-30)
+    price_input_per_mtok: float = 5.00
+    price_output_per_mtok: float = 25.00
+    price_cache_write_per_mtok: float = 6.25
+    price_cache_read_per_mtok: float = 0.50
+    # US Data Zone deployments are billed above the standard prices.
+    us_data_zone: bool = False
+    us_data_zone_price_multiplier: float = 1.1
+
+    # Paths
+    policy_path: Path = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
+    synthetic_data_dir: Path = PROJECT_ROOT / "data/synthetic"
+    database_path: Path = PROJECT_ROOT / "data/runtime/underwriting.sqlite"
+    log_path: Path = PROJECT_ROOT / "data/runtime/app.log"
+
+    # Tracing
+    langsmith_tracing: bool = False
+    langsmith_project: str = "underwriting-pipeline"
+    # Secret: set it in the env file, never here.
+    langsmith_api_key: SecretStr | None = None
+
+
+def load_settings() -> Settings:
+    """Create the settings once at program start; callers pass them down explicitly."""
+    return Settings()

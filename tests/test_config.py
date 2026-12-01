@@ -1,0 +1,66 @@
+from pathlib import Path
+
+import pytest
+
+from src.config import PROJECT_ROOT, Settings
+
+pytestmark = pytest.mark.unit
+
+
+def clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove every Settings variable from the environment so only test inputs count."""
+    for field_name in Settings.model_fields:
+        monkeypatch.delenv(field_name.upper(), raising=False)
+
+
+def write_env_file(folder: Path, text: str) -> Path:
+    """Write a temporary env file and return its path."""
+    env_file = folder / "test.env"
+    env_file.write_text(text)
+    return env_file
+
+
+def test_defaults_load_when_no_env_file(monkeypatch):
+    clear_settings_env(monkeypatch)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.foundry_deployment == "claude-opus-5"
+    assert settings.max_attempts == 3
+
+
+def test_env_file_overrides_default(monkeypatch, tmp_path):
+    clear_settings_env(monkeypatch)
+    env_file = write_env_file(tmp_path, "FOUNDRY_DEPLOYMENT=from-env-file\n")
+
+    settings = Settings(_env_file=env_file)
+
+    assert settings.foundry_deployment == "from-env-file"
+
+
+def test_environment_variable_overrides_env_file(monkeypatch, tmp_path):
+    clear_settings_env(monkeypatch)
+    env_file = write_env_file(tmp_path, "FOUNDRY_DEPLOYMENT=from-env-file\n")
+    monkeypatch.setenv("FOUNDRY_DEPLOYMENT", "from-environment")
+
+    settings = Settings(_env_file=env_file)
+
+    assert settings.foundry_deployment == "from-environment"
+
+
+def test_secrets_default_to_none(monkeypatch):
+    clear_settings_env(monkeypatch)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.anthropic_foundry_api_key is None
+    assert settings.langsmith_api_key is None
+
+
+def test_default_paths_are_under_project_root(monkeypatch):
+    clear_settings_env(monkeypatch)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.policy_path.is_relative_to(PROJECT_ROOT)
+    assert settings.database_path.is_relative_to(PROJECT_ROOT)
