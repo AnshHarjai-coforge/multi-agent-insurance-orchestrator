@@ -1,0 +1,62 @@
+[project]
+name = "multi-agent-insurance-orchestrator"
+version = "0.1.0"
+description = "Evidence-based multi-agent underwriting pipeline (lab project)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14"]
+build-backend = "uv_build"
+
+# Install the top-level `src` folder itself as the package, so code imports `from src.config import ...`.
+[tool.uv.build-backend]
+module-name = "src"
+module-root = ""
+
+[tool.ruff]
+target-version = "py312"
+
+# Markdown is excluded because ruff would reformat code examples inside the docs,
+# and docs/PRD.md must stay an unchanged copy of the approved plan.
+[tool.ruff.format]
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+# C4, PERF, SIM and FURB are deliberately not enabled: they push comprehensions and idioms
+# that go against the plain-Python conventions in CLAUDE.md.
+select = ["E", "F", "W", "I", "B", "N", "UP", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[tool.mypy]
+python_version = "3.12"
+disallow_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "unit: fast test of one module in isolation",
+    "integration: several modules working together",
+    "failure: retry and escalation behaviour",
+    "evidence: evidence validation",
+    "e2e: full scenarios through the compiled graph",
+    "live: calls the real Foundry deployment (costs money, opt-in only)",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
