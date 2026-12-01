@@ -663,14 +663,14 @@ Captured fields:
 | Model | Input | Output | 5-minute cache write | Cache read |
 |---|---|---|---|---|
 | Claude Opus 5 (recommendation; fallback for the others) | $5.00 | $25.00 | $6.25 | $0.50 |
-| Claude Sonnet 5 (intake, enrichment, risk scoring; fallback for recommendation) | $2.00 | $10.00 | $2.50 | $0.10 (from your Foundry price list; the standard 0.1× ratio would give $0.20, so confirm before Phase 7) |
+| Claude Sonnet 5 (intake, enrichment, risk scoring; fallback for recommendation) | $2.00 | $10.00 | $2.50 | $0.20 |
 
 - Opus 5.5 and Sonnet 5.5 are not provisioned for this project.
 - Each call is priced by the deployment that answered it.
 
 - Foundry bills these standard rates through Azure in CCUs (1 CCU = $0.01).
 - US Data Zone deployments carry a 1.1× multiplier, which is a config flag.
-- Prices are fields of the `Settings` class in `src/config.py`, with the source URL and the as-of date (2026-11-30) in a comment, so `.env` can override them.
+- Prices are fields of the `Settings` class in `src/config.py`, with the source URL and the as-of date (2026-12-01) in a comment, so `.env` can override them.
 
 ### M.4 Report (`scripts/cost_report.py`) and analysis
 
@@ -940,7 +940,7 @@ class Settings(BaseSettings):
     retry_initial_seconds: float = 1.0
 
     # Prices in USD per million tokens, one set per model.
-    # Source: platform.claude.com/docs/en/about-claude/pricing (checked 2026-11-30)
+    # Source: platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-01)
     opus_price_input_per_mtok: float = 5.00
     opus_price_output_per_mtok: float = 25.00
     opus_price_cache_write_per_mtok: float = 6.25
@@ -948,7 +948,7 @@ class Settings(BaseSettings):
     sonnet_price_input_per_mtok: float = 2.00
     sonnet_price_output_per_mtok: float = 10.00
     sonnet_price_cache_write_per_mtok: float = 2.50
-    sonnet_price_cache_read_per_mtok: float = 0.10   # confirm (M.3)
+    sonnet_price_cache_read_per_mtok: float = 0.20
 
     # Project spending cap, checked against measured live spend (M.5)
     max_budget_usd: float = 350.0
@@ -968,7 +968,7 @@ def load_settings() -> Settings:
     return Settings()
 ```
 
-**Precedence, lowest to highest:** the default in `config.py`, then `.env`, then a real environment variable. Real environment variables are how GitHub Actions provides secrets and switches CI to `llm_mode=fake`. Variable names are the field names in capitals (for example `FOUNDRY_DEPLOYMENT=claude-opus-5-5`). The Foundry ones deliberately match the names the Anthropic SDK documents.
+**Precedence, lowest to highest:** the default in `config.py`, then `.env`, then a real environment variable. Real environment variables are how GitHub Actions provides secrets and switches CI to `llm_mode=fake`. Variable names are the field names in capitals (for example `OPUS_DEPLOYMENT=claude-opus-5`). The Foundry ones deliberately match the names the Anthropic SDK documents.
 
 ---
 
