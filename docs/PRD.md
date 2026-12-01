@@ -31,7 +31,7 @@
 | UI ↔ backend | Streamlit calls an in-process **case service module**. **No HTTP API in the baseline.** | A clean service boundary without running a second server. FastAPI is an optional adapter over the same functions. |
 | Event-driven | Append-only **case event log** in the baseline. The human-review loop, queue, worker and webhooks are optional add-ons. | Events belong at the system boundary (audit, status, human handoff). They are not used for agent-to-agent choreography, which would duplicate LangGraph. |
 | Observability | Two layers: **local structured trace** (authoritative, works in CI) + **LangSmith** (optional drill-down) | The rubric must not depend on a SaaS account. LangSmith adds the trace-tree UI. |
-| Cost | Our own pricing table (verified Opus 5 rates). Costs are pushed into LangSmith runs. | One source of truth. Measured and estimated figures are labelled separately. |
+| Cost | Our own pricing table (verified Opus 5 rates). Costs are pushed into LangSmith runs. A **$350 project spending cap** is enforced against the running total of measured live spend in SQLite (M.5). | One source of truth. Measured and estimated figures are labelled separately. The cap stops runaway spend, which Azure budget alerts only warn about. |
 | Repo layout | `scripts/` (thin runnable entry points) + `src/` (all code, as sub-packages) + `src/config.py` (`Settings` class) | Your requested layout. Scripts contain no business logic: they read flags, call `src`, and print results. |
 | Configuration | `Settings` class with defaults in `src/config.py`. `.env` overrides the defaults, and real environment variables override `.env` (used for CI secrets). | One place to change any parameter quickly. Secrets never have defaults in code. |
 | Design principles | **KISS first.** Decouple at a few named seams (P.3). Add an interface only where two real implementations exist today. | Every line stays explainable, and components can still be swapped. |
@@ -689,6 +689,19 @@ Captured fields:
 - **Batch note:** the Message Batches API (50% discount) is **not available on Foundry**, so batch runs at standard prices through our own `scripts/run_batch.py`.
 - **Output:** `docs/cost-latency-analysis.md`, containing the generated tables and the written conclusion.
 
+### M.5 Project spending cap (decided 2026-12-01)
+
+- **Cap:** `max_budget_usd = 350.0`, a `Settings` field (and a line in `.env.example`). The model stays Claude Opus 5, the only model the org has provisioned.
+- **Enforcement:** before each live case, the case service adds up the measured cost of every live LLM call recorded in the SQLite case store. If the total has reached the cap, it refuses to start the case with a clear error. Fake and replayed runs cost nothing and are not counted. A case that starts under the cap may finish slightly over it (one case at most, about $1 typically and $4.80 in the worst case).
+- **Where it lives:** in `src/service/`, because only the service and orchestration layers may read the case store (P.3). The LLM gateway stays unaware of budgets.
+- **Planning estimate behind the number:**
+  - about $0.40–0.45 per typical case (pessimistic ≈ $1)
+  - about $150 expected for the whole project: live smoke tests, prompt development, end-to-end runs, the cost and latency batch, and the eval runs
+  - about $300 pessimistic, plus a $50 margin
+  - replaced by measured figures after the Phase 3 live smoke test
+- **Eval harness sizing:** a full benchmark of all 13 scenarios (12 make LLM calls), each run 3 times, plus a 4-case quick check (SCN-01, SCN-02, SCN-04, SCN-11) for prompt iteration.
+- **Open item:** see R16.
+
 ---
 
 ## N. Reliability and failure handling
@@ -997,6 +1010,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | R13 | Library versions drift | Resolve and lock in Phase 0; verify GitHub Action versions at that time |
 | R14 | Your machine has Python 3.15, and some libraries may not publish 3.15 builds yet | Pin 3.13 in `.python-version`; uv downloads it automatically; CI uses the same version |
 | R15 | KISS vs. framework concepts: LangGraph, Pydantic and LangSmith bring patterns you will need to explain | Kept to the minimum set listed in P.4 rule 6, each commented where it is used, and covered in the end-of-phase walkthroughs |
+| R16 | The spending cap (M.5) relies on the case store, which arrives in Phase 5. Live calls in Phases 3–4 (smoke test, `run_agent.py`) happen before it exists, and timed-out attempts have no usage to count (R7) | **Open: to decide before Phase 3.** Until then, those calls run only with the owner's approval each time, and their cost is read from Azure Cost Management |
 
 ---
 
