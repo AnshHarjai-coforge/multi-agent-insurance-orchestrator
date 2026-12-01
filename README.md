@@ -32,6 +32,14 @@ This runs, in order, and stops at the first failure:
 
 These are the same steps CI runs (`.github/workflows/ci.yml`).
 
+## Checking the data
+
+```bash
+uv run python scripts/validate_data.py
+```
+
+This checks the synthetic dataset in `data/synthetic/` (applications, the four sources, the scenario catalogue and the deliberately broken files) and the policy file `data/policy/underwriting_policy.toml`. It prints every problem it finds and exits with 1 if there are any. Use `--data-dir` and `--policy` to check other files.
+
 ## Design docs
 
 - [PRD and implementation plan](docs/PRD.md)
