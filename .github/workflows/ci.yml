@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # CI never calls the real model and never sends traces: no secrets are needed.
+      LLM_MODE: fake
+      LANGSMITH_TRACING: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      # --locked fails if uv.lock is out of date, so CI tests exactly the locked versions.
+      # uv reads .python-version and installs that Python.
+      - run: uv sync --locked
+
+      - run: uv run python scripts/check.py
