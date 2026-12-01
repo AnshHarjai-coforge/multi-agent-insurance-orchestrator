@@ -12,15 +12,9 @@ from src.schemas.risk import RiskBand
 
 
 class FaultKind(StrEnum):
-    """The failures a fault plan can simulate."""
+    """The failures a fault plan can simulate. More kinds come with Phase 8."""
 
     TIMEOUT = "TIMEOUT"
-    RATE_LIMIT = "RATE_LIMIT"
-    UNAVAILABLE = "UNAVAILABLE"
-    OUTPUT_INVALID = "OUTPUT_INVALID"
-    REFUSAL = "REFUSAL"
-    CONFIGURATION = "CONFIGURATION"
-    SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
 
 
 class FaultPlan(BaseModel):
@@ -50,7 +44,6 @@ class ScenarioExpectation(BaseModel):
     band: RiskBand | None
     factors: list[ExpectedFactor]
     knockouts: list[str]
-    referrals: list[str]
     missing_inputs: list[str]
     gates: list[GateId]
     reason_codes: list[ReasonCode]

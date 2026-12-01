@@ -24,7 +24,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [],
         "reason_codes": [
@@ -82,7 +81,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [],
         "reason_codes": [
@@ -113,7 +111,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [
           "at_fault_accidents",
           "driver_age",
@@ -169,7 +166,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [
           "G3"
@@ -206,7 +202,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [
           "at_fault_accidents",
           "dui_convictions",
@@ -259,7 +254,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [
           "G5"
@@ -308,7 +302,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [],
         "reason_codes": [
@@ -339,7 +332,6 @@
         "band": null,
         "factors": [],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [],
         "reason_codes": [
@@ -363,7 +355,6 @@
         "band": null,
         "factors": [],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [],
         "reason_codes": [
@@ -400,7 +391,6 @@
           "K-LICENSE-SUSPENDED-DRIVING",
           "K-DUI-60M"
         ],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [
           "G8"
@@ -436,7 +426,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [
           "G7"
@@ -480,7 +469,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [
           "G6"
@@ -520,7 +508,6 @@
           }
         ],
         "knockouts": [],
-        "referrals": [],
         "missing_inputs": [],
         "gates": [
           "G3"
