@@ -35,7 +35,10 @@ Guidance for every Claude Code session in this repo. The design lives in `docs/P
   - no global mutable state
 - Framework patterns we can't avoid (Pydantic models, pydantic-settings, LangGraph reducers, `RetryPolicy` and `error_handler`, `Command`, `@traceable`) get a comment saying why they're there.
 - **Every tunable parameter is a `Settings` field with a default.**
-  - Precedence: the default, then `.env`, then a real environment variable.
+  - Where a value comes from, from lowest to highest priority (a higher one replaces a lower one):
+    1. the default written in the `Settings` class
+    2. the project's `.env` file (local only, gitignored)
+    3. a real environment variable (how CI sets values, and how you override one run: `LLM_MODE=fake uv run ...`)
   - Secrets have no default.
   - A new field also goes into `.env.example`.
 - **Ruff:** `E, F, W, I, B, N, UP, D`, Google docstrings, `D` exempt in `tests/`. Do not enable `C4`, `PERF`, `SIM` or `FURB`. **mypy:** `disallow_untyped_defs` on `src/`.
