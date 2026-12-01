@@ -25,27 +25,47 @@ def test_defaults_load_when_no_env_file(monkeypatch):
 
     settings = Settings(_env_file=None)
 
-    assert settings.foundry_deployment == "claude-opus-5"
+    assert settings.opus_deployment == "claude-opus-5"
+    assert settings.sonnet_deployment == "claude-sonnet-5"
     assert settings.max_attempts == 3
+
+
+def test_default_agent_models_follow_adr_0005(monkeypatch):
+    clear_settings_env(monkeypatch)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.model_intake == "sonnet"
+    assert settings.model_enrichment == "sonnet"
+    assert settings.model_risk_scoring == "sonnet"
+    assert settings.model_recommendation == "opus"
+
+
+def test_default_spending_cap_is_350_usd(monkeypatch):
+    clear_settings_env(monkeypatch)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.max_budget_usd == 350.0
 
 
 def test_env_file_overrides_default(monkeypatch, tmp_path):
     clear_settings_env(monkeypatch)
-    env_file = write_env_file(tmp_path, "FOUNDRY_DEPLOYMENT=from-env-file\n")
+    env_file = write_env_file(tmp_path, "OPUS_DEPLOYMENT=from-env-file\n")
 
     settings = Settings(_env_file=env_file)
 
-    assert settings.foundry_deployment == "from-env-file"
+    assert settings.opus_deployment == "from-env-file"
 
 
 def test_environment_variable_overrides_env_file(monkeypatch, tmp_path):
     clear_settings_env(monkeypatch)
-    env_file = write_env_file(tmp_path, "FOUNDRY_DEPLOYMENT=from-env-file\n")
-    monkeypatch.setenv("FOUNDRY_DEPLOYMENT", "from-environment")
+    env_file = write_env_file(tmp_path, "OPUS_DEPLOYMENT=from-env-file\n")
+    monkeypatch.setenv("OPUS_DEPLOYMENT", "from-environment")
 
     settings = Settings(_env_file=env_file)
 
-    assert settings.foundry_deployment == "from-environment"
+    assert settings.opus_deployment == "from-environment"
 
 
 def test_secrets_default_to_none(monkeypatch):

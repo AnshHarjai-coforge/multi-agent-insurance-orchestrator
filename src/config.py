@@ -15,7 +15,7 @@ class Settings(BaseSettings):
 
     Edit the defaults here. A value in the project's env file replaces a default,
     and a real environment variable replaces both. Variable names are the field
-    names in capitals, for example FOUNDRY_DEPLOYMENT.
+    names in capitals, for example OPUS_DEPLOYMENT.
     """
 
     # pydantic-settings reads the env file and the environment and lets them replace
@@ -26,8 +26,16 @@ class Settings(BaseSettings):
     # LLM
     # "foundry" or "fake" (fake = no network, used by CI)
     llm_mode: str = "foundry"
-    # The Foundry deployment name, passed to the SDK as `model`.
-    foundry_deployment: str = "claude-opus-5"
+    # The two Foundry deployment names, passed to the SDK as `model`.
+    opus_deployment: str = "claude-opus-5"
+    sonnet_deployment: str = "claude-sonnet-5"
+    # Each agent's primary model: "sonnet" or "opus". The last retry attempt uses
+    # the other model, so one slow or overloaded deployment does not fail a case
+    # (ADR-0005).
+    model_intake: str = "sonnet"
+    model_enrichment: str = "sonnet"
+    model_risk_scoring: str = "sonnet"
+    model_recommendation: str = "opus"
     # "api_key" or "entra_id"
     auth_mode: str = "api_key"
     # These two names match the variables the Anthropic SDK documents for Foundry.
@@ -48,15 +56,24 @@ class Settings(BaseSettings):
     # Batch runs; kept low so a batch stays inside the Foundry rate limits.
     batch_concurrency: int = 2
 
-    # Prices in USD per million tokens for Claude Opus 5.
-    # Source: platform.claude.com/docs/en/about-claude/pricing (checked 2026-11-30)
-    price_input_per_mtok: float = 5.00
-    price_output_per_mtok: float = 25.00
-    price_cache_write_per_mtok: float = 6.25
-    price_cache_read_per_mtok: float = 0.50
+    # Prices in USD per million tokens, one set per model, because each call is
+    # priced by the deployment that answered it. Cache writes are the 5-minute rate.
+    # Source: platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-01)
+    opus_price_input_per_mtok: float = 5.00
+    opus_price_output_per_mtok: float = 25.00
+    opus_price_cache_write_per_mtok: float = 6.25
+    opus_price_cache_read_per_mtok: float = 0.50
+    sonnet_price_input_per_mtok: float = 2.00
+    sonnet_price_output_per_mtok: float = 10.00
+    sonnet_price_cache_write_per_mtok: float = 2.50
+    sonnet_price_cache_read_per_mtok: float = 0.20
     # US Data Zone deployments are billed above the standard prices.
     us_data_zone: bool = False
     us_data_zone_price_multiplier: float = 1.1
+    # Project spending cap in USD. Live cases stop starting once the measured live
+    # spend recorded in the case store reaches it (PRD M.5). Sized as if every agent
+    # used Opus 5.
+    max_budget_usd: float = 350.0
 
     # Paths
     policy_path: Path = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
