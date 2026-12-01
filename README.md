@@ -39,3 +39,4 @@ These are the same steps CI runs (`.github/workflows/ci.yml`).
 - [ADR-0002: Orchestration and integration](docs/adr/0002-orchestration-and-integration.md)
 - [ADR-0003: Deterministic code vs the LLM](docs/adr/0003-deterministic-vs-llm.md)
 - [ADR-0004: Observability and cost measurement](docs/adr/0004-observability.md)
+- [ADR-0005: Model selection and fallback](docs/adr/0005-model-selection-and-fallback.md)

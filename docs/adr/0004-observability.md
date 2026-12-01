@@ -34,7 +34,7 @@ The lab requires a trace that shows, for every agent step, what it received, wha
 - outcome and error type
 - simulated and replayed flags
 
-**Cost** comes from our own price table, kept in `Settings` (Claude Opus 5: $5 input and $25 output per million tokens, as of 2026-11-30):
+**Cost** comes from our own price table, kept in `Settings` (Claude Opus 5: $5 input and $25 output per million tokens, as of 2026-11-30). Since [ADR-0005](0005-model-selection-and-fallback.md) there is one price set per model (Claude Sonnet 5: $2 and $10), and each call is priced by the deployment that answered it:
 
 `cost = (input×p_in + output×p_out + cache_write×p_cw + cache_read×p_cr) / 1,000,000`
 

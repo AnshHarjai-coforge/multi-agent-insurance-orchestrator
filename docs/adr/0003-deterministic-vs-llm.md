@@ -54,6 +54,7 @@ Anything that changes the score, the allowed outcomes, or whether evidence count
 
 - When Claude returns `stop_reason="refusal"`, the case escalates to REFER with reason `MODEL_REFUSAL` and is not retried.
 - We deliberately do **not** fall back to another model, even though the SDK documents a client-side fallback for Opus 5. Otherwise the decision-maker could change silently on a case, and the audit record would no longer reflect one consistent policy.
+- *Amended by [ADR-0005](0005-model-selection-and-fallback.md) (2026-12-01):* retryable failures such as timeouts and rate limits now fall back to the other model on the last attempt, and that attempt is recorded. Refusals are unchanged and still escalate.
 
 ## Consequences
 
