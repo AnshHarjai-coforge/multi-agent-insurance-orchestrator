@@ -1,10 +1,13 @@
-"""What the Risk scoring agent produces (F.3)."""
+"""What the Risk scoring agent produces (PRD F.3).
+
+Only the parts Python produces are here. The parts the LLM adds (the explanation
+of the score and the nuances the rules miss) come in Phase 4.
+"""
 
 from enum import StrEnum
 
 from pydantic import BaseModel
 
-from src.schemas.common import RejectedLlmItem
 from src.schemas.evidence import EvidenceRef, EvidenceStatus
 
 
@@ -26,7 +29,7 @@ class FactorDirection(StrEnum):
 class RiskFactor(BaseModel):
     """One scoring rule that applied, with its points and the evidence behind it."""
 
-    # A stable ID such as "RF-04", so the explanation can cite it.
+    # A stable ID such as "RF-04".
     factor_id: str
     # The policy rule, for example "R-ACCIDENT-AT-FAULT".
     rule_id: str
@@ -50,25 +53,8 @@ class EligibilityHit(BaseModel):
     evidence_status: EvidenceStatus
 
 
-class FactorCommentary(BaseModel):
-    """The LLM's comment on one factor."""
-
-    factor_id: str
-    commentary: str
-
-
-class Consideration(BaseModel):
-    """A nuance the rules miss, spotted by the LLM. It never changes the score."""
-
-    consideration_id: str
-    summary: str
-    evidence: list[EvidenceRef]
-    evidence_status: EvidenceStatus
-    warrants_human_review: bool
-
-
 class RiskAssessment(BaseModel):
-    """The score, how it was built, and the LLM's explanation of it."""
+    """The score and exactly how it was built."""
 
     score: int
     band: RiskBand
@@ -81,8 +67,3 @@ class RiskAssessment(BaseModel):
     # Scoring inputs we could not get. They are listed, never treated as zero risk.
     missing_inputs: list[str]
     policy_version: str
-    explanation: str
-    factor_commentary: list[FactorCommentary]
-    considerations: list[Consideration]
-    # For example commentary on a factor ID that does not exist.
-    rejected_llm_items: list[RejectedLlmItem]

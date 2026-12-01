@@ -1,12 +1,15 @@
-"""What the Intake agent produces (F.1)."""
+"""What the Intake agent produces (PRD F.1).
+
+Only the parts Python produces are here. The parts the LLM adds (facts read from
+the applicant's statement, clarification questions, a summary) come in Phase 4.
+"""
 
 from enum import StrEnum
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel
 
 from src.schemas.application import NormalizedApplication
-from src.schemas.common import Issue, RejectedLlmItem
-from src.schemas.evidence import EvidenceRef, EvidenceStatus
+from src.schemas.common import Fact, Issue
 
 
 class Processability(StrEnum):
@@ -20,49 +23,11 @@ class Processability(StrEnum):
     NONE = "NONE"
 
 
-class FactOrigin(StrEnum):
-    """Who produced a fact."""
-
-    # Read by Python from a structured field.
-    DETERMINISTIC = "DETERMINISTIC"
-    # Read by the LLM from the applicant's free-text statement.
-    INTERPRETED = "INTERPRETED"
-
-
-class LlmStatus(StrEnum):
-    """Whether the agent's LLM call ran."""
-
-    COMPLETED = "COMPLETED"
-    # Skipped on purpose, for example when the application is unusable.
-    SKIPPED = "SKIPPED"
-
-
-class ExtractedFact(BaseModel):
-    """One fact about the applicant, with the evidence behind it."""
-
-    # A stable ID such as "F-001", so later agents can cite it.
-    fact_id: str
-    # For example "driver_age" or "commercial_use_indicated".
-    name: str
-    value: JsonValue
-    origin: FactOrigin
-    # The LLM's own confidence from 0 to 1; None for deterministic facts.
-    confidence: float | None
-    evidence: list[EvidenceRef]
-    evidence_status: EvidenceStatus
-
-
 class IntakeResult(BaseModel):
-    """Everything Intake hands on: the cleaned application, facts and problems."""
+    """What Intake hands on: the cleaned application, its facts and its problems."""
 
     # None when nothing in the application was usable.
     application: NormalizedApplication | None
     processability: Processability
-    facts: list[ExtractedFact]
+    facts: list[Fact]
     issues: list[Issue]
-    clarification_questions: list[str]
-    rejected_llm_items: list[RejectedLlmItem]
-    llm_status: LlmStatus
-    # Why the LLM call was skipped; None when it ran.
-    llm_skip_reason: str | None
-    summary: str

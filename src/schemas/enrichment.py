@@ -1,11 +1,15 @@
-"""What the Enrichment agent produces (F.2)."""
+"""What the Enrichment agent produces (PRD F.2).
+
+Only the parts Python produces are here. The parts the LLM adds (findings, and
+explanations of conflicts and data gaps) come in Phase 4.
+"""
 
 from enum import StrEnum
 
 from pydantic import BaseModel, JsonValue
 
-from src.schemas.common import IssueSeverity
-from src.schemas.evidence import EvidenceRef, EvidenceReport, EvidenceStatus
+from src.schemas.common import Fact, IssueSeverity
+from src.schemas.evidence import EvidenceRef, EvidenceStatus
 from src.schemas.sources import SourceType
 
 
@@ -26,17 +30,6 @@ class Lookup(BaseModel):
     status: LookupStatus
     # The record found; None unless the status is HIT.
     record_id: str | None
-
-
-class RecordFact(BaseModel):
-    """A fact worked out from a source record, for example at_fault_accidents = 1."""
-
-    # A stable ID such as "R-003", so later agents can cite it.
-    fact_id: str
-    name: str
-    value: JsonValue
-    evidence: list[EvidenceRef]
-    evidence_status: EvidenceStatus
 
 
 class ConflictType(StrEnum):
@@ -68,10 +61,6 @@ class Conflict(BaseModel):
     # Evidence from both sides: the application field and the record field.
     evidence: list[EvidenceRef]
     evidence_status: EvidenceStatus
-    # The LLM's possible explanations; it can explain a conflict but never resolve it.
-    llm_explanation: str | None
-    # What a human underwriter should check, suggested by the LLM.
-    what_to_verify: list[str]
 
 
 class DataGap(BaseModel):
@@ -81,49 +70,15 @@ class DataGap(BaseModel):
     source_type: SourceType
     severity: IssueSeverity
     reason: str
-    # The LLM's view of what the gap means for the decision; None before the call.
-    impact: str | None
-
-
-class FindingDirection(StrEnum):
-    """Which way a finding pushes the risk."""
-
-    INCREASES = "INCREASES"
-    DECREASES = "DECREASES"
-    NEUTRAL = "NEUTRAL"
-    CONFLICT = "CONFLICT"
-
-
-class Materiality(StrEnum):
-    """How much a finding matters."""
-
-    HIGH = "HIGH"
-    MEDIUM = "MEDIUM"
-    LOW = "LOW"
-
-
-class Finding(BaseModel):
-    """An LLM observation about the records, accepted only with checked evidence."""
-
-    finding_id: str
-    category: str
-    summary: str
-    direction: FindingDirection
-    materiality: Materiality
-    evidence: list[EvidenceRef]
-    # A finding that is not VERIFIED is shown flagged and never feeds the score.
-    evidence_status: EvidenceStatus
 
 
 class EnrichmentResult(BaseModel):
-    """Everything Enrichment hands on: lookups, record snapshots, facts and problems."""
+    """What Enrichment hands on: lookups, record copies, facts and problems."""
 
     lookups: list[Lookup]
     # A copy of each record as it was when the decision was made, keyed by record
     # ID, so the case can be audited later even if the source changes.
     source_snapshots: dict[str, JsonValue]
-    record_facts: list[RecordFact]
+    record_facts: list[Fact]
     conflicts: list[Conflict]
     data_gaps: list[DataGap]
-    findings: list[Finding]
-    evidence_report: EvidenceReport

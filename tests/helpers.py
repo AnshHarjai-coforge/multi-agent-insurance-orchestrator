@@ -1,7 +1,7 @@
 """Small, explicit builders for test data. Each returns a fresh object every call."""
 
 from src.config import PROJECT_ROOT
-from src.schemas.common import AgentName, Issue, IssueSeverity, IssueType
+from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
     ConflictSeverity,
@@ -9,22 +9,9 @@ from src.schemas.enrichment import (
     EnrichmentResult,
     Lookup,
     LookupStatus,
-    RecordFact,
 )
-from src.schemas.evidence import (
-    EvidenceRef,
-    EvidenceReport,
-    EvidenceStatus,
-    RefStatus,
-    VerifiedEvidence,
-)
-from src.schemas.intake import (
-    ExtractedFact,
-    FactOrigin,
-    IntakeResult,
-    LlmStatus,
-    Processability,
-)
+from src.schemas.evidence import EvidenceRef, EvidenceStatus
+from src.schemas.intake import IntakeResult, Processability
 from src.schemas.recommendation import (
     DecisionEnvelope,
     GateId,
@@ -33,12 +20,7 @@ from src.schemas.recommendation import (
     ReasonCode,
     Recommendation,
 )
-from src.schemas.risk import (
-    FactorDirection,
-    RiskAssessment,
-    RiskBand,
-    RiskFactor,
-)
+from src.schemas.risk import FactorDirection, RiskAssessment, RiskBand, RiskFactor
 from src.schemas.sources import SourceType
 
 # Fixed paths into the repo, so tests never depend on a local .env file.
@@ -63,12 +45,10 @@ def make_evidence_ref() -> EvidenceRef:
 
 def make_intake_result() -> IntakeResult:
     """Return a PARTIAL intake result with one fact and one missing-field issue."""
-    fact = ExtractedFact(
+    fact = Fact(
         fact_id="F-001",
         name="annual_mileage",
         value=12000,
-        origin=FactOrigin.DETERMINISTIC,
-        confidence=None,
         evidence=[
             EvidenceRef(source_id="APP-9001", field_path="/vehicle/annual_mileage")
         ],
@@ -88,11 +68,6 @@ def make_intake_result() -> IntakeResult:
         processability=Processability.PARTIAL,
         facts=[fact],
         issues=[issue],
-        clarification_questions=["What is your date of birth?"],
-        rejected_llm_items=[],
-        llm_status=LlmStatus.COMPLETED,
-        llm_skip_reason=None,
-        summary="Date of birth missing.",
     )
 
 
@@ -104,7 +79,7 @@ def make_enrichment_result() -> EnrichmentResult:
         status=LookupStatus.HIT,
         record_id="CLM-88213",
     )
-    fact = RecordFact(
+    fact = Fact(
         fact_id="R-003",
         name="at_fault_accidents",
         value=1,
@@ -118,14 +93,6 @@ def make_enrichment_result() -> EnrichmentResult:
         description="Disclosed 0 accidents; claims history shows 1 at fault.",
         evidence=[make_evidence_ref()],
         evidence_status=EvidenceStatus.VERIFIED,
-        llm_explanation=None,
-        what_to_verify=[],
-    )
-    checked = VerifiedEvidence(
-        ref=make_evidence_ref(),
-        source_type=SourceType.CLAIMS,
-        status=RefStatus.VALID,
-        resolved_value="AF",
     )
     return EnrichmentResult(
         lookups=[lookup],
@@ -133,8 +100,6 @@ def make_enrichment_result() -> EnrichmentResult:
         record_facts=[fact],
         conflicts=[conflict],
         data_gaps=[],
-        findings=[],
-        evidence_report=EvidenceReport(checked=[checked]),
     )
 
 
@@ -159,10 +124,6 @@ def make_risk_assessment() -> RiskAssessment:
         referrals=[],
         missing_inputs=[],
         policy_version="2026.12-illustrative",
-        explanation="One at-fault accident adds 12 points.",
-        factor_commentary=[],
-        considerations=[],
-        rejected_llm_items=[],
     )
 
 
@@ -183,14 +144,5 @@ def make_recommendation() -> Recommendation:
     return Recommendation(
         outcome=Outcome.REFER,
         envelope=envelope,
-        llm_proposed_outcome=Outcome.APPROVE,
-        overridden=True,
-        override_reason="APPROVE is not allowed by the gates.",
-        rationale="An undisclosed at-fault accident needs a human look.",
-        key_factors=[],
-        cited_evidence=[],
-        unresolved_issues=["CF-01"],
-        limitations=[],
-        reviewer_checklist=["Ask the applicant about the 2025-09-14 collision."],
         reason_codes=[ReasonCode.MATERIAL_CONFLICT],
     )

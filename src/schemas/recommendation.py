@@ -1,10 +1,13 @@
-"""What the Recommendation agent produces (F.4)."""
+"""What the Recommendation agent produces (PRD F.4).
+
+Only the parts Python produces are here: the decision gates and the outcomes they
+allow. The parts the LLM adds (its proposed outcome, rationale, cited evidence and
+reviewer checklist) come in Phase 4.
+"""
 
 from enum import StrEnum
 
 from pydantic import BaseModel
-
-from src.schemas.evidence import EvidenceRef, EvidenceStatus, VerifiedEvidence
 
 
 class Outcome(StrEnum):
@@ -43,14 +46,9 @@ class ReasonCode(StrEnum):
     LICENSE_NEEDS_REVIEW = "LICENSE_NEEDS_REVIEW"
     APPROVE_BAND = "APPROVE_BAND"
     DENY_BAND = "DENY_BAND"
-    # APPROVE or DENY was proposed without verified evidence, so it became REFER.
-    EVIDENCE_INSUFFICIENT_FOR_DECISION = "EVIDENCE_INSUFFICIENT_FOR_DECISION"
-    # The policy switch allow_automated_deny is off, so DENY became REFER.
-    AUTOMATED_DENY_DISABLED = "AUTOMATED_DENY_DISABLED"
     # The escalation reasons: the case never reached a normal recommendation.
     PIPELINE_FAILURE = "PIPELINE_FAILURE"
     INVALID_APPLICATION = "INVALID_APPLICATION"
-    MODEL_REFUSAL = "MODEL_REFUSAL"
 
 
 class GateResult(BaseModel):
@@ -63,38 +61,18 @@ class GateResult(BaseModel):
 
 
 class DecisionEnvelope(BaseModel):
-    """The outcomes Python allows. The LLM must choose inside this set."""
+    """The outcomes Python allows. The LLM must later choose inside this set."""
 
     allowed_outcomes: list[Outcome]
-    # Used when the LLM proposes an outcome that is not allowed.
+    # The outcome used when no other choice is made, or the choice is not allowed.
     default_outcome: Outcome
     gate_results: list[GateResult]
     reason_codes: list[ReasonCode]
 
 
-class KeyFactor(BaseModel):
-    """A factor, finding or consideration the recommendation rests on."""
-
-    # The ID of the factor, finding or consideration, for example "RF-04".
-    ref_id: str
-    summary: str
-    evidence: list[EvidenceRef]
-    evidence_status: EvidenceStatus
-
-
 class Recommendation(BaseModel):
-    """The final system recommendation, with everything a human needs to review it."""
+    """The system recommendation and the gates behind it."""
 
     outcome: Outcome
     envelope: DecisionEnvelope
-    # What the LLM proposed before the checks; None if it never answered.
-    llm_proposed_outcome: Outcome | None
-    overridden: bool
-    override_reason: str | None
-    rationale: str
-    key_factors: list[KeyFactor]
-    cited_evidence: list[VerifiedEvidence]
-    unresolved_issues: list[str]
-    limitations: list[str]
-    reviewer_checklist: list[str]
     reason_codes: list[ReasonCode]
