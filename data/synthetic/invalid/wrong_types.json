@@ -1,0 +1,10 @@
+{
+  "application_id": "APP-9901",
+  "submitted_at": "2026-11-02T10:00:00Z",
+  "product": "personal_auto",
+  "applicant": "Jordan Reyes",
+  "vehicle": {
+    "vin": "1HGCV1F37LA012345",
+    "annual_mileage": "lots"
+  }
+}

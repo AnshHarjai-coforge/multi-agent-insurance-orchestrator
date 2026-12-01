@@ -1,0 +1,48 @@
+{
+  "application_id": "APP-1011",
+  "submitted_at": "2026-11-02T15:30:00Z",
+  "product": "personal_auto",
+  "applicant": {
+    "first_name": "Sofia",
+    "last_name": "Alvarez",
+    "date_of_birth": "1995-12-05",
+    "license_number": "SA884213",
+    "license_state": "OH",
+    "date_first_licensed": "2012-01-09",
+    "address": {
+      "street": "560 S High St",
+      "city": "Columbus",
+      "state": "OH",
+      "zip": "43215"
+    }
+  },
+  "vehicle": {
+    "vin": "JTDKARFU8K3081562",
+    "year": 2019,
+    "make": "Toyota",
+    "model": "Prius",
+    "primary_use": "commute",
+    "annual_mileage": 15000,
+    "garaging_zip": "43215"
+  },
+  "coverage_requested": {
+    "bodily_injury_per_person": 100000,
+    "bodily_injury_per_accident": 300000,
+    "property_damage": 100000,
+    "comprehensive_deductible": 500,
+    "collision_deductible": 500
+  },
+  "prior_insurance": {
+    "currently_insured": true,
+    "carrier": "Lakeshore Mutual",
+    "months_continuous": 36,
+    "lapse_days": 0
+  },
+  "disclosures": {
+    "accidents_5y": 0,
+    "violations_5y": 0,
+    "license_suspended_ever": false,
+    "dui_ever": false
+  },
+  "applicant_statement": "I use the car to commute during the week, and at weekends I drive for a rideshare app to earn some extra money."
+}

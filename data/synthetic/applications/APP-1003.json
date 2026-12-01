@@ -1,0 +1,48 @@
+{
+  "application_id": "APP-1003",
+  "submitted_at": "2026-11-02T10:05:00Z",
+  "product": "personal_auto",
+  "applicant": {
+    "first_name": "Priya",
+    "last_name": "Natarajan",
+    "date_of_birth": null,
+    "license_number": null,
+    "license_state": "OH",
+    "date_first_licensed": "2012-05-10",
+    "address": {
+      "street": "88 Hamlet St",
+      "city": "Columbus",
+      "state": "OH",
+      "zip": "43215"
+    }
+  },
+  "vehicle": {
+    "vin": "3N1AB7APXGY254871",
+    "year": 2016,
+    "make": "Nissan",
+    "model": "Sentra",
+    "primary_use": "commute",
+    "annual_mileage": 9000,
+    "garaging_zip": "43215"
+  },
+  "coverage_requested": {
+    "bodily_injury_per_person": 100000,
+    "bodily_injury_per_accident": 300000,
+    "property_damage": 100000,
+    "comprehensive_deductible": 500,
+    "collision_deductible": 500
+  },
+  "prior_insurance": {
+    "currently_insured": true,
+    "carrier": "Granite Auto Insurance",
+    "months_continuous": 24,
+    "lapse_days": 0
+  },
+  "disclosures": {
+    "accidents_5y": 0,
+    "violations_5y": 0,
+    "license_suspended_ever": false,
+    "dui_ever": false
+  },
+  "applicant_statement": "Just moved to Columbus for a new job and couldn't find my license while filling this out. I'll send the number later."
+}

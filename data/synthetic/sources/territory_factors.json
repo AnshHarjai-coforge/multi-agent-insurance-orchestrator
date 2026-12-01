@@ -1,0 +1,74 @@
+[
+  {
+    "record_id": "TER-43017",
+    "source_type": "territory",
+    "zip": "43017",
+    "state": "OH",
+    "territory_code": "OH-003",
+    "relativity": 0.88,
+    "risk_tier": "LOW"
+  },
+  {
+    "record_id": "TER-43204",
+    "source_type": "territory",
+    "zip": "43204",
+    "state": "OH",
+    "territory_code": "OH-014",
+    "relativity": 1.06,
+    "risk_tier": "MEDIUM"
+  },
+  {
+    "record_id": "TER-43215",
+    "source_type": "territory",
+    "zip": "43215",
+    "state": "OH",
+    "territory_code": "OH-012",
+    "relativity": 1.12,
+    "risk_tier": "MEDIUM"
+  },
+  {
+    "record_id": "TER-43230",
+    "source_type": "territory",
+    "zip": "43230",
+    "state": "OH",
+    "territory_code": "OH-009",
+    "relativity": 0.95,
+    "risk_tier": "LOW"
+  },
+  {
+    "record_id": "TER-44105",
+    "source_type": "territory",
+    "zip": "44105",
+    "state": "OH",
+    "territory_code": "OH-021",
+    "relativity": 1.34,
+    "risk_tier": "HIGH"
+  },
+  {
+    "record_id": "TER-44113",
+    "source_type": "territory",
+    "zip": "44113",
+    "state": "OH",
+    "territory_code": "OH-020",
+    "relativity": 1.24,
+    "risk_tier": "HIGH"
+  },
+  {
+    "record_id": "TER-45202",
+    "source_type": "territory",
+    "zip": "45202",
+    "state": "OH",
+    "territory_code": "OH-030",
+    "relativity": 1.15,
+    "risk_tier": "MEDIUM"
+  },
+  {
+    "record_id": "TER-85281",
+    "source_type": "territory",
+    "zip": "85281",
+    "state": "AZ",
+    "territory_code": "AZ-007",
+    "relativity": 0.94,
+    "risk_tier": "LOW"
+  }
+]

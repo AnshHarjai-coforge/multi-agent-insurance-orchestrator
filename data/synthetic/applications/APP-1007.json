@@ -1,0 +1,48 @@
+{
+  "application_id": "APP-1007",
+  "submitted_at": "2026-11-02T12:30:00Z",
+  "product": "personal_auto",
+  "applicant": {
+    "first_name": "Robert",
+    "last_name": "Walsh",
+    "date_of_birth": "1974-03-11",
+    "license_number": "RW118306",
+    "license_state": "OH",
+    "date_first_licensed": "1990-04-02",
+    "address": {
+      "street": "245 Hague Ave",
+      "city": "Columbus",
+      "state": "OH",
+      "zip": "43204"
+    }
+  },
+  "vehicle": {
+    "vin": "4S4BTANC4M3152209",
+    "year": 2021,
+    "make": "Subaru",
+    "model": "Outback",
+    "primary_use": "pleasure",
+    "annual_mileage": 8000,
+    "garaging_zip": "43204"
+  },
+  "coverage_requested": {
+    "bodily_injury_per_person": 250000,
+    "bodily_injury_per_accident": 500000,
+    "property_damage": 100000,
+    "comprehensive_deductible": 500,
+    "collision_deductible": 500
+  },
+  "prior_insurance": {
+    "currently_insured": true,
+    "carrier": "Granite Auto Insurance",
+    "months_continuous": 120,
+    "lapse_days": 0
+  },
+  "disclosures": {
+    "accidents_5y": 0,
+    "violations_5y": 1,
+    "license_suspended_ever": false,
+    "dui_ever": false
+  },
+  "applicant_statement": "Retired teacher. I drive to the gym and to see my grandkids. Hail damaged the car last year and insurance paid for it."
+}
