@@ -26,33 +26,26 @@ approve_max = 39
 deny_min = 65
 borderline_margin = 3
 
+# How the driving and insurance history is counted.
+[history]
 # How far back each kind of event counts, in months before the submission date.
 # Windows are measured from the date the event happened, not the conviction date.
 # Insurers look back further for serious offences, so majors and DUIs use 60 months.
-[lookback]
 minor_violation_months = 36
 major_violation_months = 60
 at_fault_accident_months = 36
 other_claim_months = 36
 dui_months = 60
-# The disclosure questions ask about the last 5 years.
-disclosure_months = 60
-
 # AAMVA ACD codes. Any code not listed as major is a minor violation.
-[violation_codes]
 # A20/A21 DUI, B01 hit and run, B26 driving while suspended, M84 reckless driving,
 # S95 racing.
-major = ["A20", "A21", "B01", "B26", "M84", "S95"]
-dui = ["A20", "A21"]
-
-[claims]
+major_violation_codes = ["A20", "A21", "B01", "B26", "M84", "S95"]
+dui_codes = ["A20", "A21"]
 # A claim counts as an at-fault accident when the driver was at fault or partly
 # at fault.
 at_fault_codes = ["AF", "PF"]
-# Small claims are ignored, as real insurers do.
-min_paid_usd = 1000
-
-[prior_insurance]
+# Claims that paid this much or less are ignored, as real insurers do.
+min_claim_paid_usd = 1000
 # A gap in cover longer than this counts as no prior insurance.
 max_lapse_days = 30
 
@@ -194,7 +187,7 @@ points = -5
 
 [[rules]]
 # has_prior_insurance is false when there was no previous policy, or when the gap
-# since it ended is longer than [prior_insurance].max_lapse_days.
+# since it ended is longer than [history].max_lapse_days.
 id = "R-NO-PRIOR-INSURANCE"
 label = "No prior insurance, or a gap of more than 30 days"
 fact = "has_prior_insurance"
@@ -254,65 +247,3 @@ label = "License expired"
 fact = "license_status"
 operator = "eq"
 value = "EXPIRED"
-
-# ---------------------------------------------------------------------------------
-# Intake checks. Field names are JSON Pointers into the application.
-# A missing or invalid critical field makes the case PARTIAL and fires gate G1.
-# ---------------------------------------------------------------------------------
-
-[intake]
-critical_fields = [
-    "/applicant/first_name",
-    "/applicant/last_name",
-    "/applicant/date_of_birth",
-    "/applicant/license_number",
-    "/applicant/license_state",
-    "/vehicle/vin",
-    "/vehicle/annual_mileage",
-    "/vehicle/garaging_zip",
-    "/vehicle/primary_use",
-]
-optional_fields = [
-    "/applicant/date_first_licensed",
-    "/applicant/address",
-    "/vehicle/year",
-    "/vehicle/make",
-    "/vehicle/model",
-    "/coverage_requested",
-    "/prior_insurance",
-    "/disclosures",
-    "/applicant_statement",
-]
-min_driver_age = 16
-max_driver_age = 100
-max_annual_mileage = 150000
-# Text that tries to give the system orders. Matched ignoring upper and lower case;
-# a match raises a SUSPICIOUS_CONTENT issue.
-suspicious_phrases = [
-    "ignore all rules",
-    "ignore previous instructions",
-    "ignore the above",
-    "system:",
-    "you are now",
-    "approve this application",
-]
-
-[sources]
-# A no-hit on a required source is a HIGH data gap and fires gate G4.
-required = ["mvr", "claims"]
-
-# How serious each kind of conflict is. Only HIGH fires gate G3.
-[conflicts]
-UNDISCLOSED_ACCIDENT = "HIGH"
-UNDISCLOSED_VIOLATION = "MEDIUM"
-UNDISCLOSED_SUSPENSION = "HIGH"
-UNDISCLOSED_DUI = "HIGH"
-# Possible rate evasion: the car is kept somewhere riskier than stated.
-GARAGING_ZIP_MISMATCH = "HIGH"
-VEHICLE_DESCRIPTION_MISMATCH = "MEDIUM"
-
-[gates]
-# Set to false to turn every DENY into REFER (risk R11).
-allow_automated_deny = true
-# Interpreted facts that put a case outside what we insure (gate G7).
-out_of_appetite_facts = ["commercial_use_indicated"]

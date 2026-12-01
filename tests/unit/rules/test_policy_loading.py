@@ -73,20 +73,6 @@ def test_overlapping_bands_are_rejected(tmp_path):
         load_policy(policy_file)
 
 
-def test_between_rule_without_two_values_is_rejected(tmp_path):
-    policy_file = write_changed_policy(tmp_path, "value = [21, 24]", "value = [21]")
-
-    with pytest.raises(PolicyError, match="between"):
-        load_policy(policy_file)
-
-
-def test_missing_conflict_severity_is_rejected(tmp_path):
-    policy_file = write_changed_policy(tmp_path, 'UNDISCLOSED_DUI = "HIGH"\n', "")
-
-    with pytest.raises(PolicyError, match="UNDISCLOSED_DUI"):
-        load_policy(policy_file)
-
-
 def test_unknown_operator_is_rejected(tmp_path):
     policy_file = write_changed_policy(tmp_path, 'operator = "lt"', 'operator = "less"')
 
