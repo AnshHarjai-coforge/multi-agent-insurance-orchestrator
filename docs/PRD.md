@@ -1,7 +1,7 @@
 # PRD & Implementation Plan: Evidence-Based Multi-Agent Underwriting Pipeline
 
 > **Status:** proposal for review. Nothing has been implemented. Once approved, Phase 0 commits this document as `docs/PRD.md`.
-> **Line of business:** personal auto (your choice). **Model:** Claude Opus 5 via Microsoft Foundry (your choice).
+> **Line of business:** personal auto (your choice). **Models:** Claude Sonnet 5 (intake, enrichment, risk scoring) and Claude Opus 5 (recommendation) via Microsoft Foundry, each the other's fallback (ADR-0005).
 > All scoring rules, thresholds and data are **illustrative and synthetic**. They are not insurance-industry standards.
 
 ---
@@ -27,6 +27,7 @@
 | Deterministic vs LLM | Python validates, looks up, detects conflicts, scores, gates and validates evidence. Claude interprets, explains and drafts. | Rules that decide money and outcomes must be reproducible and testable. Language understanding is where the LLM adds value. |
 | LLM access | Official `anthropic` SDK `AnthropicFoundry` client, **structured outputs** (`messages.parse` + Pydantic), SDK retries **off** | One typed gateway. One retry owner (LangGraph), so attempt counts are honest. |
 | Retry, then escalate | LangGraph `RetryPolicy` (retry) + per-node `error_handler` (escalate), both `langgraph>=1.2` | The pattern is built into the framework, declared next to each node and visible in traces. |
+| Models and fallback | **Sonnet 5** for intake, enrichment and risk scoring; **Opus 5** for recommendation. Each agent's **last attempt uses the other model** (ADR-0005). | Sonnet costs 60% less, and the gates and evidence validator limit what a weaker model can get wrong. The fallback lives inside the one retry mechanism, so attempts stay honest and visible. |
 | Persistence | SQLite **case store** only (cases + append-only case events, in one file). No LangGraph checkpointer in the baseline; it comes with the human-review add-on (A1). | Keeps results and the full audit history for the UI and reports, without pause/resume machinery the baseline doesn't need (KISS). |
 | UI ↔ backend | Streamlit calls an in-process **case service module**. **No HTTP API in the baseline.** | A clean service boundary without running a second server. FastAPI is an optional adapter over the same functions. |
 | Event-driven | Append-only **case event log** in the baseline. The human-review loop, queue, worker and webhooks are optional add-ons. | Events belong at the system boundary (audit, status, human handoff). They are not used for agent-to-agent choreography, which would duplicate LangGraph. |
@@ -225,7 +226,7 @@ flowchart LR
   G --> A4[Recommendation] --> RULES
   RULES["Deterministic core<br/>validation · conflicts · scoring · gates · evidence validator"]
   A1 & A2 & A3 & A4 --> LLM["LLM gateway<br/>AnthropicFoundry · messages.parse · error mapping"]
-  LLM --> FOUNDRY[("Claude Opus 5<br/>Microsoft Foundry")]
+  LLM --> FOUNDRY[("Claude Sonnet 5 + Opus 5<br/>Microsoft Foundry")]
   A2 --> SRC[("Synthetic sources<br/>MVR · claims · vehicle · territory")]
   REC["Trace recorder"] --> STORE[("SQLite case store<br/>cases · case_events")]
   SVC --> STORE
@@ -241,7 +242,8 @@ flowchart LR
 **Shared conventions**
 
 - Each agent is a plain function in `src/agents/` that takes only what it uses and returns a Pydantic model. Agents never import LangGraph, Streamlit, SQLite or the Foundry client; they only see the `LLMClient` interface.
-- Each agent makes exactly **one** structured LLM call: Claude Opus 5, adaptive thinking (the model default), per-agent `effort`, `max_tokens=16000`, non-streaming.
+- Each agent makes exactly **one** structured LLM call per attempt: adaptive thinking (the default on both models), per-agent `effort`, `max_tokens=16000`, non-streaming.
+- **Model per agent (ADR-0005):** Sonnet 5 for intake, enrichment and risk scoring, and Opus 5 for recommendation, set by `model_<agent>`. The last retry attempt uses the other model, so every prompt must work on both.
 - LLM-facing output models (*proposals*) are separate from agent result models (*accepted outputs*). LLM-facing models are kept simple (strings, enums, lists, nested objects, no regex or bound constraints), which suits structured outputs. Constraints are enforced afterwards in Python.
 - Business problems (missing data, conflicts, unverified evidence) are **data** (`Issue`, gate results), never exceptions. Only technical failures raise typed exceptions (section N).
 
@@ -480,7 +482,7 @@ Applications contain **identifiers, not record IDs**. Enrichment discovers recor
 | SCN-04 conflict | APP-1004 | Discloses 0 accidents; claims show an at-fault collision 14 months ago; statement hints at it | REFER (G3) |
 | SCN-05 thin file | APP-1005 | Recently relocated; MVR no-hit, claims no-hit; vehicle found | REFER (G4 insufficient evidence) |
 | SCN-06 borderline | APP-1006 | Moderate factors; score within the margin of the approve threshold | REFER (G5) |
-| SCN-07 transient failure | APP-1007 + fault plan `risk_scoring: timeout × 2` | Retries recover on attempt 3 | APPROVE; `attempts=3` visible |
+| SCN-07 transient failure | APP-1007 + fault plan `risk_scoring: timeout × 2` | Retries recover on attempt 3, which runs on the fallback model (Opus 5) | APPROVE; `attempts=3` and the fallback deployment visible |
 | SCN-08 persistent failure | APP-1007 + fault plan `risk_scoring: timeout × ∞` | Retry, then escalate; recommendation never runs | REFER (`PIPELINE_FAILURE`) |
 | SCN-09 malformed | APP-1009 | DOB 1990-02-31, 12-character VIN, mileage −500, ZIP "ABCDE"; NONE; LLM skipped | REFER (`INVALID_APPLICATION`) via escalate |
 | SCN-10 knockout | APP-1010 | MVR status suspended + DUI 22 months ago, all verified | DENY (G8 knockout) |
@@ -603,6 +605,7 @@ retry = RetryPolicy(max_attempts=settings.max_attempts, initial_interval=setting
 builder.add_node("risk_scoring", risk_scoring_node, retry_policy=retry, error_handler=escalate_on_agent_failure)
 ```
 
+- **Model fallback (ADR-0005):** the agent adapter picks the deployment from the attempt number. Attempts before the last use the agent's primary model (`model_<agent>`), and the last attempt (`attempt == max_attempts`) uses the other one. The chosen deployment is passed to the agent's LLM call and recorded on the attempt.
 - `is_retryable(error)` returns True only for `RetryableError` subclasses (section N). This is explicit because LangGraph's default `retry_on` excludes `ValueError`, and Pydantic's `ValidationError` subclasses it.
 - `escalate_on_agent_failure(state, error: NodeError) -> Command` appends an `AgentFailure`, marks `agent_runs[node]` as FAILED with the attempt count taken from the recorder, and returns `Command(goto="escalate")`. Non-retryable errors reach the handler after attempt 1.
 - **SDK retries are disabled** (`AnthropicFoundry(max_retries=0, timeout=…)`). Otherwise 3 SDK attempts × 3 graph attempts would silently become 9 calls with multiplied latency.
@@ -659,8 +662,11 @@ Captured fields:
 
 | Model | Input | Output | 5-minute cache write | Cache read |
 |---|---|---|---|---|
-| Claude Opus 5 (configured) | $5.00 | $25.00 | $6.25 | $0.50 |
-| Claude Opus 5.5 (for comparison) | $4.00 | $20.00 | $5.00 | $0.20 |
+| Claude Opus 5 (recommendation; fallback for the others) | $5.00 | $25.00 | $6.25 | $0.50 |
+| Claude Sonnet 5 (intake, enrichment, risk scoring; fallback for recommendation) | $2.00 | $10.00 | $2.50 | $0.10 (from your Foundry price list; the standard 0.1× ratio would give $0.20, so confirm before Phase 7) |
+
+- Opus 5.5 and Sonnet 5.5 are not provisioned for this project.
+- Each call is priced by the deployment that answered it.
 
 - Foundry bills these standard rates through Azure in CCUs (1 CCU = $0.01).
 - US Data Zone deployments carry a 1.1× multiplier, which is a config flag.
@@ -691,13 +697,14 @@ Captured fields:
 
 ### M.5 Project spending cap (decided 2026-12-01)
 
-- **Cap:** `max_budget_usd = 350.0`, a `Settings` field (and a line in `.env.example`). The model stays Claude Opus 5, the only model the org has provisioned.
+- **Cap:** `max_budget_usd = 350.0`, a `Settings` field (and a line in `.env.example`). It is sized as if **every agent used Opus 5**, the most capable provisioned model, so it still holds if the eval moves agents back to Opus.
 - **Enforcement:** before each live case, the case service adds up the measured cost of every live LLM call recorded in the SQLite case store. If the total has reached the cap, it refuses to start the case with a clear error. Fake and replayed runs cost nothing and are not counted. A case that starts under the cap may finish slightly over it (one case at most, about $1 typically and $4.80 in the worst case).
 - **Where it lives:** in `src/service/`, because only the service and orchestration layers may read the case store (P.3). The LLM gateway stays unaware of budgets.
 - **Planning estimate behind the number:**
   - about $0.40–0.45 per typical case (pessimistic ≈ $1)
   - about $150 expected for the whole project: live smoke tests, prompt development, end-to-end runs, the cost and latency batch, and the eval runs
   - about $300 pessimistic, plus a $50 margin
+  - with the hybrid mix (ADR-0005), about $0.26 per typical case and about $100 expected for the project ($215 pessimistic), which includes the model-selection eval (full benchmark once all-Sonnet and once all-Opus)
   - replaced by measured figures after the Phase 3 live smoke test
 - **Eval harness sizing:** a full benchmark of all 13 scenarios (12 make LLM calls), each run 3 times, plus a 4-case quick check (SCN-01, SCN-02, SCN-04, SCN-11) for prompt iteration.
 - **Open item:** see R16.
@@ -714,7 +721,8 @@ Captured fields:
 | Rate limit (429) | `LLMRateLimitError` | Yes (backoff) | Same as above; batch concurrency is capped |
 | 5xx, overloaded or network | `LLMUnavailableError` | Yes | Same as above |
 | Bad credentials or deployment | `LLMConfigurationError` | No | Escalate immediately; ERROR in the app log with a fix hint |
-| Refusal (`stop_reason="refusal"`) | Gateway check | No | Escalate (`MODEL_REFUSAL`). We deliberately do **not** fall back to another model, so the decision-maker never changes silently |
+| Refusal (`stop_reason="refusal"`) | Gateway check | No | Escalate (`MODEL_REFUSAL`). A refusal goes to a human; it does **not** trigger the model fallback (ADR-0005) |
+| One deployment slow, overloaded or out of quota | Any retryable LLM error above | Yes; the **last attempt uses the other model** (ADR-0005) | Recovers on the fallback model, with its deployment recorded on the attempt; escalate if that also fails |
 | Truncated (`max_tokens`) or malformed JSON / schema-invalid | `parse` fails or `parsed_output` missing → `LLMOutputInvalidError` | Yes | Escalate if exhausted |
 | Semantically invalid LLM content (unknown IDs, fabricated quotes or refs, disallowed outcome) | Post-LLM deterministic checks | No (repair by rejection) | Item rejected or downgraded and recorded; gates decide |
 | Pydantic failure in our own code | `ValidationError` → `AgentContractError` | No (a bug does not fix itself) | Escalate + ERROR |
@@ -776,7 +784,7 @@ The repo has no existing tests, so these conventions are established from the fi
 | Unit: LLM gateway | `tests/unit/llm/test_error_mapping.py`, `test_fake_client.py`, `test_fault_injection.py`, `test_is_retryable.py` | Mapping, retryable classification, fault plans |
 | Unit: observability | `tests/unit/observability/test_recorder.py`, `test_cost.py`, `test_redaction.py` | Event ordering, cost math against hand-computed values, masking |
 | Integration | `tests/integration/test_handoffs.py`, `test_state_ownership.py`, `test_routing.py`, `test_case_isolation.py` | Two-agent handoff, then full chain; each node writes only its keys; write-once violations raise; routes for NONE, REFER and APPROVE; concurrent cases don't mix |
-| Failure | `tests/failure/test_retry_then_escalate.py` | Transient timeout recovers (`attempts == 3`, outcome unchanged); persistent timeout escalates (REFER, recommendation never called, no exception); refusal escalates after 1 attempt; malformed output retried; SDK retries disabled; **no path yields APPROVE or DENY with a missing upstream slot** |
+| Failure | `tests/failure/test_retry_then_escalate.py` | Transient timeout recovers (`attempts == 3`, outcome unchanged, attempt 3 called the fallback deployment); refusal does not trigger the fallback; persistent timeout escalates (REFER, recommendation never called, no exception); refusal escalates after 1 attempt; malformed output retried; SDK retries disabled; **no path yields APPROVE or DENY with a missing upstream slot** |
 | E2E | `tests/e2e/test_scenarios.py` | All 13 scenarios through the compiled graph with the replay LLM: expected outcome, reason codes, evidence statuses, trace completeness (every agent attempt has received, produced, duration and tokens) |
 | Data | `tests/data/test_fixtures_valid.py` | Every application, source, scenario, policy and pricing file loads and validates (except intentionally invalid fixtures, which fail as expected) |
 | UI smoke | `tests/ui/test_streamlit_smoke.py` | `streamlit.testing.v1.AppTest`: app loads, scenario runs in offline mode, outcome banner renders |
@@ -867,7 +875,7 @@ A small test (`tests/test_import_rules.py`) reads each file's import lines and f
 | Component | Seam | Today | Example swap |
 |---|---|---|---|
 | LLM provider | `LLMClient` interface: one method, `complete(...)` | Foundry client, fake client (CI and offline), fault-injecting wrapper | Direct Claude API, a different deployment |
-| Model, effort, timeouts, retries | `Settings` fields | Opus 5, per-agent effort, 3 attempts | Opus 5.5 via `.env` |
+| Model, effort, timeouts, retries | `Settings` fields | Sonnet 5 for three agents and Opus 5 for recommendation, each the other's fallback; per-agent effort; 3 attempts | Move an agent to the other model with `MODEL_<AGENT>` in `.env` |
 | External data sources | `SourceStore` class (lookup methods) | JSON files | A database or HTTP API: write a class with the same methods |
 | Underwriting rules | Policy TOML file (`Settings.policy_path`) | Illustrative v2026.11 | Another policy file |
 | Case storage | `CaseStore` class (save, load, list, append_event) | SQLite | Postgres: same methods |
@@ -913,7 +921,12 @@ class Settings(BaseSettings):
 
     # LLM
     llm_mode: str = "foundry"                      # "foundry" or "fake" (fake = no network, used by CI)
-    foundry_deployment: str = "claude-opus-5"      # Foundry deployment name, passed as `model`
+    opus_deployment: str = "claude-opus-5"         # Foundry deployment names, passed as `model`
+    sonnet_deployment: str = "claude-sonnet-5"
+    model_intake: str = "sonnet"                   # "sonnet" or "opus"; the last attempt uses the other (ADR-0005)
+    model_enrichment: str = "sonnet"
+    model_risk_scoring: str = "sonnet"
+    model_recommendation: str = "opus"
     anthropic_foundry_resource: str = ""           # set in .env
     anthropic_foundry_api_key: SecretStr | None = None   # set in .env, never here
     llm_timeout_seconds: float = 90.0
@@ -926,12 +939,19 @@ class Settings(BaseSettings):
     max_attempts: int = 3
     retry_initial_seconds: float = 1.0
 
-    # Prices in USD per million tokens for Claude Opus 5.
+    # Prices in USD per million tokens, one set per model.
     # Source: platform.claude.com/docs/en/about-claude/pricing (checked 2026-11-30)
-    price_input_per_mtok: float = 5.00
-    price_output_per_mtok: float = 25.00
-    price_cache_write_per_mtok: float = 6.25
-    price_cache_read_per_mtok: float = 0.50
+    opus_price_input_per_mtok: float = 5.00
+    opus_price_output_per_mtok: float = 25.00
+    opus_price_cache_write_per_mtok: float = 6.25
+    opus_price_cache_read_per_mtok: float = 0.50
+    sonnet_price_input_per_mtok: float = 2.00
+    sonnet_price_output_per_mtok: float = 10.00
+    sonnet_price_cache_write_per_mtok: float = 2.50
+    sonnet_price_cache_read_per_mtok: float = 0.10   # confirm (M.3)
+
+    # Project spending cap, checked against measured live spend (M.5)
+    max_budget_usd: float = 350.0
 
     # Paths
     policy_path: Path = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
@@ -961,7 +981,7 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 | **0 Foundations and design record** | Toolchain and the *documented design before code* | `pyproject.toml`, uv lock, ruff/mypy/pytest config, `CLAUDE.md`, `.env.example`, `src/config.py` (`Settings`), `scripts/check.py`, import-rules test, CI skeleton, **ADR-0001 state and memory**, ADR-0002/0003, `docs/PRD.md` | n/a | First commit holds the ADRs and PRD only (git history proves design came first) | `uv run pytest` passes; CI green; ADR-0001 explains the hybrid pattern + ownership table | `Settings` default and `.env`-override tests | S |
 | **1 Contracts, policy and dataset** | Freeze the data contracts and the synthetic world | `src/schemas/*`, `src/rules/policy.py`, `data/policy/underwriting_policy.toml`, `data/synthetic/**` (13 scenarios, 4 sources, decoys), `scripts/validate_data.py` | 0 | Schemas + dataset + scenario catalogue with expected outcomes and hand-computed expected scores | Every fixture validates (invalid ones fail as designed); policy loads | `tests/data/*`, schema tests | M |
 | **2 Deterministic core** | All non-LLM logic, fully tested | validation, normalization, JSON pointer, `SourceStore`, conflicts, scoring, gates, evidence validator | 1 | A pure-Python engine | Hand-computed scores match for all 13 scenarios; all evidence-test categories pass | `tests/unit/rules/*`, `tests/evidence/*` | M–L |
-| **3 LLM gateway on Foundry** | One typed, observable path to Claude | `llm/client.py` (`AnthropicFoundry`, `max_retries=0`, `timeout`, `messages.parse`), `errors.py`, `fake.py`, `faults.py` | 1 | Gateway + fake + fault injector; live smoke command | A live structured call to your Opus 5 deployment returns a parsed model + usage; `messages.parse` confirmed on the Foundry client (fallback: `output_config.format` + `model_validate_json`) | Mapping, retryable, fake and fault tests; `-m live` smoke | S–M |
+| **3 LLM gateway on Foundry** | One typed, observable path to Claude | `llm/client.py` (`AnthropicFoundry`, `max_retries=0`, `timeout`, `messages.parse`), `errors.py`, `fake.py`, `faults.py` | 1 | Gateway + fake + fault injector; live smoke command | A live structured call to each of your two deployments (Sonnet 5 and Opus 5) returns a parsed model + usage; `messages.parse` confirmed on the Foundry client (fallback: `output_config.format` + `model_validate_json`) | Mapping, retryable, fake and fault tests; `-m live` smoke | S–M |
 | **4 Four standalone agents** (lab Part 2) | Each agent works in isolation | 4a intake → 4b enrichment → 4c risk scoring → 4d recommendation, each with prompt, LLM model, post-LLM checks; `scripts/run_agent.py --agent <name> --scenario …` | 2, 3 | Four agents + unit tests + golden agent-IO fixtures | Each agent's unit tests pass with the fake LLM; each runs live on SCN-01 and SCN-04 with sensible output | `tests/unit/agents/*` (screenshot 2) | L |
 | **5 Two-agent pipeline + tracing** (lab steps 3–4) | Prove handoff and trace before adding more | `orchestration/state.py` (reducers), `context.py`, `nodes.py` (intake, enrichment), `graph.py`, `observability/recorder.py`, `logging_setup.py`, `storage/case_store.py`, LangSmith setup, `scripts/run_case.py`, `scripts/show_trace.py` | 4a, 4b | intake → enrichment graph with a full local + LangSmith trace | The trace shows received, produced, duration and tokens per agent; enrichment receives a validated `IntakeResult` | `test_handoffs` (2-agent), `test_state_ownership`, recorder tests | M |
 | **6 Full four-agent pipeline** | Complete the workflow with routing | risk and recommendation nodes, `record_decision`, `escalate` (invalid-input path), conditional routing, `src/service/` (`build.py`, `case_service.py`) | 5, 4c, 4d | End-to-end graph; e2e with the replay LLM | All 13 scenarios reach the expected outcome offline (failure scenarios pending Phase 8) | `test_routing`, `test_case_isolation`, `tests/e2e/*` | M |
@@ -1002,7 +1022,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | R5 | Foundry quota (TPM/RPM) gives 429s in batch | Retry policy + `batch --concurrency` default 2; rate-limit headers are absent on Foundry, so monitor in Azure |
 | R6 | LangSmith may not price `claude-opus-5` or custom deployment names | We push explicit `input_cost` and `output_cost` from our pricing table |
 | R7 | Timed-out attempts' token usage is unknowable | Reported as "unknown, not included" in the analysis |
-| R8 | Refusals: the SDK suggests a client-side fallback middleware for Opus 5 | Deliberately escalate instead, so an underwriting decision never silently switches models (documented in ADR-0003) |
+| R8 | Refusals: the SDK suggests a client-side fallback middleware for Opus 5 | Deliberately escalate instead (ADR-0003). The model fallback added in ADR-0005 covers only retryable errors, runs inside LangGraph's retry, and records the deployment on every attempt, so nothing switches silently |
 | R9 | Streamlit blocks the session during a run (~tens of seconds to minutes) | Live progress via the listener; the A3 worker is the upgrade path |
 | R10 | State (de)serialization of custom objects | State holds JSON-compatible dicts only; models are re-validated at boundaries. This also keeps add-on A1's checkpointer simple later |
 | R11 | Fully automated DENY | **Decided: allowed** (your choice), only with verified evidence and no REFER gate; flagged as illustrative. A policy switch `allow_automated_deny=false` can still force REFER |
@@ -1073,7 +1093,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 ## References (verified 2026-11-30)
 
 - Claude in Microsoft Foundry: `AnthropicFoundry`, env vars, deployment = `model`, feature limits (no Batches API, no server-side fallbacks): https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry
-- Claude pricing (Opus 5: $5/$25; Opus 5.5: $4/$20; Foundry billed at standard rates in CCUs): https://platform.claude.com/docs/en/about-claude/pricing
+- Claude pricing (Opus 5: $5/$25; Sonnet 5: $2/$10; Foundry billed at standard rates in CCUs): https://platform.claude.com/docs/en/about-claude/pricing
 - LangGraph fault tolerance (`RetryPolicy`, `error_handler`, `set_node_defaults`, timeouts, at-least-once semantics): https://docs.langchain.com/oss/python/langgraph/fault-tolerance
 - LangGraph Graph API (state, reducers, conditional edges, `Command`): https://docs.langchain.com/oss/python/langgraph/graph-api
 - LangGraph interrupts, for add-on A1 (`interrupt`, `Command(resume=…)`, checkpointer requirement): https://docs.langchain.com/oss/python/langgraph/interrupts
