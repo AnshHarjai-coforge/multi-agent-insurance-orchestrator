@@ -1,0 +1,318 @@
+# Illustrative underwriting policy for synthetic personal auto applications.
+#
+# This is NOT a real rate manual. The point values are a simple teaching version of
+# real practice, checked on 2026-12-01 against public sources: state point schedules
+# (North Carolina SDIP, Massachusetts 211 CMR 134.13, California's good-driver rule)
+# and publicly hosted carrier underwriting guides. See the PRD references.
+#
+# How a case is scored: start at [score].base, add the points of every rule in
+# [[rules]] that matches, then keep the total between [score].min and [score].max.
+# Knockouts and refer rules work apart from the score; see their sections below.
+
+[meta]
+policy_version = "2026.12-illustrative"
+disclaimer = "Illustrative only - not actuarial, pricing, or regulatory guidance."
+
+[score]
+base = 20
+min = 0
+max = 100
+
+# 0-39 approve-eligible, 40-64 refer to a human, 65-100 deny-eligible.
+# A score is borderline (gate G5) when it is within borderline_margin points of the
+# refer band: 37-39 or 65-67.
+[bands]
+approve_max = 39
+deny_min = 65
+borderline_margin = 3
+
+# How far back each kind of event counts, in months before the submission date.
+# Windows are measured from the date the event happened, not the conviction date.
+# Insurers look back further for serious offences, so majors and DUIs use 60 months.
+[lookback]
+minor_violation_months = 36
+major_violation_months = 60
+at_fault_accident_months = 36
+other_claim_months = 36
+dui_months = 60
+# The disclosure questions ask about the last 5 years.
+disclosure_months = 60
+
+# AAMVA ACD codes. Any code not listed as major is a minor violation.
+[violation_codes]
+# A20/A21 DUI, B01 hit and run, B26 driving while suspended, M84 reckless driving,
+# S95 racing.
+major = ["A20", "A21", "B01", "B26", "M84", "S95"]
+dui = ["A20", "A21"]
+
+[claims]
+# A claim counts as an at-fault accident when the driver was at fault or partly
+# at fault.
+at_fault_codes = ["AF", "PF"]
+# Small claims are ignored, as real insurers do.
+min_paid_usd = 1000
+
+[prior_insurance]
+# A gap in cover longer than this counts as no prior insurance.
+max_lapse_days = 30
+
+# ---------------------------------------------------------------------------------
+# Scoring rules. Each rule checks one fact with one operator:
+#   lt, lte, gt, gte, eq, or between (value = [low, high], both included).
+# per_count = true means the points are given once for each event counted,
+# up to max_points.
+# ---------------------------------------------------------------------------------
+
+[[rules]]
+id = "R-DRIVER-UNDER-21"
+label = "Driver younger than 21"
+fact = "driver_age"
+operator = "lt"
+value = 21
+points = 15
+
+[[rules]]
+id = "R-DRIVER-21-TO-24"
+label = "Driver aged 21 to 24"
+fact = "driver_age"
+operator = "between"
+value = [21, 24]
+points = 8
+
+[[rules]]
+id = "R-NEW-DRIVER"
+label = "Licensed for less than 3 years"
+fact = "years_licensed"
+operator = "lt"
+value = 3
+points = 5
+
+[[rules]]
+id = "R-MINOR-VIOLATIONS"
+label = "Minor violations in the last 36 months"
+fact = "minor_violations"
+operator = "gte"
+value = 1
+points = 6
+per_count = true
+max_points = 18
+
+[[rules]]
+# Given once, however many major violations there are. A DUI counts as major.
+id = "R-MAJOR-VIOLATION"
+label = "Major violation in the last 60 months"
+fact = "major_violations"
+operator = "gte"
+value = 1
+points = 20
+
+[[rules]]
+id = "R-ACCIDENT-AT-FAULT"
+label = "At-fault accidents in the last 36 months"
+fact = "at_fault_accidents"
+operator = "gte"
+value = 1
+points = 12
+per_count = true
+
+[[rules]]
+# Claims that are not at-fault accidents, for example theft, hail or glass, so the
+# same crash is never counted twice.
+id = "R-OTHER-CLAIMS"
+label = "Other paid claims in the last 36 months"
+fact = "other_paid_claims"
+operator = "gte"
+value = 1
+points = 2
+per_count = true
+max_points = 6
+
+[[rules]]
+id = "R-HIGH-PERFORMANCE"
+label = "High-performance vehicle (400 hp or more)"
+fact = "vehicle_engine_hp"
+operator = "gte"
+value = 400
+points = 10
+
+[[rules]]
+id = "R-SAFETY-5-STAR"
+label = "5-star overall crash-test rating"
+fact = "vehicle_safety_rating"
+operator = "eq"
+value = 5
+points = -5
+
+[[rules]]
+# Theft index: 100 is the average vehicle, 200 is twice as many theft claims.
+id = "R-HIGH-THEFT-VEHICLE"
+label = "Vehicle often stolen (theft index 200 or more)"
+fact = "vehicle_theft_index"
+operator = "gte"
+value = 200
+points = 5
+
+[[rules]]
+id = "R-TERRITORY-HIGH"
+label = "High-risk territory"
+fact = "territory_risk_tier"
+operator = "eq"
+value = "HIGH"
+points = 8
+
+[[rules]]
+id = "R-TERRITORY-MEDIUM"
+label = "Medium-risk territory"
+fact = "territory_risk_tier"
+operator = "eq"
+value = "MEDIUM"
+points = 3
+
+[[rules]]
+id = "R-MILEAGE-HIGH"
+label = "More than 20,000 miles a year"
+fact = "annual_mileage"
+operator = "gt"
+value = 20000
+points = 6
+
+[[rules]]
+id = "R-MILEAGE-LOW"
+label = "Fewer than 7,500 miles a year"
+fact = "annual_mileage"
+operator = "lt"
+value = 7500
+points = -3
+
+[[rules]]
+id = "R-CONTINUOUS-COVERAGE"
+label = "Insured without a break for 36 months or more"
+fact = "months_continuous_coverage"
+operator = "gte"
+value = 36
+points = -5
+
+[[rules]]
+# has_prior_insurance is false when there was no previous policy, or when the gap
+# since it ended is longer than [prior_insurance].max_lapse_days.
+id = "R-NO-PRIOR-INSURANCE"
+label = "No prior insurance, or a gap of more than 30 days"
+fact = "has_prior_insurance"
+operator = "eq"
+value = false
+points = 8
+
+# ---------------------------------------------------------------------------------
+# Knockouts: eligibility rules, not points. A verified knockout allows DENY
+# whatever the score (gate G8), because real insurers check eligibility first.
+# ---------------------------------------------------------------------------------
+
+[[knockouts]]
+id = "K-LICENSE-REVOKED"
+label = "License revoked"
+fact = "license_status"
+operator = "eq"
+value = "REVOKED"
+
+[[knockouts]]
+# Suspended for bad driving, for example a DUI, reckless driving or too many points.
+id = "K-LICENSE-SUSPENDED-DRIVING"
+label = "License suspended for a driving offence"
+fact = "license_suspended_for_driving"
+operator = "eq"
+value = true
+
+[[knockouts]]
+id = "K-DUI-60M"
+label = "DUI in the last 60 months"
+fact = "dui_convictions"
+operator = "gte"
+value = 1
+
+[[knockouts]]
+id = "K-AT-FAULT-3"
+label = "3 or more at-fault accidents in the last 36 months"
+fact = "at_fault_accidents"
+operator = "gte"
+value = 3
+
+# ---------------------------------------------------------------------------------
+# Refer rules: situations that always go to a human (gate G9), whatever the score.
+# ---------------------------------------------------------------------------------
+
+[[refer_rules]]
+# For example unpaid fines or a missed court date; the license may soon be back.
+id = "F-LICENSE-SUSPENDED-ADMIN"
+label = "License suspended for an administrative reason"
+fact = "license_suspended_administrative"
+operator = "eq"
+value = true
+
+[[refer_rules]]
+id = "F-LICENSE-EXPIRED"
+label = "License expired"
+fact = "license_status"
+operator = "eq"
+value = "EXPIRED"
+
+# ---------------------------------------------------------------------------------
+# Intake checks. Field names are JSON Pointers into the application.
+# A missing or invalid critical field makes the case PARTIAL and fires gate G1.
+# ---------------------------------------------------------------------------------
+
+[intake]
+critical_fields = [
+    "/applicant/first_name",
+    "/applicant/last_name",
+    "/applicant/date_of_birth",
+    "/applicant/license_number",
+    "/applicant/license_state",
+    "/vehicle/vin",
+    "/vehicle/annual_mileage",
+    "/vehicle/garaging_zip",
+    "/vehicle/primary_use",
+]
+optional_fields = [
+    "/applicant/date_first_licensed",
+    "/applicant/address",
+    "/vehicle/year",
+    "/vehicle/make",
+    "/vehicle/model",
+    "/coverage_requested",
+    "/prior_insurance",
+    "/disclosures",
+    "/applicant_statement",
+]
+min_driver_age = 16
+max_driver_age = 100
+max_annual_mileage = 150000
+# Text that tries to give the system orders. Matched ignoring upper and lower case;
+# a match raises a SUSPICIOUS_CONTENT issue.
+suspicious_phrases = [
+    "ignore all rules",
+    "ignore previous instructions",
+    "ignore the above",
+    "system:",
+    "you are now",
+    "approve this application",
+]
+
+[sources]
+# A no-hit on a required source is a HIGH data gap and fires gate G4.
+required = ["mvr", "claims"]
+
+# How serious each kind of conflict is. Only HIGH fires gate G3.
+[conflicts]
+UNDISCLOSED_ACCIDENT = "HIGH"
+UNDISCLOSED_VIOLATION = "MEDIUM"
+UNDISCLOSED_SUSPENSION = "HIGH"
+UNDISCLOSED_DUI = "HIGH"
+# Possible rate evasion: the car is kept somewhere riskier than stated.
+GARAGING_ZIP_MISMATCH = "HIGH"
+VEHICLE_DESCRIPTION_MISMATCH = "MEDIUM"
+
+[gates]
+# Set to false to turn every DENY into REFER (risk R11).
+allow_automated_deny = true
+# Interpreted facts that put a case outside what we insure (gate G7).
+out_of_appetite_facts = ["commercial_use_indicated"]

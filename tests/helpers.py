@@ -1,5 +1,6 @@
 """Small, explicit builders for test data. Each returns a fresh object every call."""
 
+from src.config import PROJECT_ROOT
 from src.schemas.common import AgentName, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -39,6 +40,10 @@ from src.schemas.risk import (
     RiskFactor,
 )
 from src.schemas.sources import SourceType
+
+# Fixed paths into the repo, so tests never depend on a local .env file.
+POLICY_PATH = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
+SYNTHETIC_DIR = PROJECT_ROOT / "data/synthetic"
 
 
 def minimal_raw_application() -> dict:
