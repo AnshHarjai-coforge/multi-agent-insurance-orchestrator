@@ -4,11 +4,13 @@ The Enrichment agent (Phase 4) calls run_enrichment_rules first, then asks the L
 to interpret what was found.
 """
 
+from datetime import date
+
 from pydantic import JsonValue
 
 from src.evidence.source_store import SourceStore
 from src.rules.conflicts import find_conflicts
-from src.rules.policy import UnderwritingPolicy
+from src.rules.policy import HistoryRules, UnderwritingPolicy
 from src.rules.record_facts import (
     add_claims_facts,
     add_license_facts,
@@ -30,6 +32,9 @@ from src.schemas.sources import (
     TerritoryRecord,
     VehicleRecord,
 )
+
+# Any one record from the four sources.
+SourceRecord = MvrRecord | ClaimsRecord | VehicleRecord | TerritoryRecord
 
 # What each lookup needs from the application; used to explain a lookup not run.
 NEEDED_IDENTIFIERS = {
@@ -120,7 +125,11 @@ def look_up_territory(
 
 
 def gap_reason(source_type: SourceType, lookups: list[Lookup]) -> str | None:
-    """Say why a source gave this case no record, or None if it gave one."""
+    """Say why a source is missing a record this case needs, or None if it is not.
+
+    Every lookup of the source must find a record. The territory can be looked up
+    twice (stated ZIP and registry ZIP); a miss on either one is a gap.
+    """
     tried = []
     for lookup in lookups:
         if lookup.source_type == source_type:
@@ -128,9 +137,9 @@ def gap_reason(source_type: SourceType, lookups: list[Lookup]) -> str | None:
     if not tried:
         return f"not looked up: needs {NEEDED_IDENTIFIERS[source_type]}"
     for lookup in tried:
-        if lookup.status == LookupStatus.HIT:
-            return None
-    return f"no record found for {tried[0].lookup_key}"
+        if lookup.status == LookupStatus.NO_HIT:
+            return f"no record found for {lookup.lookup_key}"
+    return None
 
 
 def find_data_gaps(lookups: list[Lookup], required: list[SourceType]) -> list[DataGap]:
@@ -154,50 +163,74 @@ def find_data_gaps(lookups: list[Lookup], required: list[SourceType]) -> list[Da
     return gaps
 
 
+def copy_records(records: list[SourceRecord | None]) -> dict[str, JsonValue]:
+    """Copy each found record as it is now, keyed by record ID.
+
+    The copies are the case's evidence: the case can be audited later even if the
+    source changes, and every citation is checked against them.
+    """
+    snapshots: dict[str, JsonValue] = {}
+    for record in records:
+        if record is not None:
+            snapshots[record.record_id] = record.model_dump(mode="json")
+    return snapshots
+
+
+def build_record_facts(
+    mvr: MvrRecord | None,
+    claims: ClaimsRecord | None,
+    vehicle: VehicleRecord | None,
+    territory: TerritoryRecord | None,
+    submitted_on: date,
+    history: HistoryRules,
+) -> list[Fact]:
+    """Build the facts from every record that was found, numbered R-001 onwards."""
+    facts: list[Fact] = []
+    if mvr is not None:
+        add_violation_facts(facts, mvr, submitted_on, history)
+        add_license_facts(facts, mvr)
+    if claims is not None:
+        add_claims_facts(facts, claims, submitted_on, history)
+    if vehicle is not None:
+        add_vehicle_facts(facts, vehicle)
+    if territory is not None:
+        add_territory_fact(facts, territory)
+    return facts
+
+
 def run_enrichment_rules(
     application: NormalizedApplication,
     store: SourceStore,
     policy: UnderwritingPolicy,
 ) -> EnrichmentResult:
     """Look up the four sources, copy what was found, and derive facts and conflicts."""
-    submitted_on = application.submitted_at.date()
-    history = policy.history
     lookups: list[Lookup] = []
     mvr = look_up_mvr(application.applicant, store, lookups)
     claims = look_up_claims(application.applicant, store, lookups)
     vehicle = look_up_vehicle(application.vehicle, store, lookups)
     garaging_zip = application.vehicle.garaging_zip
     garaging_territory = look_up_territory(garaging_zip, store, lookups)
+    scored_territory = garaging_territory
     registry_territory = None
     if vehicle is not None and vehicle.registered_zip != garaging_zip:
         registry_territory = look_up_territory(vehicle.registered_zip, store, lookups)
-    # The record wins: when the car is registered in another ZIP, that territory is
-    # the one scored, and the mismatch becomes a conflict.
-    scored_territory = garaging_territory
-    if registry_territory is not None:
+        # The record wins, even when the registry ZIP has no territory record: the
+        # stated ZIP is never scored instead, so the territory becomes a missing
+        # input (gate G4) and the mismatch a conflict.
         scored_territory = registry_territory
-    # Each record is copied as it is now, so the case can be audited later.
-    snapshots: dict[str, JsonValue] = {}
-    facts: list[Fact] = []
-    if mvr is not None:
-        snapshots[mvr.record_id] = mvr.model_dump(mode="json")
-        add_violation_facts(facts, mvr, submitted_on, history)
-        add_license_facts(facts, mvr)
-    if claims is not None:
-        snapshots[claims.record_id] = claims.model_dump(mode="json")
-        add_claims_facts(facts, claims, submitted_on, history)
-    if vehicle is not None:
-        snapshots[vehicle.record_id] = vehicle.model_dump(mode="json")
-        add_vehicle_facts(facts, vehicle)
-    for territory in [garaging_territory, registry_territory]:
-        if territory is not None:
-            snapshots[territory.record_id] = territory.model_dump(mode="json")
-    if scored_territory is not None:
-        add_territory_fact(facts, scored_territory)
+    records = [mvr, claims, vehicle, garaging_territory, registry_territory]
+    history = policy.history
     return EnrichmentResult(
         lookups=lookups,
-        source_snapshots=snapshots,
-        record_facts=facts,
+        source_snapshots=copy_records(records),
+        record_facts=build_record_facts(
+            mvr,
+            claims,
+            vehicle,
+            scored_territory,
+            application.submitted_at.date(),
+            history,
+        ),
         conflicts=find_conflicts(
             application, mvr, claims, vehicle, history, policy.conflict_severity
         ),

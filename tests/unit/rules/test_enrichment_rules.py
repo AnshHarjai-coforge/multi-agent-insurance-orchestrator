@@ -98,3 +98,29 @@ def test_conflicts_are_part_of_the_result():
     result = enrich("APP-1004")
 
     assert result.conflicts[0].conflict_id == "CF-01"
+
+
+def enrich_app_1013_registered_in(zip_code):
+    """Run APP-1013 with its car registered in another ZIP code."""
+    store = make_source_store()
+    application = make_normalized_application("APP-1013")
+    for vehicle in store.vehicle_records:
+        if vehicle.vin == application.vehicle.vin:
+            vehicle.registered_zip = zip_code
+    return run_enrichment_rules(application, store, make_policy())
+
+
+def test_registry_zip_without_a_territory_is_not_replaced_by_the_stated_zip():
+    result = enrich_app_1013_registered_in("99999")
+
+    names = []
+    for fact in result.record_facts:
+        names.append(fact.name)
+    assert "territory_risk_tier" not in names
+
+
+def test_registry_zip_without_a_territory_is_a_data_gap():
+    result = enrich_app_1013_registered_in("99999")
+
+    assert result.data_gaps[0].source_type == SourceType.TERRITORY
+    assert result.data_gaps[0].reason == "no record found for {'zip': '99999'}"
