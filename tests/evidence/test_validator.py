@@ -5,6 +5,7 @@ from src.evidence.validator import (
     check_refs,
     evidence_status,
     read_pointer,
+    values_match,
 )
 from src.schemas.evidence import EvidenceRef, EvidenceStatus
 from tests.helpers import (
@@ -216,3 +217,28 @@ def test_no_refs_means_no_evidence_available():
     status = evidence_status([], [])
 
     assert status == EvidenceStatus.NO_EVIDENCE_AVAILABLE
+
+
+def test_read_pointer_rejects_a_non_ascii_digit_instead_of_crashing():
+    with pytest.raises(KeyError):
+        read_pointer({"claims": ["a", "b", "c"]}, "/claims/²")
+
+
+def test_pointer_with_a_non_ascii_digit_is_an_unknown_field():
+    ref = EvidenceRef(source_id="CLM-88213", field_path="/claims/²")
+
+    problem = check_for_app_1004(ref)
+
+    assert problem == "CLM-88213 /claims/²: unknown field"
+
+
+def test_false_does_not_match_zero():
+    assert not values_match(0, False)
+
+
+def test_true_does_not_match_one():
+    assert not values_match(1, True)
+
+
+def test_false_matches_false():
+    assert values_match(False, False)

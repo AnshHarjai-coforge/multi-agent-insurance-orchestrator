@@ -43,8 +43,12 @@ def read_step(value: JsonValue, part: str, pointer: str) -> JsonValue:
             raise KeyError(pointer)
         return value[part]
     if isinstance(value, list):
-        # A list index is plain digits, with no leading zero (RFC 6901).
-        if not part.isdigit() or (len(part) > 1 and part.startswith("0")):
+        # A list index is plain digits, with no leading zero (RFC 6901). isascii()
+        # is needed because isdigit() also accepts characters such as "²", which
+        # int() cannot read.
+        if not part.isascii() or not part.isdigit():
+            raise KeyError(pointer)
+        if len(part) > 1 and part.startswith("0"):
             raise KeyError(pointer)
         index = int(part)
         if index >= len(value):
@@ -66,6 +70,12 @@ def values_match(found: JsonValue, expected: JsonValue) -> bool:
     """Say whether a value read from a record matches the value a claim states."""
     if isinstance(found, str) and isinstance(expected, str):
         return normalize_text(found) == normalize_text(expected)
+    # Python counts True as 1 and False as 0, so a true/false value only matches
+    # another true/false value.
+    if isinstance(found, bool) or isinstance(expected, bool):
+        return (
+            isinstance(found, bool) and isinstance(expected, bool) and found == expected
+        )
     return found == expected
 
 
