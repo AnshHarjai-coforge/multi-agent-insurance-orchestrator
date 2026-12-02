@@ -5,8 +5,6 @@ from src.schemas.common import Fact
 from src.schemas.evidence import EvidenceRef, EvidenceStatus
 from tests.helpers import make_evidence_ref
 
-pytestmark = pytest.mark.unit
-
 
 def test_evidence_ref_quote_is_optional():
     ref = make_evidence_ref()

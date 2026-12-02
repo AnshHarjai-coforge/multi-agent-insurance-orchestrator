@@ -9,8 +9,6 @@ from src.schemas.sources import (
     TerritoryRecord,
 )
 
-pytestmark = pytest.mark.unit
-
 
 def suspended_mvr_payload() -> dict:
     """Return an MVR payload for a license suspended after a DUI."""

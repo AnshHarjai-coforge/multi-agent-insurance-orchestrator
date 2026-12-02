@@ -15,8 +15,6 @@ from tests.helpers import (
     make_risk_assessment,
 )
 
-pytestmark = pytest.mark.unit
-
 
 def test_intake_result_survives_json_round_trip():
     result = make_intake_result()

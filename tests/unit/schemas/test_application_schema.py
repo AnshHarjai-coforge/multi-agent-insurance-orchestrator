@@ -4,8 +4,6 @@ from pydantic import ValidationError
 from src.schemas.application import RawApplication
 from tests.helpers import minimal_raw_application
 
-pytestmark = pytest.mark.unit
-
 
 def test_raw_application_accepts_minimal_payload():
     payload = minimal_raw_application()
