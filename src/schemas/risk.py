@@ -19,13 +19,6 @@ class RiskBand(StrEnum):
     DENY = "DENY"
 
 
-class FactorDirection(StrEnum):
-    """Whether a factor added or removed points."""
-
-    INCREASES = "INCREASES"
-    DECREASES = "DECREASES"
-
-
 class RiskFactor(BaseModel):
     """One scoring rule that applied, with its points and the evidence behind it."""
 
@@ -34,8 +27,8 @@ class RiskFactor(BaseModel):
     # The policy rule, for example "R-ACCIDENT-AT-FAULT".
     rule_id: str
     label: str
+    # Positive points add risk; negative points (for example a 5-star car) remove it.
     points: int
-    direction: FactorDirection
     input_fact_ids: list[str]
     # Copied from the input facts, so the score can be traced to source records.
     evidence: list[EvidenceRef]

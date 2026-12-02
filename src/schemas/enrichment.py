@@ -14,11 +14,14 @@ from src.schemas.sources import SourceType
 
 
 class LookupStatus(StrEnum):
-    """The result of one source lookup."""
+    """The result of one source lookup.
+
+    A lookup that cannot run, because an identifier is missing, is not recorded as a
+    lookup at all; a data gap explains why instead.
+    """
 
     HIT = "HIT"
     NO_HIT = "NO_HIT"
-    ERROR = "ERROR"
 
 
 class Lookup(BaseModel):

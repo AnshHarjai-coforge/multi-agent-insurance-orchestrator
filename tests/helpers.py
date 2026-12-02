@@ -13,14 +13,13 @@ from src.schemas.enrichment import (
 from src.schemas.evidence import EvidenceRef, EvidenceStatus
 from src.schemas.intake import IntakeResult, Processability
 from src.schemas.recommendation import (
-    DecisionEnvelope,
     GateId,
     GateResult,
     Outcome,
     ReasonCode,
     Recommendation,
 )
-from src.schemas.risk import FactorDirection, RiskAssessment, RiskBand, RiskFactor
+from src.schemas.risk import RiskAssessment, RiskBand, RiskFactor
 from src.schemas.sources import SourceType
 
 # Fixed paths into the repo, so tests never depend on a local .env file.
@@ -110,7 +109,6 @@ def make_risk_assessment() -> RiskAssessment:
         rule_id="R-ACCIDENT-AT-FAULT",
         label="At-fault accident in the last 36 months",
         points=12,
-        direction=FactorDirection.INCREASES,
         input_fact_ids=["R-003"],
         evidence=[make_evidence_ref()],
         evidence_status=EvidenceStatus.VERIFIED,
@@ -131,18 +129,12 @@ def make_recommendation() -> Recommendation:
     """Return a REFER recommendation where a HIGH conflict fired gate G3."""
     gate = GateResult(
         gate_id=GateId.G3,
-        fired=True,
         reason_code=ReasonCode.MATERIAL_CONFLICT,
         detail="CF-01 is unresolved.",
     )
-    envelope = DecisionEnvelope(
-        allowed_outcomes=[Outcome.REFER],
-        default_outcome=Outcome.REFER,
-        gate_results=[gate],
-        reason_codes=[ReasonCode.MATERIAL_CONFLICT],
-    )
     return Recommendation(
         outcome=Outcome.REFER,
-        envelope=envelope,
+        allowed_outcomes=[Outcome.REFER],
+        gates_fired=[gate],
         reason_codes=[ReasonCode.MATERIAL_CONFLICT],
     )
