@@ -44,7 +44,12 @@ def as_number(value: JsonValue | list[int] | str, rule_id: str) -> float:
 
 
 def rule_matches(rule: ScoringRule | EligibilityRule, fact_value: JsonValue) -> bool:
-    """Say whether a fact's value matches a rule's operator and value."""
+    """Say whether a fact's value matches a rule's operator and value.
+
+    A fact with no value, such as an unrated car's safety rating, matches nothing.
+    """
+    if fact_value is None:
+        return False
     if rule.operator == Operator.EQ:
         return fact_value == rule.value
     number = as_number(fact_value, rule.id)

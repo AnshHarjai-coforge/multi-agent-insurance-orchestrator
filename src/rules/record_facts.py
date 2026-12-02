@@ -143,11 +143,12 @@ def add_vehicle_facts(facts: list[Fact], vehicle: VehicleRecord) -> None:
     record_id = vehicle.record_id
     hp_ref = EvidenceRef(source_id=record_id, field_path="/engine_hp")
     add_fact(facts, "R", "vehicle_engine_hp", vehicle.engine_hp, [hp_ref])
-    # An unrated model has no rating fact, so scoring lists it as a missing input.
-    if vehicle.ncap_overall_rating is not None:
-        rating_ref = EvidenceRef(source_id=record_id, field_path="/ncap_overall_rating")
-        rating = vehicle.ncap_overall_rating
-        add_fact(facts, "R", "vehicle_safety_rating", rating, [rating_ref])
+    # An unrated model still gets a fact, with no value: "not rated" is known, so it
+    # is not a missing input. The rating can only lower the score, so not having
+    # it hides no risk.
+    rating_ref = EvidenceRef(source_id=record_id, field_path="/ncap_overall_rating")
+    rating = vehicle.ncap_overall_rating
+    add_fact(facts, "R", "vehicle_safety_rating", rating, [rating_ref])
     theft_ref = EvidenceRef(source_id=record_id, field_path="/theft_index")
     add_fact(facts, "R", "vehicle_theft_index", vehicle.theft_index, [theft_ref])
 

@@ -217,14 +217,11 @@ def test_claim_paying_the_minimum_or_less_is_ignored():
     assert find_fact(facts, "at_fault_accidents").value == 0
 
 
-def test_unrated_vehicle_has_no_safety_rating_fact():
+def test_unrated_vehicle_has_a_safety_rating_fact_with_no_value():
     vehicle = make_source_store().find_vehicle("1HGCV1F37LA012345")
     unrated = vehicle.model_copy(update={"ncap_overall_rating": None})
     facts = []
 
     add_vehicle_facts(facts, unrated)
 
-    names = []
-    for fact in facts:
-        names.append(fact.name)
-    assert names == ["vehicle_engine_hp", "vehicle_theft_index"]
+    assert find_fact(facts, "vehicle_safety_rating").value is None

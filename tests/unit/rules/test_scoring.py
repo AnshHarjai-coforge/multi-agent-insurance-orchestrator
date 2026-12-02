@@ -204,3 +204,10 @@ def test_assessment_records_the_policy_version():
     assessment = score_facts([], make_policy())
 
     assert assessment.policy_version == "2026.12-illustrative"
+
+
+def test_fact_with_no_value_matches_no_rule_and_is_not_missing():
+    assessment = score_facts([make_fact("vehicle_safety_rating", None)], make_policy())
+
+    assert assessment.factors == []
+    assert "vehicle_safety_rating" not in assessment.missing_inputs

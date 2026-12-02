@@ -316,3 +316,22 @@ def test_reason_code_is_approve_band_for_a_clean_low_score():
     codes = reason_codes([], risk_with(10))
 
     assert codes == [ReasonCode.APPROVE_BAND]
+
+
+def test_g4_fires_on_a_missing_scoring_input():
+    risk = risk_with(10)
+    risk.missing_inputs.append("has_prior_insurance")
+
+    gates = evaluate_gates(clean_intake(), clean_enrichment(), risk, make_policy())
+
+    assert gates[0].gate_id == GateId.G4
+    assert gates[0].detail == "missing scoring inputs: has_prior_insurance"
+
+
+def test_missing_scoring_input_allows_only_refer():
+    risk = risk_with(10)
+    risk.missing_inputs.append("annual_mileage")
+
+    result = outcomes(clean_intake(), clean_enrichment(), risk)
+
+    assert result == [Outcome.REFER]

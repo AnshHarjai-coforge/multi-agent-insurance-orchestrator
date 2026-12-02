@@ -75,15 +75,18 @@ def conflict_gate(enrichment: EnrichmentResult | None) -> GateResult | None:
 def evidence_gate(
     enrichment: EnrichmentResult | None, risk: RiskAssessment | None
 ) -> GateResult | None:
-    """G4: a required source gave no record, or a scored rule lacks verified evidence.
+    """G4: a required source gave no record, or a scoring input is missing.
 
-    Scoring only uses verified facts, so the second check is a safety net.
+    A missing input could hide risk points (a blank answer must never lower the
+    score), so a case with one is never decided automatically.
     """
     problems = []
     if enrichment is not None:
         for gap in enrichment.data_gaps:
             if gap.severity == IssueSeverity.HIGH:
                 problems.append(f"no {gap.source_type} record ({gap.reason})")
+    if risk is not None and risk.missing_inputs:
+        problems.append("missing scoring inputs: " + ", ".join(risk.missing_inputs))
     if risk is not None:
         for factor in risk.factors:
             if factor.evidence_status != EvidenceStatus.VERIFIED:

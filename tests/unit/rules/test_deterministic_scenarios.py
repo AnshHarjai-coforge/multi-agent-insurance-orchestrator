@@ -201,3 +201,16 @@ def test_facts_copying_one_field_hold_that_fields_value(scenario_id):
                 problems.append(problem)
 
     assert problems == []
+
+
+def test_blank_insurance_answers_cannot_lead_to_approve():
+    policy = make_policy()
+    raw = load_application_raw("APP-1001")
+    del raw["prior_insurance"]
+    intake = run_intake_rules(raw, policy)
+    enrichment = run_enrichment_rules(intake.application, make_source_store(), policy)
+    risk = score_facts(intake.facts + enrichment.record_facts, policy)
+
+    gates = evaluate_gates(intake, enrichment, risk, policy)
+
+    assert allowed_outcomes(gates, risk, policy.gates) == ["REFER"]
