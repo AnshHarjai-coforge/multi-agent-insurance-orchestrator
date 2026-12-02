@@ -15,14 +15,22 @@ from src.rules.validation import (
     find_issues,
     unusable_paths,
 )
-from src.schemas.application import NormalizedApplication, RawApplication
+from src.schemas.application import (
+    NormalizedApplication,
+    PriorInsurance,
+    RawApplication,
+)
 from src.schemas.common import Fact, Issue, IssueSeverity, IssueType
 from src.schemas.evidence import EvidenceRef
 from src.schemas.intake import IntakeResult, Processability
 
 
 def structure_issues(error: ValidationError) -> list[Issue]:
-    """Turn a failed structure check into one CRITICAL issue per bad field."""
+    """Turn a failed structure check into one CRITICAL issue per bad field.
+
+    This is only a backstop. The case service rejects such a payload before a case
+    exists (PRD FR-2), so in normal use Intake only sees well-formed applications.
+    """
     issues: list[Issue] = []
     for detail in error.errors():
         path_parts = []
@@ -82,14 +90,36 @@ def add_vehicle_facts(facts: list[Fact], application: NormalizedApplication) -> 
     add_field_fact(facts, app_id, "garaging_zip", zip_code, "/vehicle/garaging_zip")
 
 
+def add_has_prior_insurance_fact(
+    facts: list[Fact],
+    application_id: str,
+    prior: PriorInsurance,
+    history: HistoryRules,
+) -> None:
+    """Add whether the applicant counts as insured before this application.
+
+    It is false when the applicant is not insured now, whatever the gap says, or
+    when the gap in cover is longer than the policy allows. When the answer cannot
+    be told, no fact is added: scoring then lists it as a missing input, which
+    sends the case to a human (gate G4).
+    """
+    insured_path = "/prior_insurance/currently_insured"
+    insured_ref = EvidenceRef(source_id=application_id, field_path=insured_path)
+    if prior.currently_insured is False:
+        add_fact(facts, "F", "has_prior_insurance", False, [insured_ref])
+        return
+    if prior.currently_insured is None or prior.lapse_days is None:
+        return
+    lapse_path = "/prior_insurance/lapse_days"
+    lapse_ref = EvidenceRef(source_id=application_id, field_path=lapse_path)
+    has_prior = prior.lapse_days <= history.max_lapse_days
+    add_fact(facts, "F", "has_prior_insurance", has_prior, [insured_ref, lapse_ref])
+
+
 def add_insurance_facts(
     facts: list[Fact], application: NormalizedApplication, history: HistoryRules
 ) -> None:
-    """Add how long the applicant has been insured, and whether that counts as insured.
-
-    has_prior_insurance is false when the applicant is not insured now, or when
-    the gap in cover is longer than the policy allows.
-    """
+    """Add how long the applicant has been insured, and if that counts as insured."""
     prior = application.prior_insurance
     if prior is None:
         return
@@ -97,14 +127,7 @@ def add_insurance_facts(
     months = prior.months_continuous
     path = "/prior_insurance/months_continuous"
     add_field_fact(facts, app_id, "months_continuous_coverage", months, path)
-    if prior.currently_insured is None or prior.lapse_days is None:
-        return
-    has_prior = prior.currently_insured and prior.lapse_days <= history.max_lapse_days
-    evidence = [
-        EvidenceRef(source_id=app_id, field_path="/prior_insurance/currently_insured"),
-        EvidenceRef(source_id=app_id, field_path="/prior_insurance/lapse_days"),
-    ]
-    add_fact(facts, "F", "has_prior_insurance", has_prior, evidence)
+    add_has_prior_insurance_fact(facts, app_id, prior, history)
 
 
 def add_disclosure_facts(facts: list[Fact], application: NormalizedApplication) -> None:

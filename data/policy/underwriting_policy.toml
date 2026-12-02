@@ -248,8 +248,8 @@ value = 36
 points = -5
 
 [[rules]]
-# has_prior_insurance is false when there was no previous policy, or when the gap
-# since it ended is longer than [history].max_lapse_days.
+# has_prior_insurance is false when the applicant is not insured now, or when the
+# gap in cover is longer than [history].max_lapse_days.
 id = "R-NO-PRIOR-INSURANCE"
 label = "No prior insurance, or a gap of more than 30 days"
 fact = "has_prior_insurance"

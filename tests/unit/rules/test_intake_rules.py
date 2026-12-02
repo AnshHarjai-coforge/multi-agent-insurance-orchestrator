@@ -1,7 +1,7 @@
 from src.rules.intake_rules import run_intake_rules
 from src.schemas.common import IssueType
 from src.schemas.intake import Processability
-from tests.helpers import load_application_raw, make_policy
+from tests.helpers import find_fact, load_application_raw, make_policy
 
 
 def fact_values(result):
@@ -82,3 +82,33 @@ def test_broken_structure_is_none_with_critical_issues():
     assert result.processability == Processability.NONE
     assert result.issues[0].issue_type == IssueType.MISSING
     assert result.issues[0].field_path == "/submitted_at"
+
+
+def test_not_insured_now_means_no_prior_insurance_even_without_a_lapse():
+    raw = load_application_raw("APP-1004")
+    raw["prior_insurance"]["currently_insured"] = False
+    raw["prior_insurance"]["lapse_days"] = None
+
+    result = run_intake_rules(raw, make_policy())
+
+    assert fact_values(result)["has_prior_insurance"] is False
+
+
+def test_not_insured_now_cites_only_the_insured_answer():
+    raw = load_application_raw("APP-1004")
+    raw["prior_insurance"]["currently_insured"] = False
+
+    result = run_intake_rules(raw, make_policy())
+
+    fact = find_fact(result.facts, "has_prior_insurance")
+    assert len(fact.evidence) == 1
+    assert fact.evidence[0].field_path == "/prior_insurance/currently_insured"
+
+
+def test_missing_insurance_section_gives_no_prior_insurance_fact():
+    raw = load_application_raw("APP-1004")
+    del raw["prior_insurance"]
+
+    result = run_intake_rules(raw, make_policy())
+
+    assert "has_prior_insurance" not in fact_values(result)
