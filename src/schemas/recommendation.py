@@ -52,27 +52,18 @@ class ReasonCode(StrEnum):
 
 
 class GateResult(BaseModel):
-    """Whether one gate fired, and why."""
+    """A gate that fired, and why. Gates that did not fire are not stored."""
 
     gate_id: GateId
-    fired: bool
     reason_code: ReasonCode
     detail: str
-
-
-class DecisionEnvelope(BaseModel):
-    """The outcomes Python allows. The LLM must later choose inside this set."""
-
-    allowed_outcomes: list[Outcome]
-    # The outcome used when no other choice is made, or the choice is not allowed.
-    default_outcome: Outcome
-    gate_results: list[GateResult]
-    reason_codes: list[ReasonCode]
 
 
 class Recommendation(BaseModel):
     """The system recommendation and the gates behind it."""
 
     outcome: Outcome
-    envelope: DecisionEnvelope
+    # The outcomes the gates allow. The LLM must choose inside this set.
+    allowed_outcomes: list[Outcome]
+    gates_fired: list[GateResult]
     reason_codes: list[ReasonCode]

@@ -8,7 +8,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-from src.schemas.evidence import EvidenceRef, EvidenceStatus
+from src.schemas.evidence import EvidenceRef
 
 
 class RiskBand(StrEnum):
@@ -19,13 +19,6 @@ class RiskBand(StrEnum):
     DENY = "DENY"
 
 
-class FactorDirection(StrEnum):
-    """Whether a factor added or removed points."""
-
-    INCREASES = "INCREASES"
-    DECREASES = "DECREASES"
-
-
 class RiskFactor(BaseModel):
     """One scoring rule that applied, with its points and the evidence behind it."""
 
@@ -34,12 +27,12 @@ class RiskFactor(BaseModel):
     # The policy rule, for example "R-ACCIDENT-AT-FAULT".
     rule_id: str
     label: str
+    # Positive points add risk; negative points (for example a 5-star car) remove it.
     points: int
-    direction: FactorDirection
     input_fact_ids: list[str]
     # Copied from the input facts, so the score can be traced to source records.
+    # Only verified facts are scored, so a factor needs no evidence status.
     evidence: list[EvidenceRef]
-    evidence_status: EvidenceStatus
 
 
 class EligibilityHit(BaseModel):
@@ -49,8 +42,9 @@ class EligibilityHit(BaseModel):
     rule_id: str
     label: str
     input_fact_ids: list[str]
+    # Copied from the input fact. Only verified facts are checked against these
+    # rules, so a hit needs no evidence status.
     evidence: list[EvidenceRef]
-    evidence_status: EvidenceStatus
 
 
 class RiskAssessment(BaseModel):

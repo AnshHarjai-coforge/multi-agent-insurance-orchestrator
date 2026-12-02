@@ -9,16 +9,19 @@ from enum import StrEnum
 from pydantic import BaseModel, JsonValue
 
 from src.schemas.common import Fact, IssueSeverity
-from src.schemas.evidence import EvidenceRef, EvidenceStatus
+from src.schemas.evidence import EvidenceRef
 from src.schemas.sources import SourceType
 
 
 class LookupStatus(StrEnum):
-    """The result of one source lookup."""
+    """The result of one source lookup.
+
+    A lookup that cannot run, because an identifier is missing, is not recorded as a
+    lookup at all; a data gap explains why instead.
+    """
 
     HIT = "HIT"
     NO_HIT = "NO_HIT"
-    ERROR = "ERROR"
 
 
 class Lookup(BaseModel):
@@ -59,8 +62,9 @@ class Conflict(BaseModel):
     severity: ConflictSeverity
     description: str
     # Evidence from both sides: the application field and the record field.
+    # Only Python finds conflicts, from records it looked up itself, so a conflict
+    # needs no evidence status; the LLM can neither add nor resolve one.
     evidence: list[EvidenceRef]
-    evidence_status: EvidenceStatus
 
 
 class DataGap(BaseModel):

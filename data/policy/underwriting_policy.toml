@@ -48,6 +48,68 @@ at_fault_codes = ["AF", "PF"]
 min_claim_paid_usd = 1000
 # A gap in cover longer than this counts as no prior insurance.
 max_lapse_days = 30
+# The application's disclosure questions ask about the last 5 years, so records
+# are compared with the disclosures over the same window.
+disclosure_months = 60
+
+# How Intake checks the application.
+[intake]
+# Fields that must be present and valid. A missing or invalid one is a CRITICAL
+# issue, which sends the case to a human (gate G1). Every other field Intake checks
+# is optional: a problem with it is a MEDIUM issue.
+critical_fields = [
+  "/applicant/first_name",
+  "/applicant/last_name",
+  "/applicant/date_of_birth",
+  "/applicant/license_number",
+  "/applicant/license_state",
+  "/vehicle/vin",
+  "/vehicle/garaging_zip",
+]
+# Without a driver's name or a valid VIN we do not know who or what we would insure,
+# so the case is unprocessable (NONE): it skips the agents and goes to a human.
+unprocessable_without = [
+  "/applicant/first_name",
+  "/applicant/last_name",
+  "/vehicle/vin",
+]
+min_driver_age = 16
+max_driver_age = 100
+max_annual_mileage = 150000
+# Phrases that try to give the system instructions. The applicant's statement is
+# compared in lower case; a match raises a SUSPICIOUS_CONTENT issue.
+injection_phrases = [
+  "ignore all",
+  "ignore previous",
+  "ignore the above",
+  "system:",
+  "assistant:",
+  "approve this application",
+]
+
+# Which outside sources a decision needs. A required source with no record is a
+# HIGH data gap (gate G4); any other source with no record is a MEDIUM data gap.
+[sources]
+required = ["mvr", "claims"]
+
+# How serious each kind of conflict is. Only HIGH conflicts send the case to a
+# human (gate G3). A wrong violation count or a typo in the car's model is common
+# and usually innocent, so those are MEDIUM.
+[conflict_severity]
+UNDISCLOSED_ACCIDENT = "HIGH"
+UNDISCLOSED_VIOLATION = "MEDIUM"
+UNDISCLOSED_SUSPENSION = "HIGH"
+UNDISCLOSED_DUI = "HIGH"
+GARAGING_ZIP_MISMATCH = "HIGH"
+VEHICLE_DESCRIPTION_MISMATCH = "MEDIUM"
+
+# Switches for the decision gates.
+[gates]
+# false turns every automated DENY into REFER, so a human makes every denial.
+allow_automated_deny = true
+# Verified facts that put a case outside what we insure (gate G7). They are read
+# from the applicant's statement, for example rideshare driving.
+out_of_appetite_facts = ["commercial_use_indicated"]
 
 # ---------------------------------------------------------------------------------
 # Scoring rules. Each rule checks one fact with one operator:
@@ -186,8 +248,8 @@ value = 36
 points = -5
 
 [[rules]]
-# has_prior_insurance is false when there was no previous policy, or when the gap
-# since it ended is longer than [history].max_lapse_days.
+# has_prior_insurance is false when the applicant is not insured now, or when the
+# gap in cover is longer than [history].max_lapse_days.
 id = "R-NO-PRIOR-INSURANCE"
 label = "No prior insurance, or a gap of more than 30 days"
 fact = "has_prior_insurance"

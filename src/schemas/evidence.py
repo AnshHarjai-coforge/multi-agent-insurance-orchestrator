@@ -1,7 +1,7 @@
 """Evidence: pointers from a claim to the field that supports it (PRD H.1).
 
-Only the two basic shapes live here for now. The evidence checker, and the shapes
-for its results, are built in Phase 2.
+The checker that tests each pointer is in src/evidence/validator.py. A failed check
+is one line of text, so there is no class for check results.
 """
 
 from enum import StrEnum
@@ -12,8 +12,10 @@ from pydantic import BaseModel
 class EvidenceStatus(StrEnum):
     """How well a claim is supported, once its pointers are checked."""
 
+    # Every pointer passed its check.
     VERIFIED = "VERIFIED"
-    PARTIALLY_VERIFIED = "PARTIALLY_VERIFIED"
+    # At least one pointer failed. A claim that is only partly supported counts as
+    # unverified, which is the stricter and safer choice.
     UNVERIFIED = "UNVERIFIED"
     # An honest "nothing to cite", for example after the MVR lookup found no record.
     NO_EVIDENCE_AVAILABLE = "NO_EVIDENCE_AVAILABLE"

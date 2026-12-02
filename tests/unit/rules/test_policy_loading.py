@@ -9,6 +9,8 @@ from src.rules.policy import (
     check_policy_file,
     load_policy,
 )
+from src.schemas.enrichment import ConflictSeverity, ConflictType
+from src.schemas.sources import SourceType
 from tests.helpers import POLICY_PATH
 
 
@@ -97,3 +99,33 @@ def test_check_policy_file_reports_missing_file(tmp_path):
     problems = check_policy_file(tmp_path / "missing.toml")
 
     assert "cannot read the file" in problems[0]
+
+
+def test_real_policy_lists_mvr_and_claims_as_required_sources():
+    policy = load_policy(POLICY_PATH)
+
+    assert policy.sources.required == [SourceType.MVR, SourceType.CLAIMS]
+
+
+def test_real_policy_rates_garaging_zip_mismatch_high():
+    policy = load_policy(POLICY_PATH)
+
+    severity = policy.conflict_severity[ConflictType.GARAGING_ZIP_MISMATCH]
+
+    assert severity == ConflictSeverity.HIGH
+
+
+def test_conflict_type_without_severity_is_rejected(tmp_path):
+    policy_file = write_changed_policy(tmp_path, 'UNDISCLOSED_DUI = "HIGH"\n', "")
+
+    with pytest.raises(PolicyError, match="UNDISCLOSED_DUI"):
+        load_policy(policy_file)
+
+
+def test_unknown_required_source_is_rejected(tmp_path):
+    policy_file = write_changed_policy(
+        tmp_path, 'required = ["mvr", "claims"]', 'required = ["mvr", "credit"]'
+    )
+
+    with pytest.raises(ValidationError):
+        load_policy(policy_file)

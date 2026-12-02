@@ -1,6 +1,15 @@
 """Small, explicit builders for test data. Each returns a fresh object every call."""
 
+import json
+from datetime import date
+
+from pydantic import JsonValue
+
 from src.config import PROJECT_ROOT
+from src.evidence.source_store import SourceStore
+from src.rules.intake_rules import run_intake_rules
+from src.rules.policy import UnderwritingPolicy, load_policy
+from src.schemas.application import NormalizedApplication
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -13,14 +22,14 @@ from src.schemas.enrichment import (
 from src.schemas.evidence import EvidenceRef, EvidenceStatus
 from src.schemas.intake import IntakeResult, Processability
 from src.schemas.recommendation import (
-    DecisionEnvelope,
     GateId,
     GateResult,
     Outcome,
     ReasonCode,
     Recommendation,
 )
-from src.schemas.risk import FactorDirection, RiskAssessment, RiskBand, RiskFactor
+from src.schemas.risk import RiskAssessment, RiskBand, RiskFactor
+from src.schemas.scenario import Scenario, ScenarioCatalogue
 from src.schemas.sources import SourceType
 
 # Fixed paths into the repo, so tests never depend on a local .env file.
@@ -92,7 +101,6 @@ def make_enrichment_result() -> EnrichmentResult:
         severity=ConflictSeverity.HIGH,
         description="Disclosed 0 accidents; claims history shows 1 at fault.",
         evidence=[make_evidence_ref()],
-        evidence_status=EvidenceStatus.VERIFIED,
     )
     return EnrichmentResult(
         lookups=[lookup],
@@ -110,10 +118,8 @@ def make_risk_assessment() -> RiskAssessment:
         rule_id="R-ACCIDENT-AT-FAULT",
         label="At-fault accident in the last 36 months",
         points=12,
-        direction=FactorDirection.INCREASES,
         input_fact_ids=["R-003"],
         evidence=[make_evidence_ref()],
-        evidence_status=EvidenceStatus.VERIFIED,
     )
     return RiskAssessment(
         score=32,
@@ -131,18 +137,80 @@ def make_recommendation() -> Recommendation:
     """Return a REFER recommendation where a HIGH conflict fired gate G3."""
     gate = GateResult(
         gate_id=GateId.G3,
-        fired=True,
         reason_code=ReasonCode.MATERIAL_CONFLICT,
         detail="CF-01 is unresolved.",
     )
-    envelope = DecisionEnvelope(
-        allowed_outcomes=[Outcome.REFER],
-        default_outcome=Outcome.REFER,
-        gate_results=[gate],
-        reason_codes=[ReasonCode.MATERIAL_CONFLICT],
-    )
     return Recommendation(
         outcome=Outcome.REFER,
-        envelope=envelope,
+        allowed_outcomes=[Outcome.REFER],
+        gates_fired=[gate],
         reason_codes=[ReasonCode.MATERIAL_CONFLICT],
     )
+
+
+def make_source_store() -> SourceStore:
+    """Return a source store over the real synthetic source files."""
+    return SourceStore(SYNTHETIC_DIR / "sources")
+
+
+def load_application_raw(application_id: str) -> dict:
+    """Return one synthetic application file as the plain dict a case receives."""
+    path = SYNTHETIC_DIR / "applications" / f"{application_id}.json"
+    return json.loads(path.read_text())
+
+
+def make_app_1004_snapshots() -> dict:
+    """Return APP-1004's claims record as it would be snapshotted into the case."""
+    claims = make_source_store().find_claims("RE447192", date(1991, 6, 3))
+    assert claims is not None
+    return {"CLM-88213": claims.model_dump(mode="json")}
+
+
+def make_policy() -> UnderwritingPolicy:
+    """Return the real underwriting policy."""
+    return load_policy(POLICY_PATH)
+
+
+def make_normalized_application(application_id: str) -> NormalizedApplication:
+    """Return a synthetic application after the Python half of Intake has run."""
+    result = run_intake_rules(load_application_raw(application_id), make_policy())
+    assert result.application is not None
+    return result.application
+
+
+def find_fact(facts: list[Fact], name: str) -> Fact:
+    """Return the one fact with this name; fail the test if there is none."""
+    for fact in facts:
+        if fact.name == name:
+            return fact
+    raise AssertionError(f"no fact named {name}")
+
+
+def make_fact(
+    name: str,
+    value: JsonValue,
+    status: EvidenceStatus = EvidenceStatus.VERIFIED,
+    fact_id: str = "R-001",
+) -> Fact:
+    """Return one fact with one evidence pointer, verified unless told otherwise."""
+    return Fact(
+        fact_id=fact_id,
+        name=name,
+        value=value,
+        evidence=[EvidenceRef(source_id="MVR-OH-TEST", field_path=f"/{name}")],
+        evidence_status=status,
+    )
+
+
+def load_scenarios() -> list[Scenario]:
+    """Return every scenario in the catalogue, in file order."""
+    path = SYNTHETIC_DIR / "scenarios.json"
+    return ScenarioCatalogue.model_validate_json(path.read_text()).scenarios
+
+
+def scenario_ids() -> list[str]:
+    """Return every scenario ID, for naming parametrized test cases."""
+    ids = []
+    for scenario in load_scenarios():
+        ids.append(scenario.scenario_id)
+    return ids
