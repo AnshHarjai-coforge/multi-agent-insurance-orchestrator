@@ -3,6 +3,8 @@
 import json
 from datetime import date
 
+from pydantic import JsonValue
+
 from src.config import PROJECT_ROOT
 from src.evidence.source_store import SourceStore
 from src.rules.intake_rules import run_intake_rules
@@ -183,3 +185,19 @@ def find_fact(facts: list[Fact], name: str) -> Fact:
         if fact.name == name:
             return fact
     raise AssertionError(f"no fact named {name}")
+
+
+def make_fact(
+    name: str,
+    value: JsonValue,
+    status: EvidenceStatus = EvidenceStatus.VERIFIED,
+    fact_id: str = "R-001",
+) -> Fact:
+    """Return one fact with one evidence pointer, verified unless told otherwise."""
+    return Fact(
+        fact_id=fact_id,
+        name=name,
+        value=value,
+        evidence=[EvidenceRef(source_id="MVR-OH-TEST", field_path=f"/{name}")],
+        evidence_status=status,
+    )
