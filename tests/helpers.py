@@ -5,7 +5,9 @@ from datetime import date
 
 from src.config import PROJECT_ROOT
 from src.evidence.source_store import SourceStore
+from src.rules.intake_rules import run_intake_rules
 from src.rules.policy import UnderwritingPolicy, load_policy
+from src.schemas.application import NormalizedApplication
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -166,3 +168,18 @@ def make_app_1004_snapshots() -> dict:
 def make_policy() -> UnderwritingPolicy:
     """Return the real underwriting policy."""
     return load_policy(POLICY_PATH)
+
+
+def make_normalized_application(application_id: str) -> NormalizedApplication:
+    """Return a synthetic application after the Python half of Intake has run."""
+    result = run_intake_rules(load_application_raw(application_id), make_policy())
+    assert result.application is not None
+    return result.application
+
+
+def find_fact(facts: list[Fact], name: str) -> Fact:
+    """Return the one fact with this name; fail the test if there is none."""
+    for fact in facts:
+        if fact.name == name:
+            return fact
+    raise AssertionError(f"no fact named {name}")
