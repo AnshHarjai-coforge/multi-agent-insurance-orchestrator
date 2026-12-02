@@ -1,5 +1,8 @@
 """Small, explicit builders for test data. Each returns a fresh object every call."""
 
+import json
+from datetime import date
+
 from src.config import PROJECT_ROOT
 from src.evidence.source_store import SourceStore
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
@@ -144,3 +147,16 @@ def make_recommendation() -> Recommendation:
 def make_source_store() -> SourceStore:
     """Return a source store over the real synthetic source files."""
     return SourceStore(SYNTHETIC_DIR / "sources")
+
+
+def load_application_raw(application_id: str) -> dict:
+    """Return one synthetic application file as the plain dict a case receives."""
+    path = SYNTHETIC_DIR / "applications" / f"{application_id}.json"
+    return json.loads(path.read_text())
+
+
+def make_app_1004_snapshots() -> dict:
+    """Return APP-1004's claims record as it would be snapshotted into the case."""
+    claims = make_source_store().find_claims("RE447192", date(1991, 6, 3))
+    assert claims is not None
+    return {"CLM-88213": claims.model_dump(mode="json")}
