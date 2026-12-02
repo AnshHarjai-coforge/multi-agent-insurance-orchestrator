@@ -1,6 +1,6 @@
 # PRD & Implementation Plan: Evidence-Based Multi-Agent Underwriting Pipeline
 
-> **Status:** accepted. Phases 0, 1 and 2 are built; the Phase 2 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
+> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test runs with the owner's approval); the Phase 2 and Phase 3 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
 > **Line of business:** personal auto (your choice). **Models:** Claude Sonnet 5 (intake, enrichment, risk scoring) and Claude Opus 5 (recommendation) via Microsoft Foundry, each the other's fallback (ADR-0005).
 > All scoring rules, thresholds and data are **illustrative and synthetic**. They are not insurance-industry standards.
 
@@ -724,7 +724,7 @@ The case records its `llm_mode` (foundry or fake), so fake runs can be left out 
   - with the hybrid mix (ADR-0005), about $0.26 per typical case and about $100 expected for the project ($215 pessimistic), which includes the model-selection eval (full benchmark once all-Sonnet and once all-Opus)
   - replaced by measured figures after the Phase 3 live smoke test
 - **Eval harness sizing:** a full benchmark of all 13 scenarios (12 make LLM calls), each run 3 times, plus a 4-case quick check (SCN-01, SCN-02, SCN-04, SCN-11) for prompt iteration.
-- **Open item:** see R16.
+- **Before the case store (Phase 5):** see R16, decided in Phase 3.
 
 ---
 
@@ -747,7 +747,9 @@ The gateway maps SDK exceptions most-specific first:
 | `BadRequestError` | `NonRetryableError` | `"request"` |
 | `stop_reason="refusal"` | `LLMRefusalError` | `"refusal"` |
 
-A Pydantic `ValidationError` in our own code becomes `NonRetryableError("contract")`. Agents and tests never construct SDK exceptions.
+Any other 4xx status becomes `NonRetryableError("request")`, and any other SDK error `NonRetryableError("unexpected")`. When a failed call was still billed (a refusal, or output that cannot be used), the error carries its input and output token counts; they are None when unknown (a timeout).
+
+A Pydantic `ValidationError` in our own code becomes `NonRetryableError("contract")`. Agents never construct SDK exceptions, and only `tests/unit/llm/test_foundry_client.py` builds them, to test the mapping.
 
 | Failure | Detection | Retry | Final behaviour |
 |---|---|---|---|
@@ -811,7 +813,7 @@ sequenceDiagram
 | Unit: deterministic core | `tests/unit/rules/test_validation.py`, `test_normalization.py`, `test_intake_rules.py`, `test_record_facts.py`, `test_conflicts.py`, `test_enrichment_rules.py`, `test_scoring.py`, `test_decision_gates.py`, `test_policy_loading.py`, `test_deterministic_scenarios.py` | Every rule, gate, band edge, knockout and conflict type; every scenario's hand-computed result; every pointer Python builds passes the validator |
 | Unit: evidence | `tests/evidence/test_validator.py` (the JSON Pointer reader is tested here too), `test_source_store.py` | Valid ref; unknown source ID; unknown field path; value mismatch; quote not found; **record from another applicant**; **another application's ID**; one bad ref makes the claim UNVERIFIED |
 | Unit: agents (lab Part 2) | `tests/unit/agents/test_intake_agent.py`, `test_enrichment_agent.py`, `test_risk_scoring_agent.py`, `test_recommendation_agent.py` | Hard-coded known inputs (`tests/fixtures/agent_io/…`) + `FakeLLMClient` scripted outputs; assertions on accepted, rejected and overridden behaviour |
-| Unit: LLM gateway | `tests/unit/llm/test_error_mapping.py`, `test_fake_client.py`, `test_fault_injection.py`, `test_is_retryable.py` | Mapping, retryable classification, fault plans |
+| Unit: LLM gateway | `tests/unit/llm/test_errors.py` (with `is_retryable`), `test_foundry_client.py` (with the error mapping), `test_fake_client.py`, `test_fault_injection.py` | Mapping, retryable classification, fault plans |
 | Unit: observability | `tests/unit/observability/test_recorder.py`, `test_cost.py`, `test_redaction.py` | Event ordering, cost math against hand-computed values, masking |
 | Integration | `tests/integration/test_handoffs.py`, `test_state_ownership.py`, `test_routing.py`, `test_case_isolation.py` | Two-agent handoff, then full chain; each node writes only its own slot; write-once violations raise; routes for NONE, REFER and APPROVE; concurrent cases don't mix |
 | Failure | `tests/failure/test_retry_then_escalate.py` | Transient timeout recovers (`attempts == 3`, outcome unchanged, attempt 3 called the fallback deployment); refusal does not trigger the fallback; persistent timeout escalates (REFER, recommendation never called, no exception); refusal escalates after 1 attempt; malformed output retried; SDK retries disabled; **no path yields APPROVE or DENY with a missing upstream slot** |
@@ -949,7 +951,7 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 | **0 Foundations and design record** | Toolchain and the *documented design before code* | `pyproject.toml`, uv lock, ruff/mypy/pytest config, `CLAUDE.md`, `.env.example`, `src/config.py` (`Settings`), `scripts/check.py`, import-rules test, CI skeleton, **ADR-0001 state and memory**, ADR-0002/0003, `docs/PRD.md` | n/a | First commit holds the ADRs and PRD only (git history proves design came first) | `uv run pytest` passes; CI green; ADR-0001 explains the hybrid pattern + ownership table | `Settings` default and `.env`-override tests | S |
 | **1 Contracts, policy and dataset** | Freeze the data contracts and the synthetic world | `src/schemas/*`, `src/rules/policy.py`, `data/policy/underwriting_policy.toml`, `data/synthetic/**` (13 scenarios, 4 sources, decoys), `scripts/validate_data.py` | 0 | Schemas + dataset + scenario catalogue with expected outcomes and hand-computed expected scores | Every fixture validates (invalid ones fail as designed); policy loads | `tests/data/*`, schema tests | M |
 | **2 Deterministic core** | All non-LLM logic, fully tested | validation, normalization, `SourceStore`, conflicts, scoring, gates, evidence validator (with its JSON Pointer reader) | 1 | A pure-Python engine | Hand-computed scores match for all 13 scenarios; all evidence-test categories pass | `tests/unit/rules/*`, `tests/evidence/*` | M–L |
-| **3 LLM gateway on Foundry** | One typed, observable path to Claude | `llm/client.py` (`AnthropicFoundry`, `max_retries=0`, `timeout`, `messages.parse`), `errors.py`, `fake.py`, `faults.py` | 1 | Gateway + fake + fault injector; live smoke command | A live structured call to each of your two deployments (Sonnet 5 and Opus 5) returns a parsed model + usage; `messages.parse` confirmed on the Foundry client (fallback: `output_config.format` + `model_validate_json`) | Mapping, retryable, fake and fault tests; `-m live` smoke | S–M |
+| **3 LLM gateway on Foundry** | One typed, observable path to Claude | `llm/client.py` (`AnthropicFoundry`, `max_retries=0`, `timeout`, `messages.create` + `output_config.format`), `errors.py`, `fake.py`, `faults.py` | 1 | Gateway + fake + fault injector; live smoke command | A live structured call to each of your two deployments (Sonnet 5 and Opus 5) returns a parsed model + usage; structured output (`output_config.format` + `model_validate_json`) confirmed on the Foundry client | Mapping, retryable, fake and fault tests; `-m live` smoke | S–M |
 | **4 Four standalone agents** (lab Part 2) | Each agent works in isolation | 4a intake → 4b enrichment → 4c risk scoring → 4d recommendation, each with prompt, LLM model, post-LLM checks; `scripts/run_agent.py --agent <name> --scenario …` | 2, 3 | Four agents + unit tests + golden agent-IO fixtures | Each agent's unit tests pass with the fake LLM; each runs live on SCN-01 and SCN-04 with sensible output | `tests/unit/agents/*` (screenshot 2) | L |
 | **5 Two-agent pipeline + tracing** (lab steps 3–4) | Prove handoff and trace before adding more | `orchestration/state.py` (the write-once reducer), `context.py`, `nodes.py` (intake, enrichment), `graph.py`, `observability/recorder.py`, `logging_setup.py`, `storage/case_store.py`, LangSmith setup, `scripts/run_case.py`, `scripts/show_trace.py` | 4a, 4b | intake → enrichment graph with a full local + LangSmith trace | The trace shows received, produced, duration and tokens per agent; enrichment receives a validated `IntakeResult` | `test_handoffs` (2-agent), `test_state_ownership`, recorder tests | M |
 | **6 Full four-agent pipeline** | Complete the workflow with routing | risk and recommendation nodes, `record_decision`, `escalate` (invalid-input path), conditional routing, `src/service/` (`build.py`, `case_service.py`) | 5, 4c, 4d | End-to-end graph; e2e with the fake LLM replaying recorded outputs | All 13 scenarios reach the expected outcome offline (failure scenarios pending Phase 8) | `test_routing`, `test_case_isolation`, `tests/e2e/*` | M |
@@ -962,7 +964,7 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 
 - **Phase 2 (done):** drop `FactorDirection` from `RiskFactor`; drop `DecisionEnvelope` and `GateResult.fired` (the recommendation holds `allowed_outcomes` and `gates_fired`); drop `PARTIALLY_VERIFIED` from `EvidenceStatus`. Also dropped: `LookupStatus.ERROR` (a file-based source store never produces it) and `evidence_status` on `Conflict`, `RiskFactor` and `EligibilityHit` (always verified).
 - **Phase 7:** remove the four cache price fields from `Settings` and `.env.example` (they return with add-on A5).
-- **Phase 8:** shrink `FaultPlan` to `agent` and `timeouts`, drop `FaultKind`, and update SCN-07 (2 timeouts) and SCN-08 (3 timeouts) in `scenarios.json`.
+- **Phase 3 (done; moved from Phase 8 because `faults.py` is its only reader):** shrink `FaultPlan` to `agent` and `timeouts`, drop `FaultKind`, and update SCN-07 (2 timeouts) and SCN-08 (3 timeouts) in `scenarios.json`.
 
 **Phase 2 decisions (2026-12-02):**
 
@@ -973,6 +975,18 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 - **G4 fires on any missing scoring input**, so a blank answer can never lower the score of an automatic decision. No scenario's expected result changed.
 - **The record always wins for territory**: the garaging ZIP is never scored in place of a registry ZIP with no territory record.
 - **Facts built by Python are VERIFIED** when built; the evidence validator checks every pointer the LLM proposes, and a test runs it over every pointer Python builds.
+
+**Phase 3 decisions (2026-12-02):**
+
+- **`messages.create` with `output_config.format`, not `messages.parse`** (R2's fallback). `parse` checks the JSON inside the SDK before `stop_reason` can be read, so a refusal with partial text would look like bad output and be retried, and the call's tokens would be lost. The schema comes from the SDK's `transform_schema`, and the JSON is read with `model_validate_json` after `stop_reason` is checked.
+- **Errors carry billed tokens:** a refusal or unusable output still costs money, so its error keeps the token counts (None when unknown, as for a timeout).
+- **Errors the N table did not list:** any other 4xx is `request`, and any other SDK error is `unexpected`; both are non-retryable.
+- **`is_retryable` lives in `llm/errors.py`**, next to the errors it classifies; Phase 8 passes it to `RetryPolicy`.
+- **`FaultPlan` shrink done now** (see above), not in Phase 8.
+- **Effort settings accept only** `low`, `medium`, `high`, `xhigh` and `max`, so a typo fails when the settings load.
+- **API-key auth only:** `AUTH_MODE=entra_id` stops with a clear "not built yet" error until it is needed (R12).
+- **Live tests read the real env file:** `tests/live/` is the one exception to the rule, because it needs the owner's credentials; without them its tests are skipped.
+- **Tests follow the AAA skill** (`.claude/skills/aaa-unit-testing/`): one assert per test for new tests. Where it differs from `CLAUDE.md`, `CLAUDE.md` wins (one `live` marker; helpers in `tests/helpers.py`).
 
 **Optional add-ons (only after the project is complete; each is standalone):**
 
@@ -1000,7 +1014,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | # | Risk or open item | Default / mitigation |
 |---|---|---|
 | R1 | **This week's course material is not in the repo** (trace format, integration article, state article) | **Resolved: assume common best practice (your instruction).** **Trace:** one record per agent attempt with case ID, agent, attempt number, start and end time, duration, what it received, what it produced, input and output tokens, cost, status and error. This is the span-like shape tracing tools use. **Retry-then-escalate:** retry only temporary errors, a small fixed number of attempts with growing waits and random jitter, never retry errors that will fail the same way again, then hand the case to a human with the error and any partial results. **State:** a written decision record before any code |
-| R2 | `messages.parse` behaviour on `AnthropicFoundry` and its JSON-schema limits | Verified in the Phase 3 live smoke test. Fallback: `output_config.format` + `model_validate_json`. LLM-facing models are kept simple |
+| R2 | `messages.parse` behaviour on `AnthropicFoundry` and its JSON-schema limits | **Decided in Phase 3:** `messages.create` + `output_config.format` + `model_validate_json`, so `stop_reason` is checked first (section Q, Phase 3 decisions). Verified in the live smoke test. LLM-facing models are kept simple |
 | R3 | LangGraph 1.2-only features (`error_handler`, `set_node_defaults`, `execution_info.node_attempt`) | Pin `langgraph>=1.2,<2` (latest seen: 1.2.24). Attempts are counted one way only: `node_attempt` if Phase 5 confirms it works, otherwise the recorder's own count, never both |
 | R4 | Opus 5 latency with adaptive thinking (default effort `high`) | Per-agent `effort` in settings (start: intake `low`, enrichment `low`, risk `medium`, recommendation `medium`); tuned with measurements in Phase 7. Thinking is not disabled (the SDK guidance warns of failure modes) |
 | R5 | Foundry quota (TPM/RPM) gives 429s in batch | Retry policy + `batch --concurrency` default 2; rate-limit headers are absent on Foundry, so monitor in Azure |
@@ -1014,7 +1028,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | R13 | Library versions drift | Resolve and lock in Phase 0; verify GitHub Action versions at that time |
 | R14 | Your machine has Python 3.15, and some libraries may not publish 3.15 builds yet | Pin 3.12 in `.python-version`; uv downloads it automatically; CI uses the same version |
 | R15 | KISS vs. framework concepts: LangGraph, Pydantic and LangSmith bring patterns you will need to explain | Kept to the minimum set listed in `CLAUDE.md` (framework patterns we can't avoid), each commented where it is used, and covered in the end-of-phase walkthroughs |
-| R16 | The spending cap (M.5) relies on the case store, which arrives in Phase 5. Live calls in Phases 3–4 (smoke test, `run_agent.py`) happen before it exists, and timed-out attempts have no usage to count (R7) | **Open: to decide before Phase 3.** Until then, those calls run only with the owner's approval each time, and their cost is read from Azure Cost Management |
+| R16 | The spending cap (M.5) relies on the case store, which arrives in Phase 5. Live calls in Phases 3–4 (smoke test, `run_agent.py`) happen before it exists, and timed-out attempts have no usage to count (R7) | **Decided in Phase 3:** no extra code. Until the case store exists, live calls run only with the owner's approval each time; each live call prints its token counts; an Azure budget alert is the backstop, and cost is read from Azure Cost Management. The live smoke test is two small calls. The cap is enforced from Phase 5 |
 
 ---
 
