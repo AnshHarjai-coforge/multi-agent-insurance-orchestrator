@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-30
 - **Source:** [PRD](../PRD.md) sections E.7 and M
+- **Amended:** 2026-12-02. No separate LLM call record: the call details live in the attempt event. Cache tokens and cache prices wait for add-on A5.
 
 ## Context
 
@@ -22,21 +23,24 @@ The lab requires a trace that shows, for every agent step, what it received, wha
 |---|---|---|
 | Application logs | stdlib `logging` → console and `data/runtime/app.log` | Process health: startup, configuration, unhandled errors |
 | Agent-level events | `TraceRecorder` → SQLite `case_events` | **Authoritative:** one record per attempt with received, produced, duration, tokens, cost and error |
-| LLM traces | `@traceable(run_type="llm")` on the gateway → LangSmith; `LLMCallRecord` events locally | Prompt and response, usage, stop reason, request ID |
+| LLM traces | `@traceable(run_type="llm")` on the gateway → LangSmith; locally, the call details in the attempt event | Prompt and response, usage, stop reason, request ID |
 | End-to-end trace | LangGraph run → LangSmith root run with case metadata; local view in `scripts/show_trace.py` and the UI | The whole case as a sequence of steps |
 
-**Captured per LLM call**
+**Captured per LLM call** (in the payload of the attempt's event; each attempt makes one call)
 
-- deployment, pricing model and response model
+- the deployment, which also decides the price
 - input and output tokens (thinking tokens are billed as output)
-- cache-write and cache-read tokens
-- stop reason, request ID and duration
-- outcome and error type
-- simulated and replayed flags
+- cost and duration
+- stop reason and request ID
+- error type, on a failed attempt
+
+The case records its LLM mode (foundry or fake), so fake runs can be left out of cost figures. Cache-token counts come with add-on A5 (prompt caching); until then they are always zero.
 
 **Cost** comes from our own price table, kept in `Settings` (Claude Opus 5: $5 input and $25 output per million tokens, as of 2026-11-30). Since [ADR-0005](0005-model-selection-and-fallback.md) there is one price set per model (Claude Sonnet 5: $2 and $10), and each call is priced by the deployment that answered it:
 
-`cost = (input×p_in + output×p_out + cache_write×p_cw + cache_read×p_cr) / 1,000,000`
+`cost = (input×p_in + output×p_out) / 1,000,000`
+
+The cache-write and cache-read terms are added with add-on A5.
 
 We push the computed cost into LangSmith runs, so both views agree.
 
@@ -45,7 +49,7 @@ We push the computed cost into LangSmith runs, so both views agree.
 - Only live Foundry runs count as *measured*.
 - Replayed or fake runs are excluded from cost figures.
 - A timed-out attempt's tokens are unknown and are reported as unknown.
-- Simulated delays are labelled as simulated.
+- Simulated faults use no tokens and take no time.
 
 **Redaction:** `redact_for_export()` masks the name, the date of birth (year only), the license number (last 4 characters) and the street. It applies to console and log output and to LangSmith. The local case store keeps full synthetic payloads as the system of record.
 

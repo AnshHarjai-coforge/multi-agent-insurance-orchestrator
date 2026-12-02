@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-30
 - **Source:** [PRD](../PRD.md) sections E.2 and G
+- **Amended:** 2026-12-02. The state holds only the agent results, the escalation and the decision; issues, run summaries, errors and status are not copied into it. Write-once is the only custom reducer.
 
 ## Context
 
@@ -48,14 +49,16 @@ This is the shared-state half: one record holds the whole case.
 | `enrichment` | `EnrichmentResult` | enrichment node | risk, recommendation, UI | write-once |
 | `risk` | `RiskAssessment` | risk_scoring node | recommendation, UI | write-once |
 | `recommendation` | `Recommendation` | recommendation node | record_decision, UI | write-once |
-| `issues` | `list[Issue]`, each tagged with the agent that raised it | intake, enrichment | recommendation gates, UI | **append** |
-| `agent_runs` | `AgentRunSummary` per agent | each node (its own key), error handler | escalate, UI, cost report | merge by key |
-| `errors` | `list[AgentFailure]` | error handlers | escalate, UI | append |
-| `escalation` | `Escalation` | escalate node | record_decision, UI | write-once |
+| `escalation` | `Escalation`: failed agent, error type, attempts and reason codes | the error handler (agent failure) or the escalate node (invalid input); only one of them runs for a case | record_decision, UI | write-once |
 | `system_decision` | `SystemDecision` | record_decision node | case store, UI | write-once |
-| `status` | `CaseStatus` | orchestration nodes | routers, UI | last value wins |
 
-- **Write-once:** a slot that is already set cannot receive a different value. A small reducer raises `StateOwnershipError`, so an accidental overwrite becomes a loud bug instead of a silent one.
+What the record deliberately does not hold, because it is already kept somewhere else:
+
+- **Issues** stay inside the intake and enrichment results, next to the conflicts and data gaps. Recommendation reads them there.
+- **Attempts, durations, tokens and cost** are in the event log (point 6). The UI and the cost report read them there.
+- **Progress** is shown by which slots are filled. The case store keeps a status of `RUNNING` or `DECIDED`, which is enough to spot a crashed run.
+
+- **Write-once:** a slot that is already set cannot receive a different value. A small reducer, the only custom one, raises `StateOwnershipError`, so an accidental overwrite becomes a loud bug instead of a silent one.
 - **Own keys only:** each adapter returns only its own keys. An integration test checks which keys each node writes.
 
 **4. State is validated at every hand-off.** The record holds plain JSON-compatible dicts (`model_dump(mode="json")`). Each hand-off works in three steps:

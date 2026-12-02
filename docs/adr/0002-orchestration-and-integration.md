@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-30
 - **Source:** [PRD](../PRD.md) sections E.1, E.3, E.4, E.5 and J
+- **Amended:** 2026-12-02. Seven event types instead of twelve; the LLM call details live in the attempt event.
 
 ## Context
 
@@ -55,7 +56,7 @@ Something has to decide which agent runs next and what happens when one fails. T
 **4. Persistence is a SQLite case store with no checkpointer.**
 
 - One file, `data/runtime/underwriting.sqlite`, holds two tables:
-  - `cases`: one row per case, with its final state.
+  - `cases`: one row per case, with its final state and a status of `RUNNING` or `DECIDED`.
   - `case_events`: an append-only timeline.
 - The event log is the baseline's only event-driven element. It is the audit history, the source for UI status, and the seam a future webhook or queue would read.
 - A LangGraph checkpointer is left out until add-on A1 needs it (see ADR-0001).
@@ -63,12 +64,11 @@ Something has to decide which agent runs next and what happens when one fails. T
 **5. Events and identifiers follow one contract.**
 
 - Every event row has `event_id`, `case_id`, `seq`, `type`, `agent`, `attempt`, `ts` and `payload`.
-- Event types:
-  - `case.submitted`, `case.status_changed`
+- Event types (seven):
+  - `case.submitted`
   - `agent.attempt_started`, `agent.attempt_succeeded`, `agent.attempt_failed`, `agent.skipped`
-  - `llm.call_completed`, `llm.call_failed`
-  - `evidence.validated`, `gate.evaluated`
-  - `case.escalated`, `case.system_decided`
+  - `case.escalated`, `case.decided`
+- Each attempt makes exactly one LLM call, so the call's details (deployment, tokens, cost, stop reason, request ID) go into the payload of the attempt's event. Gate and evidence results are saved in the case's final state, so they need no events.
 - Identifiers form a hierarchy:
   - `application_id` comes from the payload, and the same application may be submitted more than once.
   - `case_id` identifies one submission, which runs once, so it is also the run ID.

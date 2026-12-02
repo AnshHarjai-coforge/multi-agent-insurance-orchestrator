@@ -4,6 +4,7 @@
 - **Date:** 2026-12-01
 - **Source:** [PRD](../PRD.md) sections F, K, M.3, M.5, N and R8
 - **Amends:** [ADR-0003](0003-deterministic-vs-llm.md) (refusals) and [ADR-0004](0004-observability.md) (price table)
+- **Amended:** 2026-12-02. The attempt number comes from one counter, chosen in Phase 5.
 
 ## Context
 
@@ -42,7 +43,7 @@ In this design the LLM never computes the score, never chooses the allowed outco
 | Risk scoring | Sonnet 5 | Opus 5 | medium |
 | Recommendation | Opus 5 | Sonnet 5 | medium |
 
-- **Fallback rule:** with `max_attempts = 3`, attempts 1 and 2 use the agent's primary model, and attempt 3 uses the other one. The node reads its attempt number from LangGraph (`execution_info.node_attempt`, with a recorder-side counter as the fallback, R3).
+- **Fallback rule:** with `max_attempts = 3`, attempts 1 and 2 use the agent's primary model, and attempt 3 uses the other one. The node reads its attempt number from one counter: LangGraph's `execution_info.node_attempt` if Phase 5 confirms it works, otherwise the trace recorder's own count, never both (R3).
 - **Which failures fall back:** only retryable errors. These are timeouts, rate limits (each deployment has its own quota), 5xx and connection failures, and truncated or schema-invalid output.
 - **Which failures do not fall back:**
   - *Refusals* still escalate to a human after one attempt (`MODEL_REFUSAL`). A refusal on an underwriting case is worth a human look, and REFER is the safe outcome.
