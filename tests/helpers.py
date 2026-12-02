@@ -29,6 +29,7 @@ from src.schemas.recommendation import (
     Recommendation,
 )
 from src.schemas.risk import RiskAssessment, RiskBand, RiskFactor
+from src.schemas.scenario import Scenario, ScenarioCatalogue
 from src.schemas.sources import SourceType
 
 # Fixed paths into the repo, so tests never depend on a local .env file.
@@ -201,3 +202,17 @@ def make_fact(
         evidence=[EvidenceRef(source_id="MVR-OH-TEST", field_path=f"/{name}")],
         evidence_status=status,
     )
+
+
+def load_scenarios() -> list[Scenario]:
+    """Return every scenario in the catalogue, in file order."""
+    path = SYNTHETIC_DIR / "scenarios.json"
+    return ScenarioCatalogue.model_validate_json(path.read_text()).scenarios
+
+
+def scenario_ids() -> list[str]:
+    """Return every scenario ID, for naming parametrized test cases."""
+    ids = []
+    for scenario in load_scenarios():
+        ids.append(scenario.scenario_id)
+    return ids
