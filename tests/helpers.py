@@ -3,7 +3,7 @@
 import json
 from datetime import date
 
-from pydantic import JsonValue
+from pydantic import BaseModel, JsonValue
 
 from src.config import PROJECT_ROOT
 from src.evidence.source_store import SourceStore
@@ -214,3 +214,10 @@ def scenario_ids() -> list[str]:
     for scenario in load_scenarios():
         ids.append(scenario.scenario_id)
     return ids
+
+
+class SampleOutput(BaseModel):
+    """A tiny stand-in for an agent's LLM-facing model, for the LLM gateway tests."""
+
+    summary: str
+    flagged: bool
