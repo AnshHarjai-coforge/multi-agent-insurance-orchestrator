@@ -1,6 +1,7 @@
 """Small, explicit builders for test data. Each returns a fresh object every call."""
 
 from src.config import PROJECT_ROOT
+from src.evidence.source_store import SourceStore
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -138,3 +139,8 @@ def make_recommendation() -> Recommendation:
         gates_fired=[gate],
         reason_codes=[ReasonCode.MATERIAL_CONFLICT],
     )
+
+
+def make_source_store() -> SourceStore:
+    """Return a source store over the real synthetic source files."""
+    return SourceStore(SYNTHETIC_DIR / "sources")
