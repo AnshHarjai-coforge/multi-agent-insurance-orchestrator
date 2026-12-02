@@ -1,6 +1,7 @@
 """Every tunable parameter of the application, with its default, in one place."""
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -8,6 +9,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # The repo root, so the env file and data paths work from whichever folder a script
 # is started in.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# The effort levels the Claude API accepts. As a Literal, Pydantic rejects any
+# other word when the settings load, so a typo fails at startup, not mid-case.
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
 class Settings(BaseSettings):
@@ -44,10 +49,10 @@ class Settings(BaseSettings):
     anthropic_foundry_api_key: SecretStr | None = None
     llm_timeout_seconds: float = 90.0
     llm_max_tokens: int = 16000
-    effort_intake: str = "low"
-    effort_enrichment: str = "low"
-    effort_risk_scoring: str = "medium"
-    effort_recommendation: str = "medium"
+    effort_intake: Effort = "low"
+    effort_enrichment: Effort = "low"
+    effort_risk_scoring: Effort = "medium"
+    effort_recommendation: Effort = "medium"
 
     # Retry-then-escalate
     max_attempts: int = 3

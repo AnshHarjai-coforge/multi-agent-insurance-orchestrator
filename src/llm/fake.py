@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from src.config import Effort
 from src.llm.client import LLMResult
 from src.llm.errors import RetryableError
 from src.schemas.common import AgentName
@@ -18,7 +19,7 @@ class FakeLLMClient:
         self,
         agent: AgentName,
         deployment: str,
-        effort: str,
+        effort: Effort,
         system: str,
         user: str,
         output_type: type[OutputT],

@@ -21,6 +21,7 @@ from src.schemas.common import AgentName
 from tests.helpers import SampleOutput
 
 VALID_JSON = '{"summary": "Commuter, no incidents.", "flagged": false}'
+TEST_API_KEY = SecretStr("test-key")
 REQUEST = httpx2.Request("POST", "https://example.test/anthropic/v1/messages")
 
 
@@ -401,7 +402,7 @@ def test_complete_refusal_raises_refusal_error():
 # ---------- make_foundry_client ----------
 
 
-def _make(auth_mode="api_key", resource="my-resource", api_key=SecretStr("k")):
+def _make(auth_mode="api_key", resource="my-resource", api_key=TEST_API_KEY):
     """Build the real client with test values; nothing is sent to the network."""
     return make_foundry_client(
         auth_mode=auth_mode,

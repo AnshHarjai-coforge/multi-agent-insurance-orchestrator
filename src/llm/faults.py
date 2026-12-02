@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel
 
+from src.config import Effort
 from src.llm.client import LLMClient, LLMResult
 from src.llm.errors import RetryableError
 from src.schemas.common import AgentName
@@ -28,7 +29,7 @@ class FaultInjectingLLMClient:
         self,
         agent: AgentName,
         deployment: str,
-        effort: str,
+        effort: Effort,
         system: str,
         user: str,
         output_type: type[OutputT],
