@@ -75,6 +75,8 @@ class IntakeRules(BaseModel):
 
     # JSON Pointers into the application, for example "/vehicle/vin".
     critical_fields: list[str]
+    # If any of these is missing or invalid, the application is unprocessable.
+    unprocessable_without: list[str]
     min_driver_age: int
     max_driver_age: int
     max_annual_mileage: int

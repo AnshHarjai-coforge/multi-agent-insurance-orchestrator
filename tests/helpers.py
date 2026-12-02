@@ -5,6 +5,7 @@ from datetime import date
 
 from src.config import PROJECT_ROOT
 from src.evidence.source_store import SourceStore
+from src.rules.policy import UnderwritingPolicy, load_policy
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -160,3 +161,8 @@ def make_app_1004_snapshots() -> dict:
     claims = make_source_store().find_claims("RE447192", date(1991, 6, 3))
     assert claims is not None
     return {"CLM-88213": claims.model_dump(mode="json")}
+
+
+def make_policy() -> UnderwritingPolicy:
+    """Return the real underwriting policy."""
+    return load_policy(POLICY_PATH)

@@ -66,6 +66,13 @@ critical_fields = [
   "/vehicle/vin",
   "/vehicle/garaging_zip",
 ]
+# Without a driver's name or a valid VIN we do not know who or what we would insure,
+# so the case is unprocessable (NONE): it skips the agents and goes to a human.
+unprocessable_without = [
+  "/applicant/first_name",
+  "/applicant/last_name",
+  "/vehicle/vin",
+]
 min_driver_age = 16
 max_driver_age = 100
 max_annual_mileage = 150000
