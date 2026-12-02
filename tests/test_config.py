@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from src.config import PROJECT_ROOT, Settings
 
@@ -82,3 +83,13 @@ def test_default_paths_are_under_project_root(monkeypatch):
 
     assert settings.policy_path.is_relative_to(PROJECT_ROOT)
     assert settings.database_path.is_relative_to(PROJECT_ROOT)
+
+
+def test_unknown_effort_value_is_rejected(monkeypatch):
+    # The SDK accepts only low, medium, high, xhigh and max, so a typo in the env
+    # file fails at startup instead of as a 400 from Foundry mid-case.
+    clear_settings_env(monkeypatch)
+    monkeypatch.setenv("EFFORT_INTAKE", "lowest")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
