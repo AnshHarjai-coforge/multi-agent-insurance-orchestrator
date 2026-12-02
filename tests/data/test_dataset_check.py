@@ -4,12 +4,8 @@ import json
 import shutil
 from pathlib import Path
 
-import pytest
-
 from src.evidence.dataset import check_dataset
 from tests.helpers import SYNTHETIC_DIR
-
-pytestmark = pytest.mark.unit
 
 
 def copy_dataset(folder: Path) -> Path:

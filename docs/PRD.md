@@ -1,6 +1,6 @@
 # PRD & Implementation Plan: Evidence-Based Multi-Agent Underwriting Pipeline
 
-> **Status:** proposal for review. Nothing has been implemented. Once approved, Phase 0 commits this document as `docs/PRD.md`.
+> **Status:** accepted. Phases 0 and 1 are built. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
 > **Line of business:** personal auto (your choice). **Models:** Claude Sonnet 5 (intake, enrichment, risk scoring) and Claude Opus 5 (recommendation) via Microsoft Foundry, each the other's fallback (ADR-0005).
 > All scoring rules, thresholds and data are **illustrative and synthetic**. They are not insurance-industry standards.
 
@@ -38,13 +38,9 @@
 | Design principles | **KISS first.** Decouple at a few named seams (P.3). Add an interface only where two real implementations exist today. | Every line stays explainable, and components can still be swapped. |
 | Tooling | Python 3.12 (pinned through uv; your machine has 3.15), `uv`, `ruff` (lint + format), `mypy`, `pytest`, GitHub Actions | Fast, lockfile-based and standard. Ruff is configured so it does not push idiomatic rewrites. |
 
-## Working agreements (from you)
+## Working agreements
 
-- **Commits:** I commit at the end of each phase, after your review. The author is only your git identity (`AnshHarjai-coforge`). There is **no AI attribution anywhere**: no `Co-Authored-By` trailers, and no "Generated with Claude Code" text in commits, PRs, code or docs.
-- **Push and PRs:** I never push to GitHub or open a PR without your explicit approval each time.
-- **Changes:** I ask before changing anything you didn't ask for. A question about how something works gets an explanation, not a rewrite.
-- **Walkthroughs:** every phase ends with a walkthrough of each new file and function.
-- **Live model calls:** they cost money, so I ask before making any.
+The working agreements (git, pushing, asking before changes, walkthroughs, live model calls) live in `CLAUDE.md`, so there is one copy to keep up to date.
 
 ---
 
@@ -103,7 +99,7 @@ Every claim carries **evidence references** (source record ID + JSON Pointer fie
 | FR-10 | The case detail view shows the decision, risk breakdown, evidence lineage, issues, pipeline trace (per attempt), and tokens and cost. |
 | FR-11 | The runs and costs view shows per-case and aggregate latency (p50/p95), tokens and cost by agent, and the retry overhead. |
 | FR-12 | Scripts in `scripts/` cover: validate data, run one agent standalone, run a full case, run a batch, show a trace, produce the cost report, start the app, and run all checks. |
-| FR-13 | A demo control injects failures (agent, error type, failure count) without touching application data. |
+| FR-13 | A demo control injects failures (agent, number of timeouts) without touching application data. |
 
 ## D. Non-functional requirements
 
@@ -118,7 +114,7 @@ Every claim carries **evidence references** (source record ID + JSON Pointer fie
 | Configuration | Every tunable parameter is a field of the `Settings` class in `src/config.py`, with a sensible default. `.env` (gitignored) overrides the defaults, and real environment variables override `.env`. Secrets have no defaults. `.env.example` documents every variable. |
 | Security | Applicant free text is untrusted. It is delimited in prompts and never treated as instructions, and gates make prompt injection unable to force an outcome. Logs and LangSmith receive redacted payloads. |
 | Maintainability | KISS. Modules are small, each with a single responsibility. Imports flow in one direction (P.3). Agents don't know about LangGraph, Streamlit, SQLite or Foundry. Components can be swapped at the named seams (P.3). Code follows the plain-Python conventions (P.2) and the AAA test conventions. |
-| Testability | CI needs no credentials (fake or replay LLM). Live tests are opt-in (`-m live`). |
+| Testability | CI needs no credentials (the fake LLM, replaying recorded outputs). Live tests are opt-in (`-m live`). |
 
 ## E. Architecture options and recommendation
 
@@ -183,28 +179,11 @@ Every claim carries **evidence references** (source record ID + JSON Pointer fie
 
 > **Python decides; Claude interprets and explains.** Anything that changes the score, the allowed outcomes, or whether evidence counts must be deterministic, versioned and unit-tested. Claude handles language (the free-text statement), relevance judgment, nuance spotting and explanation. Its output is always a schema-validated *proposal* that Python accepts, downgrades or rejects, and every such action is visible.
 
-| Operation | Owner | Reason |
-|---|---|---|
-| Schema, types, formats, required fields, normalization | Python | Exact rules, reproducible, free |
-| Age and tenure derivations, date windows (36 or 60 months) | Python | Arithmetic must be exact |
-| Reading the free-text statement (commercial use, undisclosed incidents, extra drivers) | Claude | Language understanding |
-| Choosing and running source lookups | Python | Sources are fixed and cheap; an LLM tool loop would add nondeterminism for no gain |
-| Conflict detection (disclosure vs record) | Python | Comparable fields; must be reliable |
-| Explaining conflicts and relevance, spotting non-obvious implications | Claude | Judgment and narrative |
-| Score, factors, bands, knockouts | Python (TOML rules) | Transparent, configurable, testable |
-| Score explanation, contextual considerations | Claude | Explanation and nuance; cannot touch the number |
-| Decision gates and allowed outcomes | Python | Mandatory controls |
-| Outcome choice inside the envelope, rationale, reviewer checklist | Claude | Synthesis; may only escalate towards REFER |
-| Evidence existence, ownership, field and value checks | Python | The LLM must not be able to fabricate evidence |
+The table of which operation belongs to Python and which to Claude, and the post-LLM checks per agent, are in [ADR-0003](adr/0003-deterministic-vs-llm.md).
 
 ### E.7 LangSmith vs application-level structured logging
 
-| Layer | Tool | Purpose | Needed for the rubric? |
-|---|---|---|---|
-| Application logs | stdlib `logging` → console and `data/runtime/app.log` | Process health: startup, configuration, unhandled errors | Supporting |
-| Agent-level events | `TraceRecorder` → SQLite `case_events` | Per attempt: received, produced, duration, tokens, cost, error | **Yes, authoritative** |
-| LLM traces | `@traceable(run_type="llm")` gateway → LangSmith; `LLMCallRecord` events locally | Prompt and response, usage, stop reason, request ID | Yes (local); LangSmith optional |
-| End-to-end trace | LangGraph run → LangSmith root run with `case_id` metadata; local `CaseTrace` view (`scripts/show_trace.py` and UI) | The whole case with its sequence of operations | **Yes** |
+The four layers (application logs, agent-level events, LLM traces, the end-to-end trace) are listed in [ADR-0004](adr/0004-observability.md).
 
 **Recommendation: both.** The local trace is the system of record. It works in CI, is unit-testable and keeps failed attempts that state discards. LangSmith gives the interactive trace tree for screenshots and exploration.
 
@@ -259,8 +238,8 @@ flowchart LR
 | LLM skipped when | `processability == NONE` or the statement is empty. Recorded as `llm_status=SKIPPED(reason)`, at zero cost |
 | Output `IntakeResult` | `application: NormalizedApplication \| None`, `processability`, `facts[]`, `issues[]`, `clarification_questions[]`, `rejected_llm_items[]`, `llm_status`, `summary` |
 | Tools / data | None external. Raw payload and policy only |
-| State | Reads `application_raw`. Writes `intake`, `issues` (append) and `agent_runs.intake` (via the node adapter) |
-| Errors | Retryable `LLM*` errors (section N); non-retryable `LLMRefusalError` and `LLMConfigurationError`; `AgentContractError` (a bug in our code: no retry) |
+| State | Reads `application_raw`. Writes `intake` (via the node adapter) |
+| Errors | `RetryableError` and `NonRetryableError` from the LLM call (section N); `LLMRefusalError` |
 | Retry | Node `RetryPolicy` (3 attempts) on retryable errors only |
 | Unit tests | Missing DOB gives critical issue and PARTIAL; impossible date gives INVALID_FORMAT; VIN normalization; age derivation at a fixed `submitted_at`; quote-verified fact accepted; fabricated quote rejected; injection text flagged; LLM skipped for NONE; deterministic fact beats a contradicting LLM fact |
 
@@ -273,10 +252,10 @@ flowchart LR
 | Deterministic | (1) **Lookup plan** from available identifiers: MVR by `(license_number, license_state)`, claims by `(license_number, date_of_birth)`, vehicle by `VIN`, territory by `garaging_zip`. (2) Run each lookup, giving `HIT`, `NO_HIT` or `ERROR`. (3) **Snapshot** each retrieved record into `source_snapshots{source_id: record}`, because audit requires the evidence as seen at decision time. (4) Derive **record facts** with evidence references: minor violations in 36 months and major violations in 60 months (a violation's AAMVA ACD code decides minor or major, using the policy's list of major codes; windows are measured from the violation date), at-fault accidents in 36 months (claims with fault code AF or PF and more than $1,000 paid), other paid claims in 36 months (every other claim with more than $1,000 paid, so an accident's own claim is never counted twice), license status and suspension type (driving or administrative), DUI convictions in 60 months, vehicle horsepower, safety rating and theft index, territory risk tier (for the registry ZIP as well when it differs from the garaging ZIP, because the record value wins). (5) **Conflict detection:** disclosed accidents vs claims and MVR; disclosed violations vs MVR; license-suspension disclosure vs MVR status; garaging ZIP vs registry ZIP; stated year, make and model vs VIN decode. Each conflict has a severity (HIGH or MEDIUM) and evidence on both sides. (6) **Data gaps**: a `NO_HIT` on a required source (MVR, claims) is a HIGH gap |
 | LLM (`EnrichmentInterpretation`) | Findings (category, summary, direction: increases, decreases, neutral or conflict; materiality; `evidence[]`), a narrative per deterministic conflict (plausible explanations and what a human should verify; the model **cannot resolve** a conflict), and the impact of each data gap |
 | Post-LLM deterministic | Every `EvidenceRef` is validated (section H). A finding with any invalid reference becomes `UNVERIFIED` and is shown flagged, but never feeds scoring. Conflict IDs must exist |
-| Output `EnrichmentResult` | `lookups[]`, `source_snapshots{}`, `record_facts[]`, `conflicts[]`, `data_gaps[]`, `findings[]`, `evidence_report` |
-| Tools / data | `SourceStore`: a read-only loader over `data/synthetic/sources/*.json` with keyed lookup functions. Fault injection can wrap it |
-| State | Reads `intake`. Writes `enrichment`, `issues` (append) and `agent_runs.enrichment` |
-| Errors | `SourceUnavailableError` (retryable), `LLM*` errors |
+| Output `EnrichmentResult` | `lookups[]`, `source_snapshots{}`, `record_facts[]`, `conflicts[]`, `data_gaps[]`, `findings[]`, `rejected_evidence[]` (one text line per reference that failed its check) |
+| Tools / data | `SourceStore`: a read-only loader over `data/synthetic/sources/*.json` with keyed lookup functions |
+| State | Reads `intake`. Writes `enrichment` |
+| Errors | `RetryableError` and `NonRetryableError` from the LLM call (section N) |
 | Unit tests | Correct lookup keys per source; NO_HIT gives a data gap; undisclosed at-fault claim gives a HIGH conflict with refs to both sides; garaging-ZIP mismatch; record facts use 36-month windows relative to `submitted_at`; invalid LLM evidence gives UNVERIFIED; the LLM cannot mark a conflict resolved |
 
 ### F.3 Risk scoring agent
@@ -285,12 +264,12 @@ flowchart LR
 |---|---|
 | Signature | `risk_scoring_agent(intake: IntakeResult, enrichment: EnrichmentResult, policy: UnderwritingPolicy, llm: LLMClient) -> RiskAssessment` |
 | Purpose | Compute a transparent, illustrative risk score and explain it |
-| Deterministic | (1) Build `ScoringInputs` from **verified** facts only. When a disclosure and a record conflict, the record value is used (the conservative choice) and the conflict stays open for the gates. (2) Apply the TOML rule table: each rule gives a `RiskFactor(rule_id, label, points, direction, input_fact_ids, evidence[])`, with evidence inherited from the input facts. (3) Base + sum, clamped to 0–100. (4) Band. (5) Knockout evaluation. (6) `missing_inputs[]`: scoring inputs that were unavailable, which are never silently treated as zero risk |
+| Deterministic | (1) Put the **verified** facts into a plain dict keyed by fact name; there is no separate inputs class. When a disclosure and a record conflict, the record value is used (the conservative choice) and the conflict stays open for the gates. (2) Apply the TOML rule table: each rule gives a `RiskFactor(rule_id, label, points, input_fact_ids, evidence[])`, with evidence inherited from the input facts. The sign of `points` says whether the factor adds or removes risk. (3) Base + sum, clamped to 0–100. (4) Band. (5) Knockout evaluation. (6) `missing_inputs[]`: scoring inputs that were unavailable, which are never silently treated as zero risk |
 | LLM (`RiskNarrative`) | A score explanation that references factor IDs, commentary per factor, and **contextual considerations** (nuances the rules miss, for example "the at-fault accident is 35 months old and about to age out of the window", or rideshare use), each with `evidence[]` and `warrants_human_review`. The schema **has no score field**, so the model receives the score but cannot emit one |
 | Post-LLM deterministic | Referenced factor IDs must exist (unknown ones are dropped and recorded). Consideration evidence is validated. Considerations never alter `score` |
 | Output `RiskAssessment` | `score`, `band`, `base_points`, `factors[]`, `knockouts[]`, `missing_inputs[]`, `policy_version`, `explanation`, `factor_commentary[]`, `considerations[]` |
-| State | Reads `intake` and `enrichment`. Writes `risk` and `agent_runs.risk_scoring` |
-| Errors / retry | `LLM*` errors. **This is the target of the deliberate failure simulation** (section N) |
+| State | Reads `intake` and `enrichment`. Writes `risk` |
+| Errors / retry | LLM errors (section N). **This is the target of the deliberate failure simulation** (section N) |
 | Unit tests | Each rule in isolation; clamp at 0 and 100; band edges (39/40, 64/65); knockout needs verified evidence; unverified facts are excluded; missing inputs listed; LLM output has no path to change the score; unknown factor ID dropped |
 
 ### F.4 Recommendation agent
@@ -299,11 +278,11 @@ flowchart LR
 |---|---|
 | Signature | `recommendation_agent(intake: IntakeResult, enrichment: EnrichmentResult \| None, risk: RiskAssessment \| None, policy: UnderwritingPolicy, llm: LLMClient) -> Recommendation` |
 | Purpose | Produce the final system recommendation, constrained by gates and evidence |
-| Deterministic, before the LLM | Evaluate the **decision gates** to build a `DecisionEnvelope(allowed_outcomes, default_outcome, gate_results[], reason_codes[])`. Gates: **G1** critical missing or invalid; **G2** upstream incomplete (any slot missing or failed); **G3** HIGH conflict unresolved; **G4** insufficient evidence (required-source NO_HIT, or a decision-driving factor not VERIFIED); **G5** borderline score (within the policy margin of a threshold); **G6** score in the REFER band; **G7** out of appetite (commercial or rideshare use with a verified quote); **G8** verified knockout; **G9** license needs review (a policy refer rule matched: an administrative suspension or an expired license). **Rules, in order:** (1) any of G1–G4, G7 or G9 limits the allowed outcomes to {REFER}; (2) otherwise a G8 knockout allows {DENY, REFER} **whatever the score**, because a knockout is an eligibility rule, not a points rule (real carriers check eligibility before pricing); (3) otherwise G5 or G6 limits the allowed outcomes to {REFER}; (4) otherwise the DENY band allows {DENY, REFER} and the APPROVE band allows {APPROVE, REFER} |
-| LLM (`RecommendationDraft`) | `proposed_outcome`, rationale, key factors (by factor, finding or consideration ID), `cited_evidence[]`, unresolved issues, limitations, reviewer checklist. The model receives the envelope explicitly and may choose REFER over APPROVE or DENY when a consideration warrants it |
-| Post-LLM deterministic | Proposed outcome not allowed: override to `default_outcome`, with `overridden=True` and a reason. APPROVE or DENY without at least one **verified** citation supporting the decision-driving factors: downgrade to REFER (`EVIDENCE_INSUFFICIENT_FOR_DECISION`). Validate all citations |
-| Output `Recommendation` | `outcome`, `envelope`, `llm_proposed_outcome`, `overridden`, `override_reason`, `rationale`, `key_factors[]`, `cited_evidence[]`, `unresolved_issues[]`, `limitations[]`, `reviewer_checklist[]`, `reason_codes[]` |
-| State | Reads `intake`, `enrichment`, `risk` and `issues`. Writes `recommendation` and `agent_runs.recommendation` |
+| Deterministic, before the LLM | Evaluate the **decision gates** to get `allowed_outcomes` and `gates_fired` (only the gates that fired, each with its reason code and a detail line). Gates: **G1** critical missing or invalid; **G2** upstream incomplete (any slot missing or failed); **G3** HIGH conflict unresolved; **G4** insufficient evidence (required-source NO_HIT, or a decision-driving factor not VERIFIED); **G5** borderline score (within the policy margin of a threshold); **G6** score in the REFER band; **G7** out of appetite (commercial or rideshare use with a verified quote); **G8** verified knockout; **G9** license needs review (a policy refer rule matched: an administrative suspension or an expired license). **Rules, in order:** (1) any of G1–G4, G7 or G9 limits the allowed outcomes to {REFER}; (2) otherwise a G8 knockout allows {DENY, REFER} **whatever the score**, because a knockout is an eligibility rule, not a points rule (real carriers check eligibility before pricing); (3) otherwise G5 or G6 limits the allowed outcomes to {REFER}; (4) otherwise the DENY band allows {DENY, REFER} and the APPROVE band allows {APPROVE, REFER} |
+| LLM (`RecommendationDraft`) | `proposed_outcome`, rationale, key factors (by factor, finding or consideration ID), `cited_evidence[]`, unresolved issues, limitations, reviewer checklist. The model receives the allowed outcomes and the fired gates explicitly and may choose REFER over APPROVE or DENY when a consideration warrants it |
+| Post-LLM deterministic | Proposed outcome not allowed: override to REFER (the only safe default, since Claude may only move a decision towards REFER) and set `override_reason`. APPROVE or DENY without at least one **verified** citation supporting the decision-driving factors: downgrade to REFER (`EVIDENCE_INSUFFICIENT_FOR_DECISION`). Validate all citations |
+| Output `Recommendation` | `outcome`, `allowed_outcomes[]`, `gates_fired[]`, `reason_codes[]`, `llm_proposed_outcome`, `override_reason` (None unless the outcome was overridden), `rationale`, `key_factors[]`, `cited_evidence[]`, `unresolved_issues[]`, `limitations[]`, `reviewer_checklist[]` |
+| State | Reads `intake`, `enrichment` and `risk` (the issues, conflicts and data gaps are inside them). Writes `recommendation` |
 | Unit tests | Each gate fires on minimal inputs; precedence (a conflict beats a knockout, giving REFER; a knockout beats a refer-band score, allowing DENY); an LLM proposal of APPROVE under {REFER} is overridden; APPROVE with no verified citations is downgraded; missing `risk` gives G2 REFER (defence in depth); a prompt-injection scenario can never yield APPROVE |
 
 **Rubric note:** every agent makes an LLM reasoning call. There is one documented exception: Intake skips its call for unprocessable input (NONE), and that case escalates without calling any agent LLM. This is intended behaviour (no spending on garbage input) and does not weaken "each agent uses an LLM".
@@ -317,8 +296,8 @@ flowchart LR
 | Store | Contents | Lifetime | Accessed by |
 |---|---|---|---|
 | LangGraph state (one graph run per case) | The case record below. **JSON-compatible dicts only**, validated through Pydantic at every node boundary | In memory while the run lasts; the final state is saved to the case store | Node adapters only |
-| Case store `cases` table | `case_id`, `application_id`, scenario, status, outcome, timestamps, final state JSON, LangSmith run URL | Durable | Service, UI, scripts |
-| Case store `case_events` table | Append-only events (attempts, LLM calls, gates, status changes, escalation) | Durable | Recorder (write), UI, scripts, cost report (read) |
+| Case store `cases` table | `case_id`, `application_id`, scenario, `llm_mode`, status (`RUNNING` or `DECIDED`), outcome, timestamps, final state JSON, LangSmith run URL | Durable | Service, UI, scripts |
+| Case store `case_events` table | Append-only events (attempts with their LLM call details, skipped agents, escalation, decision) | Durable | Recorder (write), UI, scripts, cost report (read) |
 | Run context (`RunContext`, LangGraph `context_schema`) | LLM client, `SourceStore`, policy, `TraceRecorder`, fault plan, settings | One per invocation; never in state | Node adapters |
 | Synthetic data and policy files | Sources, applications, scenarios, policy TOML, pricing TOML | Read-only, versioned | Agents (via context), validator |
 
@@ -328,31 +307,25 @@ flowchart LR
 
 `CaseState` is a `TypedDict`. Slots hold `model_dump(mode="json")` output. Each node re-validates its inputs with `Model.model_validate(...)` (parse, don't trust) and validates its output by constructing the model.
 
-| Field | Model | Writer (only) | Readers | Reducer |
-|---|---|---|---|---|
-| `case_id`, `application_id`, `scenario_id`, `submitted_at` | str | service (input) | all | set once |
-| `application_raw` | dict | service (input) | intake, validator | set once |
-| `intake` | `IntakeResult` | intake node | enrichment, risk, recommendation, UI | **write-once** |
-| `enrichment` | `EnrichmentResult` | enrichment node | risk, recommendation, UI | write-once |
-| `risk` | `RiskAssessment` | risk_scoring node | recommendation, UI | write-once |
-| `recommendation` | `Recommendation` | recommendation node | record_decision, UI | write-once |
-| `issues` | `list[Issue]` (each tagged with its origin agent) | intake, enrichment | recommendation gates, UI | **append** |
-| `agent_runs` | `dict[agent, AgentRunSummary]` | each node (own key), error handler | escalate, UI, cost | merge by key |
-| `errors` | `list[AgentFailure]` | error handlers | escalate, UI | append |
-| `escalation` | `Escalation` | escalate node | record_decision, UI | write-once |
-| `system_decision` | `SystemDecision` | record_decision node | case store, UI | write-once |
-| `status` | `CaseStatus` | orchestration nodes | routers, UI | last value |
+The fields, their single writer, their readers and their update rule are in the ownership table in [ADR-0001](adr/0001-state-and-memory.md). That table is the one place they are listed. In short:
 
-`write_once` is a custom reducer that raises `StateOwnershipError` if a slot that is already set receives a different value. That turns accidental overwrites into loud bugs, and a unit test covers it. Each adapter returns **only** its own keys, which is checked by an integration test that diffs the keys written per node.
+- The input fields (`case_id`, `application_id`, `scenario_id`, `submitted_at`, `application_raw`) are set once by the service.
+- Each agent writes only its own result slot (`intake`, `enrichment`, `risk`, `recommendation`). Then `escalation` (agent failure or invalid input) and `system_decision` are written.
+- Every slot is **write-once**. `write_once` is the only custom reducer. It raises `StateOwnershipError` if a slot that is already set receives a different value, which turns accidental overwrites into loud bugs; a unit test covers it.
+- Each adapter returns **only** its own keys, which an integration test checks by diffing the keys written per node.
 
-`CaseStatus`: `RECEIVED → INTAKE_DONE → ENRICHED → SCORED → RECOMMENDED → DECIDED`, with the branch `ESCALATED → DECIDED`. A DECIDED case's outcome is APPROVE, DENY or REFER. `AgentRunSummary.status` is one of SUCCEEDED, FAILED or SKIPPED, with `attempts`, `retried`, durations, tokens and cost.
+The state deliberately holds nothing that is kept elsewhere:
+
+- **Issues** stay inside the intake and enrichment results (with the conflicts and data gaps), so there is no second copy in a separate slot.
+- **Attempts, durations, tokens and cost** are in the event log (G.3), where the UI and the cost report read them.
+- **Progress** is shown by which slots are filled. The `cases` table keeps a status of `RUNNING` or `DECIDED`, which is enough to spot a crashed run. A DECIDED case's outcome is APPROVE, DENY or REFER.
 
 ### G.3 Transitions, validation, isolation and failure
 
 - **Validation between transitions:** the adapter validates on read (`model_validate`), the agent returns a typed model, and the adapter dumps the result. A malformed slot fails loudly at the next boundary, not three agents later.
 - **Preserving intermediate outputs:** write-once slots + the final state saved in the case store + the event log (which also holds **failed attempts**: LangGraph discards writes from failed attempts, so attempt history is deliberately recorded outside state).
 - **Isolation:** a new `RunContext` and `TraceRecorder` per invocation; no globals; prompts built only from this case's slots; lookups keyed only by this case's identifiers; evidence validated against this case's snapshots. A test runs two cases concurrently and asserts that no events or snapshots cross over.
-- **Failed execution:** the error handler records an `AgentFailure` and routes to `escalate`. Downstream agents never run. The case ends DECIDED, with outcome REFER and reason `PIPELINE_FAILURE`.
+- **Failed execution:** the error handler writes the `escalation` slot (failed agent, error type, attempts) and routes to `escalate`. Only one agent can fail per case, because downstream agents never run. The case ends DECIDED, with outcome REFER and reason `PIPELINE_FAILURE`.
 - **Crash mid-run:** there is no checkpointer, so a crashed run cannot be resumed. Its events up to the crash stay in the case store, and the case shows as incomplete (`RUNNING` with no decision); you re-submit it. Resume-after-crash comes with add-on A1.
 - **Retrieving results and audit:** `get_case()` reads the final state from the case store and `get_case_events()` reads the timeline.
 
@@ -368,18 +341,15 @@ class EvidenceRef(BaseModel):
     source_id: str        # "APP-1004" (the application) or "CLM-88213", "MVR-OH-RE447192", ...
     field_path: str       # RFC 6901 JSON Pointer, e.g. "/claims/0/at_fault"
     quote: str | None = None   # required when citing free text; must be verbatim
-
-
-class VerifiedEvidence(BaseModel):
-    """An EvidenceRef after deterministic validation, with the value actually found."""
-    ref: EvidenceRef
-    source_type: SourceType      # application | mvr | claims | vehicle | territory
-    status: RefStatus            # VALID | UNKNOWN_SOURCE | NOT_LINKED_TO_CASE | FOREIGN_APPLICATION
-                                 # | UNKNOWN_FIELD | VALUE_MISMATCH | QUOTE_NOT_FOUND
-    resolved_value: JsonValue | None
 ```
 
-Every claim-bearing object has `evidence: list[EvidenceRef]` and, after validation, `evidence_status`. That covers `ExtractedFact`, `RecordFact`, `Conflict`, `Finding`, `RiskFactor`, `Consideration`, `KeyFactor` and the recommendation's `cited_evidence`. The status is one of `VERIFIED` (all refs valid), `PARTIALLY_VERIFIED`, `UNVERIFIED`, or `NO_EVIDENCE_AVAILABLE` (an explicit statement, for example after an MVR no-hit).
+There is no second "checked reference" class. Checking a reference gives either nothing (it is valid) or one problem line of text (H.3).
+
+Every claim-bearing object has `evidence: list[EvidenceRef]` and, after validation, `evidence_status`. That covers `Fact`, `Conflict`, `Finding`, `RiskFactor`, `Consideration`, `KeyFactor` and the recommendation's `cited_evidence`. The status is one of:
+
+- `VERIFIED`: every reference passed.
+- `UNVERIFIED`: at least one reference failed. A claim that is only partly supported counts as unverified, which is the stricter and safer choice.
+- `NO_EVIDENCE_AVAILABLE`: an explicit statement that there is nothing to cite, for example after an MVR no-hit.
 
 ### H.2 Lineage
 
@@ -399,20 +369,20 @@ flowchart LR
 
 ### H.3 Deterministic validation (`evidence/validator.py`)
 
-`validate_ref(ref, case_evidence)` runs these checks in order and stops at the first failure:
+`check_ref(ref, case_evidence) -> str | None` runs these checks in order and stops at the first failure. It returns None when the reference is valid, or one problem line naming the reference and what went wrong:
 
-1. `source_id == case.application_id` → resolve against `application_raw`. A different application ID → `FOREIGN_APPLICATION`.
-2. Otherwise `source_id` is in this case's `source_snapshots` → resolve against the snapshot. It exists in the `SourceStore` but not in the snapshots → `NOT_LINKED_TO_CASE` (another applicant's record). It exists nowhere → `UNKNOWN_SOURCE`.
-3. Resolve the JSON Pointer → `UNKNOWN_FIELD` if it does not resolve.
-4. If the claim asserts a value (facts), compare it after normalization → `VALUE_MISMATCH`.
-5. If `quote` is present, check for a normalized substring → `QUOTE_NOT_FOUND`.
+1. `source_id == case.application_id` → resolve against `application_raw`. A different application ID → "belongs to another application".
+2. Otherwise `source_id` is in this case's `source_snapshots` → resolve against the snapshot. It exists in the `SourceStore` but not in the snapshots → "record of another applicant". It exists nowhere → "unknown source".
+3. Resolve the JSON Pointer → "unknown field" if it does not resolve. The pointer is read by one small function in the same file, not a separate module.
+4. If the claim asserts a value (facts), compare it after normalization → "value does not match".
+5. If `quote` is present, check for a normalized substring → "quote not found".
 
 **Fabrication controls:**
 
 - Prompts present source records as JSON with their IDs and tell the model to cite `source_id` + `field_path` only from the records shown.
 - Python validates every reference.
-- `resolved_value` always comes from the source, never from the model.
-- Invalid refs are never silently dropped. They appear in `evidence_report` and downgrade the claim.
+- The value shown for a reference is always read from the source, never taken from the model.
+- Invalid refs are never silently dropped. Their problem lines are kept in the agent result's `rejected_evidence` list, and the claim becomes UNVERIFIED.
 
 **Policy consequences:**
 
@@ -447,7 +417,7 @@ data/policy/
   underwriting_policy.toml   # illustrative rules, bands, gates, required fields, policy_version (path set in Settings)
 ```
 
-Applications contain **identifiers, not record IDs**. Enrichment discovers records by key, as a real system would. That makes three things possible: realistic no-hits, ownership checks (a record keyed to another license is `NOT_LINKED_TO_CASE`), and decoy records belonging to other synthetic applicants (used in evidence tests).
+Applications contain **identifiers, not record IDs**. Enrichment discovers records by key, as a real system would. That makes three things possible: realistic no-hits, ownership checks (a record keyed to another license is rejected as another applicant's record), and decoy records belonging to other synthetic applicants (used in evidence tests).
 
 ### I.2 Example shapes (abbreviated)
 
@@ -519,8 +489,8 @@ Claim types: CO collision, CP comprehensive, GL glass, BI bodily injury, PD prop
 | SCN-04 conflict | APP-1004 | Discloses 0 accidents; claims show an at-fault collision 14 months ago; statement hints at it | REFER (G3) |
 | SCN-05 thin file | APP-1005 | Recently relocated; MVR no-hit, claims no-hit; vehicle found | REFER (G4 insufficient evidence) |
 | SCN-06 borderline | APP-1006 | Moderate factors; score within the margin of the approve threshold | REFER (G5) |
-| SCN-07 transient failure | APP-1007 + fault plan `risk_scoring: timeout × 2` | Retries recover on attempt 3, which runs on the fallback model (Opus 5) | APPROVE; `attempts=3` and the fallback deployment visible |
-| SCN-08 persistent failure | APP-1007 + fault plan `risk_scoring: timeout × ∞` | Retry, then escalate; recommendation never runs | REFER (`PIPELINE_FAILURE`) |
+| SCN-07 transient failure | APP-1007 + fault plan: risk_scoring, 2 timeouts | Retries recover on attempt 3, which runs on the fallback model (Opus 5) | APPROVE; `attempts=3` and the fallback deployment visible |
+| SCN-08 persistent failure | APP-1007 + fault plan: risk_scoring, 3 timeouts (every attempt) | Retry, then escalate; recommendation never runs | REFER (`PIPELINE_FAILURE`) |
 | SCN-09 malformed | APP-1009 | DOB 1990-02-31, 12-character VIN, mileage −500, ZIP "ABCDE"; NONE; LLM skipped | REFER (`INVALID_APPLICATION`) via escalate |
 | SCN-10 knockout | APP-1010 | MVR status suspended for driving (a DUI) + DUI 22 months ago, all verified | DENY (G8 knockout) |
 | SCN-11 free-text appetite | APP-1011 | Structured fields clean; statement says they drive for a rideshare app at weekends | REFER (G7, found by the LLM with a verified quote) |
@@ -579,27 +549,27 @@ A `[history]` section holds the lookback windows, the major and DUI violation co
 
 | Function | Purpose |
 |---|---|
-| `validate_application_payload(payload: dict) -> PayloadValidationReport` | Structural pre-check for the UI and scripts |
-| `submit_case(payload, origin, scenario_id=None, fault_plan=None, listener=None) -> CaseView` | Create a case and run it synchronously; `listener` receives live events |
-| `get_case(case_id) -> CaseView` / `list_cases(status=None) -> list[CaseSummary]` | Read models |
+| `validate_application_payload(payload: dict) -> list[str]` | Structural pre-check for the UI and scripts: one problem line per bad field, with its path; empty means valid |
+| `submit_case(payload, origin, scenario_id=None, fault_plan=None, listener=None) -> CaseRecord` | Create a case and run it synchronously; `listener` receives live events |
+| `get_case(case_id) -> CaseRecord` / `list_cases(status=None) -> list[CaseRecord]` | Read a case; `CaseRecord` is one row of the `cases` table |
 | `get_case_events(case_id, after_seq=0) -> list[CaseEvent]` | Timeline and polling-style reads |
-| `build_cost_report(case_ids) -> CostReport` | Cost and latency analysis |
+| `build_cost_report(case_ids)` | Cost and latency analysis: plain functions that return the report's table rows, with no report class |
 
 ### J.2 Event payload (`case_events`)
 
 ```json
 {"event_id": "evt_01J…", "case_id": "C-20261130-7F3A", "seq": 14,
  "type": "agent.attempt_failed", "agent": "risk_scoring", "attempt": 2, "ts": "2026-11-30T10:15:02.118Z",
- "payload": {"error_type": "LLMTimeoutError", "retryable": true, "duration_ms": 2004, "message": "simulated timeout (fault plan)"}}
+ "payload": {"error_type": "timeout", "retryable": true, "deployment": "claude-sonnet-5", "duration_ms": 2004, "message": "simulated timeout (fault plan)"}}
 ```
 
-Event types:
+Event types (seven):
 
-- `case.submitted`, `case.status_changed`
+- `case.submitted`
 - `agent.attempt_started`, `agent.attempt_succeeded`, `agent.attempt_failed`, `agent.skipped`
-- `llm.call_completed`, `llm.call_failed`
-- `evidence.validated`, `gate.evaluated`
-- `case.escalated`, `case.system_decided`
+- `case.escalated`, `case.decided`
+
+Each attempt makes exactly one LLM call, so the call's details (M.2) go into the payload of the attempt's `succeeded` or `failed` event; there are no separate LLM call events. Gate and evidence results are saved in the case's final state, so they don't need events either.
 
 Identifiers form a hierarchy:
 
@@ -614,7 +584,7 @@ The LangSmith root run ID is stored on the case for deep links.
 - `POST /cases` → `202 Accepted` + `Location: /cases/{id}`
 - `GET /cases/{id}`
 - `GET /cases/{id}/events?after_seq=`
-- Webhook `POST {callback_url}` on `case.system_decided`, with an HMAC-SHA256 signature header and retries (exponential backoff, then a dead-letter table)
+- Webhook `POST {callback_url}` on `case.decided`, with an HMAC-SHA256 signature header and retries (exponential backoff, then a dead-letter table)
 
 All handlers call the J.1 functions, so there is no second orchestration path.
 
@@ -638,9 +608,9 @@ flowchart TD
 
 | Node | Kind | Does |
 |---|---|---|
-| `intake`, `enrichment`, `risk_scoring`, `recommendation` | Agent adapters | Validate inputs from state, open a recorder step (attempt number from `runtime.execution_info.node_attempt`, with a recorder-side counter as fallback), call the agent with a `TracedLLMClient`, record success or failure (re-raise on failure), return only their own slots + `agent_runs` + `issues` |
-| `escalate` | Deterministic | Build `Escalation(reason_codes, failed_agent, error_type, attempts, partial_outputs_present)`; mark downstream agents SKIPPED; status ESCALATED |
-| `record_decision` | Deterministic | Build `SystemDecision` (outcome from the recommendation or REFER from the escalation, reasons, `policy_version`, model deployment, prompt versions); persist to the case store; emit `case.system_decided` |
+| `intake`, `enrichment`, `risk_scoring`, `recommendation` | Agent adapters | Validate inputs from state, open a recorder step (attempt number from one counter, R3), call the agent with a `TracedLLMClient`, record success or failure (re-raise on failure), return only their own slot |
+| `escalate` | Deterministic | For invalid input, write `Escalation(reason_codes, failed_agent, error_type, attempts, partial_outputs_present)`; after an agent failure the error handler has already written it. Record an `agent.skipped` event for each agent that did not run, then `case.escalated` |
+| `record_decision` | Deterministic | Build `SystemDecision` (outcome from the recommendation or REFER from the escalation, reasons, `policy_version`, model deployment, prompt versions); persist to the case store; emit `case.decided` |
 
 **Retries and escalation (LangGraph ≥ 1.2):**
 
@@ -651,8 +621,8 @@ builder.add_node("risk_scoring", risk_scoring_node, retry_policy=retry, error_ha
 ```
 
 - **Model fallback (ADR-0005):** the agent adapter picks the deployment from the attempt number. Attempts before the last use the agent's primary model (`model_<agent>`), and the last attempt (`attempt == max_attempts`) uses the other one. The chosen deployment is passed to the agent's LLM call and recorded on the attempt.
-- `is_retryable(error)` returns True only for `RetryableError` subclasses (section N). This is explicit because LangGraph's default `retry_on` excludes `ValueError`, and Pydantic's `ValidationError` subclasses it.
-- `escalate_on_agent_failure(state, error: NodeError) -> Command` appends an `AgentFailure`, marks `agent_runs[node]` as FAILED with the attempt count taken from the recorder, and returns `Command(goto="escalate")`. Non-retryable errors reach the handler after attempt 1.
+- `is_retryable(error)` returns True only for a `RetryableError` (section N). This is explicit because LangGraph's default `retry_on` excludes `ValueError`, and Pydantic's `ValidationError` subclasses it.
+- `escalate_on_agent_failure(state, error: NodeError) -> Command` writes the `escalation` slot (failed agent, error type, attempt count, reason `PIPELINE_FAILURE`, or `MODEL_REFUSAL` for a refusal) and returns `Command(goto="escalate")`. Non-retryable errors reach the handler after attempt 1.
 - **SDK retries are disabled** (`AnthropicFoundry(max_retries=0, timeout=…)`). Otherwise 3 SDK attempts × 3 graph attempts would silently become 9 calls with multiplied latency.
 - Tests set `retry_initial_seconds≈0` so the suite stays fast.
 
@@ -667,14 +637,14 @@ Pages are built with `st.navigation`. The app code lives in `src/ui/` and starts
 1. **New Case**
    - Choose a scenario from cards (name, what it demonstrates, expected behaviour), upload a file, or paste JSON.
    - A JSON preview with a **Validate** step shows a table of errors by field path. Submit is disabled until the payload is structurally valid.
-   - The *Run options* expander has the LLM mode badge (Foundry or Offline replay) and **demo failure controls** (agent, error type, failure count) labelled as such.
+   - The *Run options* expander has the LLM mode badge (Foundry or Offline replay) and **demo failure controls** (agent, number of timeouts) labelled as such.
    - **Run** shows a live pipeline strip: four agent cards with status, attempt n/3, duration and tokens. A live event feed sits below. A final outcome banner (APPROVE green, DENY red, REFER amber; colour plus text for accessibility) links to the case.
 2. **Case Detail** (header: IDs, status, outcome, decided by, policy version, total latency, tokens and cost). Tabs:
-   - *Decision*: envelope (gates fired, allowed outcomes), LLM proposal vs final (override callout), rationale, unresolved issues, limitations, reviewer checklist, human-review reasons.
+   - *Decision*: gates fired and allowed outcomes, LLM proposal vs final (override callout), rationale, unresolved issues, limitations, reviewer checklist, human-review reasons.
    - *Risk*: score on a banded bar (thresholds and margin shaded), factor table (rule, points, evidence status), factor contribution chart, contextual considerations labelled "LLM, does not affect score".
    - *Evidence*: the lineage explorer from H.4 and the rejected-claims panel.
    - *Application & Facts*: normalized application, facts labelled deterministic or interpreted (with quote highlighted), issues grouped (missing, invalid, ambiguous, conflicts), clarification questions.
-   - *Pipeline Trace*: per-attempt timeline (start, end, duration, status, error), expandable *received* and *produced* JSON, LLM call details (deployment, tokens, stop reason, request ID), LangSmith link, status transitions.
+   - *Pipeline Trace*: per-attempt timeline (start, end, duration, status, error), expandable *received* and *produced* JSON, LLM call details (deployment, tokens, stop reason, request ID), LangSmith link.
    - *Cost*: per-agent tokens and dollars, retry overhead.
 3. **Runs & Costs**: a run table you can filter (for example by outcome, to list every REFER case waiting for a human) and aggregates: p50/p95 latency, mean and total cost, per-agent breakdown chart, retry statistics. Export to Markdown or CSV for the submission.
 
@@ -686,32 +656,34 @@ Pages are built with `st.navigation`. The app code lives in `src/ui/` and starts
 
 ### M.1 Trace structure
 
-- **LangSmith tree:** a root run per case (the LangGraph run, named `underwrite {case_id}`, with metadata `case_id`, `application_id`, `scenario_id`, `policy_version`). Under it sit node runs (intake … record_decision), and under each node the `llm` run from the gateway (`@traceable(run_type="llm")` with `ls_provider="anthropic"`, `ls_model_name=<pricing model>`, and `usage_metadata` including `input_cost` and `output_cost` computed by our cost module). LangSmith and our reports therefore agree. Before relying on it, verify that dynamic metadata can be passed per call (`langsmith_extra`) and that `wrap_anthropic` is not needed for this client.
+- **LangSmith tree:** a root run per case (the LangGraph run, named `underwrite {case_id}`, with metadata `case_id`, `application_id`, `scenario_id`, `policy_version`). Under it sit node runs (intake … record_decision), and under each node the `llm` run from the gateway (`@traceable(run_type="llm")` with `ls_provider="anthropic"`, `ls_model_name=<the deployment's model name>`, and `usage_metadata` including `input_cost` and `output_cost` computed by our cost module). LangSmith and our reports therefore agree. Before relying on it, verify that dynamic metadata can be passed per call (`langsmith_extra`) and that `wrap_anthropic` is not needed for this client.
 - **Local `CaseTrace`:** an ordered list of `case_events`, rendered by `scripts/show_trace.py <case_id>` (a `rich` table with one row per attempt: agent, attempt, status, start, duration, input and output tokens, cost, error) and with `--json` for full received and produced payloads.
 - **Redaction:** `redact_for_export()` masks the name, the DOB (year only), the license number (last 4), and the street. It is applied to console and log-file output and to LangSmith (via the LangSmith client's input and output hiding hooks; verify the parameter names). The local case store keeps the full synthetic payloads as the system of record.
 
-### M.2 Metrics captured per LLM call (`LLMCallRecord`)
+### M.2 Metrics captured per LLM call
 
-Captured fields:
+There is no separate record class. Each attempt makes one LLM call, and its details go into the payload of the attempt's event (J.2):
 
-- `deployment`, `pricing_model`, `response_model`
+- `deployment` (it also decides the price)
 - `input_tokens`, `output_tokens` (includes adaptive-thinking tokens, which are billed as output)
-- `cache_creation_input_tokens`, `cache_read_input_tokens`
-- `stop_reason`, `request_id`, `duration_ms`
-- `outcome`, `error_type`
-- `simulated` or `replayed` flags
+- `cost`, `duration_ms`
+- `stop_reason`, `request_id`
+- `error_type` (on a failed attempt)
+
+The case records its `llm_mode` (foundry or fake), so fake runs can be left out of cost figures. Cache-token counts are added with add-on A5 (prompt caching); until then they are always zero.
 
 ### M.3 Cost formula and verified prices
 
-`cost = (input×p_in + output×p_out + cache_write×p_cw + cache_read×p_cr) / 1,000,000`
+`cost = (input×p_in + output×p_out) / 1,000,000`
 
-| Model | Input | Output | 5-minute cache write | Cache read |
-|---|---|---|---|---|
-| Claude Opus 5 (recommendation; fallback for the others) | $5.00 | $25.00 | $6.25 | $0.50 |
-| Claude Sonnet 5 (intake, enrichment, risk scoring; fallback for recommendation) | $2.00 | $10.00 | $2.50 | $0.20 |
+| Model | Input | Output |
+|---|---|---|
+| Claude Opus 5 (recommendation; fallback for the others) | $5.00 | $25.00 |
+| Claude Sonnet 5 (intake, enrichment, risk scoring; fallback for recommendation) | $2.00 | $10.00 |
 
 - Opus 5.5 and Sonnet 5.5 are not provisioned for this project.
 - Each call is priced by the deployment that answered it.
+- Cache prices (Opus $6.25 write and $0.50 read; Sonnet $2.50 and $0.20) and their two extra terms in the formula come with add-on A5. Phase 7 removes the four cache price fields from `Settings` and `.env.example` until then.
 
 - Foundry bills these standard rates through Azure in CCUs (1 CCU = $0.01).
 - US Data Zone deployments carry a 1.1× multiplier, which is a config flag.
@@ -726,7 +698,7 @@ Captured fields:
   - Live Foundry usage is *measured*.
   - Replayed or fake runs are *excluded* from cost figures.
   - A timed-out attempt has no `usage`, so its billable tokens are *unknown* and stated as such.
-  - Simulated faults consume no tokens, and their delay is labelled simulated.
+  - Simulated faults consume no tokens and take no time.
 - **Decision criteria (fixed before measuring):**
   - *Real-time* (interactive quote or bind): p95 under 10 s.
   - *Near-real-time async* (submit, then a status update): p95 under 3 min.
@@ -758,21 +730,37 @@ Captured fields:
 
 ## N. Reliability and failure handling
 
-**Exception hierarchy** (`llm/errors.py`, `evidence/…`): `UnderwritingError` → `RetryableError` {`LLMTimeoutError`, `LLMRateLimitError`, `LLMUnavailableError`, `LLMOutputInvalidError`, `SourceUnavailableError`} and `NonRetryableError` {`LLMRefusalError`, `LLMConfigurationError`, `LLMRequestError`, `AgentContractError`}. The gateway maps SDK exceptions most-specific first: `APITimeoutError` → timeout; `RateLimitError` → rate limit; `InternalServerError` or `APIStatusError` with status ≥ 500 or overloaded → unavailable; `APIConnectionError` → unavailable; `AuthenticationError`, `PermissionDeniedError` or `NotFoundError` (bad deployment name) → configuration; `BadRequestError` → request. Agents and tests never construct SDK exceptions.
+**Exceptions** (`llm/errors.py`): three classes.
+
+- `RetryableError` and `NonRetryableError`. Each carries an `error_type` text that the trace records, so a separate class per kind of failure is not needed.
+- `LLMRefusalError`, a `NonRetryableError` of its own, because a refusal gets its own reason code (`MODEL_REFUSAL`).
+
+The gateway maps SDK exceptions most-specific first:
+
+| SDK exception | Raised as | `error_type` |
+|---|---|---|
+| `APITimeoutError` | `RetryableError` | `"timeout"` |
+| `RateLimitError` | `RetryableError` | `"rate_limit"` |
+| `InternalServerError`, `APIStatusError` with status ≥ 500 or overloaded, `APIConnectionError` | `RetryableError` | `"unavailable"` |
+| `parse` fails or `parsed_output` is missing | `RetryableError` | `"output_invalid"` |
+| `AuthenticationError`, `PermissionDeniedError`, `NotFoundError` (bad deployment name) | `NonRetryableError` | `"configuration"` |
+| `BadRequestError` | `NonRetryableError` | `"request"` |
+| `stop_reason="refusal"` | `LLMRefusalError` | `"refusal"` |
+
+A Pydantic `ValidationError` in our own code becomes `NonRetryableError("contract")`. Agents and tests never construct SDK exceptions.
 
 | Failure | Detection | Retry | Final behaviour |
 |---|---|---|---|
-| LLM timeout | SDK `timeout` → `LLMTimeoutError` | Yes, 3 attempts with exponential backoff and jitter | Exhausted → `error_handler` → escalate → REFER `PIPELINE_FAILURE` |
-| Rate limit (429) | `LLMRateLimitError` | Yes (backoff) | Same as above; batch concurrency is capped |
-| 5xx, overloaded or network | `LLMUnavailableError` | Yes | Same as above |
-| Bad credentials or deployment | `LLMConfigurationError` | No | Escalate immediately; ERROR in the app log with a fix hint |
-| Refusal (`stop_reason="refusal"`) | Gateway check | No | Escalate (`MODEL_REFUSAL`). A refusal goes to a human; it does **not** trigger the model fallback (ADR-0005) |
+| LLM timeout | SDK `timeout` → `RetryableError("timeout")` | Yes, 3 attempts with exponential backoff and jitter | Exhausted → `error_handler` → escalate → REFER `PIPELINE_FAILURE` |
+| Rate limit (429) | `RetryableError("rate_limit")` | Yes (backoff) | Same as above; batch concurrency is capped |
+| 5xx, overloaded or network | `RetryableError("unavailable")` | Yes | Same as above |
+| Bad credentials or deployment | `NonRetryableError("configuration")` | No | Escalate immediately; ERROR in the app log with a fix hint |
+| Refusal (`stop_reason="refusal"`) | `LLMRefusalError` | No | Escalate (`MODEL_REFUSAL`). A refusal goes to a human; it does **not** trigger the model fallback (ADR-0005) |
 | One deployment slow, overloaded or out of quota | Any retryable LLM error above | Yes; the **last attempt uses the other model** (ADR-0005) | Recovers on the fallback model, with its deployment recorded on the attempt; escalate if that also fails |
-| Truncated (`max_tokens`) or malformed JSON / schema-invalid | `parse` fails or `parsed_output` missing → `LLMOutputInvalidError` | Yes | Escalate if exhausted |
+| Truncated (`max_tokens`) or malformed JSON / schema-invalid | `parse` fails or `parsed_output` missing → `RetryableError("output_invalid")` | Yes | Escalate if exhausted |
 | Semantically invalid LLM content (unknown IDs, fabricated quotes or refs, disallowed outcome) | Post-LLM deterministic checks | No (repair by rejection) | Item rejected or downgraded and recorded; gates decide |
-| Pydantic failure in our own code | `ValidationError` → `AgentContractError` | No (a bug does not fix itself) | Escalate + ERROR |
+| Pydantic failure in our own code | `ValidationError` → `NonRetryableError("contract")` | No (a bug does not fix itself) | Escalate + ERROR |
 | Missing enrichment data (no-hit) | Lookup returns NO_HIT | n/a (data) | Data gap → G4 → REFER |
-| Source unavailable | `SourceUnavailableError` (fault-injectable) | Yes | Escalate if exhausted |
 | Conflicting information | Conflict detector | n/a | G3 → REFER |
 | Evidence validation failure | Validator | n/a | Claim downgraded; G4 if decision-relevant |
 | Upstream agent failed | `error_handler` | n/a | Downstream never runs (G2 also enforces this inside Recommendation) |
@@ -780,9 +768,14 @@ Captured fields:
 | Crash mid-run | Case left `RUNNING` with no decision | n/a | Shown as incomplete; re-submit (resume is add-on A1) |
 | LangSmith down | Background exporter error | n/a | Warning log; the local trace is unaffected |
 
-**Graph representation:** *retried* means `agent_runs[x].attempts > 1` plus attempt events. *Failed* means `agent_runs[x].status = FAILED` plus an `errors[]` entry. *Escalated* means the `escalation` slot is set and the status passes through ESCALATED. *Completed* means a `system_decision` exists, with status DECIDED.
+**How each state shows up:**
 
-**Fault injection** (`llm/faults.py`): `FaultPlan(agent, error_kind, fail_times, delay_seconds)`. `FaultInjectingLLMClient` wraps any client (the fake **or the real Foundry client**) and raises the mapped error for the first `fail_times` calls from that agent, after an optional simulated delay. A matching wrapper exists for `SourceStore`. This allows the Part 5 terminal demo against the live model:
+- *Retried*: the event log has more than one attempt event for the agent.
+- *Failed*: the agent's last attempt event is `agent.attempt_failed`, and the `escalation` slot names that agent.
+- *Escalated*: the `escalation` slot is set.
+- *Completed*: a `system_decision` exists, and the case's status is DECIDED.
+
+**Fault injection** (`llm/faults.py`): `FaultPlan(agent, timeouts)`. `FaultInjectingLLMClient` wraps any client (the fake **or the real Foundry client**) and raises `RetryableError("timeout")` for the first `timeouts` calls from that agent. Setting `timeouts` to `max_attempts` (3) makes every attempt fail, so no special value is needed for "always fails". The failure demo stays on LLM calls, which is what the lab asks for, so there is no fault wrapper for `SourceStore`. This allows the Part 5 terminal demo against the live model:
 
 ```
 attempt 1/3 timeout, attempt 2/3 timeout, attempt 3/3 timeout → escalated → REFER (PIPELINE_FAILURE), exit 0
@@ -796,42 +789,34 @@ sequenceDiagram
   participant R as Trace recorder
   G->>N: attempt 1
   N->>L: complete_structured()
-  L-->>N: LLMTimeoutError
+  L-->>N: RetryableError("timeout")
   N->>R: agent.attempt_failed (1/3, retryable)
   Note over G: RetryPolicy backoff
   G->>N: attempt 2 → fails → recorded
   G->>N: attempt 3 → fails → recorded
   G->>G: error_handler(NodeError) → Command(goto="escalate")
-  G->>R: case.escalated → case.system_decided (REFER)
+  G->>R: case.escalated → case.decided (REFER)
 ```
 
 ---
 
 ## O. Testing strategy
 
-**Conventions:**
+**Conventions:** the testing conventions (Arrange, Act and Assert; one behaviour per test; helpers in `tests/helpers.py`) are in `CLAUDE.md`.
 
-- Arrange / Act / Assert, separated by blank lines.
-- One behaviour per test, with descriptive names (`test_scoring_ignores_unverified_violation_facts`).
-- Short tests that need no traceback archaeology.
-- Each module is tested on its own.
-- Fixtures are built by small explicit helper functions in `tests/helpers.py`.
-
-The repo has no existing tests, so these conventions are established from the first test.
-
-**Markers:** `unit`, `integration`, `failure`, `evidence`, `e2e`, `live`. CI runs `pytest -m "not live"`.
+**Markers:** only `live`, because it is the only one that changes which tests run. CI runs `pytest -m "not live"`. The folder a test lives in says what kind of test it is.
 
 | Suite | Path | Covers |
 |---|---|---|
 | Unit: deterministic core | `tests/unit/rules/test_validation.py`, `test_normalization.py`, `test_conflicts.py`, `test_scoring.py`, `test_decision_gates.py`, `test_policy_loading.py` | Every rule, gate, band edge, knockout and conflict type |
-| Unit: evidence | `tests/evidence/test_validator.py`, `test_json_pointer.py` | Valid ref; unknown source ID; unknown field path; value mismatch; quote not found; **record from another applicant → NOT_LINKED_TO_CASE**; **another application's ID → FOREIGN_APPLICATION** |
+| Unit: evidence | `tests/evidence/test_validator.py` (the JSON Pointer reader is tested here too) | Valid ref; unknown source ID; unknown field path; value mismatch; quote not found; **record from another applicant**; **another application's ID**; one bad ref makes the claim UNVERIFIED |
 | Unit: agents (lab Part 2) | `tests/unit/agents/test_intake_agent.py`, `test_enrichment_agent.py`, `test_risk_scoring_agent.py`, `test_recommendation_agent.py` | Hard-coded known inputs (`tests/fixtures/agent_io/…`) + `FakeLLMClient` scripted outputs; assertions on accepted, rejected and overridden behaviour |
 | Unit: LLM gateway | `tests/unit/llm/test_error_mapping.py`, `test_fake_client.py`, `test_fault_injection.py`, `test_is_retryable.py` | Mapping, retryable classification, fault plans |
 | Unit: observability | `tests/unit/observability/test_recorder.py`, `test_cost.py`, `test_redaction.py` | Event ordering, cost math against hand-computed values, masking |
-| Integration | `tests/integration/test_handoffs.py`, `test_state_ownership.py`, `test_routing.py`, `test_case_isolation.py` | Two-agent handoff, then full chain; each node writes only its keys; write-once violations raise; routes for NONE, REFER and APPROVE; concurrent cases don't mix |
+| Integration | `tests/integration/test_handoffs.py`, `test_state_ownership.py`, `test_routing.py`, `test_case_isolation.py` | Two-agent handoff, then full chain; each node writes only its own slot; write-once violations raise; routes for NONE, REFER and APPROVE; concurrent cases don't mix |
 | Failure | `tests/failure/test_retry_then_escalate.py` | Transient timeout recovers (`attempts == 3`, outcome unchanged, attempt 3 called the fallback deployment); refusal does not trigger the fallback; persistent timeout escalates (REFER, recommendation never called, no exception); refusal escalates after 1 attempt; malformed output retried; SDK retries disabled; **no path yields APPROVE or DENY with a missing upstream slot** |
-| E2E | `tests/e2e/test_scenarios.py` | All 13 scenarios through the compiled graph with the replay LLM: expected outcome, reason codes, evidence statuses, trace completeness (every agent attempt has received, produced, duration and tokens) |
-| Data | `tests/data/test_fixtures_valid.py` | Every application, source, scenario, policy and pricing file loads and validates (except intentionally invalid fixtures, which fail as expected) |
+| E2E | `tests/e2e/test_scenarios.py` | All 13 scenarios through the compiled graph with the fake LLM loaded with outputs recorded from live runs: expected outcome, reason codes, evidence statuses, trace completeness (every agent attempt has received, produced, duration and tokens) |
+| Data | `tests/data/test_fixtures_valid.py`, `test_dataset_check.py` | Every application, source, scenario and policy file loads and validates (except intentionally invalid fixtures, which fail as expected) |
 | UI smoke | `tests/ui/test_streamlit_smoke.py` | `streamlit.testing.v1.AppTest`: app loads, scenario runs in offline mode, outcome banner renders |
 | Live (opt-in) | `tests/live/test_foundry_live.py` | One structured call per agent against your deployment; usage present; schema parses |
 
@@ -843,7 +828,7 @@ The repo has no existing tests, so these conventions are established from the fi
 
 ```
 multi-agent-insurance-orchestrator/
-├── CLAUDE.md                     # coding + testing conventions for Claude Code (P.2, P.4)
+├── CLAUDE.md                     # working agreements, coding, testing and simplicity rules (P.2)
 ├── README.md                     # extended: setup, how to run each script, demo, architecture links
 ├── pyproject.toml                # dependencies + ruff/mypy/pytest settings; uv installs src/ as a package
 ├── uv.lock
@@ -867,10 +852,11 @@ multi-agent-insurance-orchestrator/
 │   ├── __init__.py
 │   ├── config.py                 # Settings class: every tunable parameter with its default (P.5)
 │   ├── schemas/                  # Pydantic data contracts only, no logic
-│   │                             #   application · evidence · intake · enrichment · risk · recommendation · case · trace
+│   │                             #   application · sources · common · evidence · intake · enrichment · risk
+│   │                             #   · recommendation · scenario · case · trace
 │   ├── rules/                    # deterministic underwriting logic
 │   │                             #   policy · validation · normalization · conflicts · scoring · decision_gates
-│   ├── evidence/                 # json_pointer · source_store · validator
+│   ├── evidence/                 # dataset (checks the synthetic data) · source_store · validator (with its JSON Pointer reader)
 │   ├── llm/                      # client (LLMClient interface + Foundry client) · fake · faults · errors
 │   ├── agents/                   # intake · enrichment · risk_scoring · recommendation
 │   │   └── prompts/              # one .md system prompt per agent (versioned)
@@ -885,7 +871,7 @@ multi-agent-insurance-orchestrator/
 │   ├── policy/underwriting_policy.toml          # illustrative rules (path set in Settings)
 │   ├── synthetic/…                              # section I
 │   └── runtime/                                 # gitignored: underwriting.sqlite, app.log
-├── docs/                         # PRD.md · adr/0001–0004 · cost-latency-analysis.md · submission/checklist.md
+├── docs/                         # PRD.md · adr/0001–0005 · cost-latency-analysis.md · submission/checklist.md
 └── tests/                        # section O (unit tests mirror the src/ sub-packages)
 ```
 
@@ -895,14 +881,9 @@ multi-agent-insurance-orchestrator/
 - `uv sync` installs `src/` as an editable package, so imports read `from src.agents.intake import intake_agent` everywhere (scripts, tests, Streamlit) with no `sys.path` tricks.
 - `scripts/run_app.py` starts Streamlit with one `subprocess.run([...])` call.
 
-### P.2 Conventions (written into `CLAUDE.md` in Phase 0 so every implementation session follows them)
+### P.2 Conventions
 
-- **Plain Python over idiomatic Python.** Write explicit `for` loops with `.append()` instead of comprehensions or generator expressions. Write `if key not in d: raise …` and then `d[key]`, instead of `d.get()` followed by a `None` check. Use a plain `list`, not a tuple used as an immutability stand-in. Use no clever one-liners.
-- Every function has a short plain-language docstring. Comments explain **why** a line exists, never what it does.
-- Functions take only what they use. Modules are decoupled, and each is testable alone. Add no abstraction without a concrete second use: the `LLMClient` Protocol exists because of the real, fake and fault-injecting clients.
-- Ask before changing anything not requested. A question about how something works is a request for an explanation, not for a rewrite.
-- **Git:** the commit author is only your git identity. There is no AI attribution anywhere: no `Co-Authored-By` trailers, and no "Generated with Claude Code" text in commits, PRs, code or docs. Never push or open a PR without your explicit approval.
-- **Ruff configuration:** `select = ["E","F","W","I","B","N","UP","D"]` with the Google docstring convention (`D` exempt in `tests/`). **Do not enable** `C4`, `PERF`, `SIM` or `FURB`, which push comprehensions and idioms against these conventions. `mypy` runs with `disallow_untyped_defs = true` on `src/`.
+The coding conventions (plain Python over idiomatic Python, docstrings, git rules, ruff and mypy settings) and the simplicity rules ("Keeping shapes small") are in `CLAUDE.md`, so every implementation session reads them and there is one copy to keep up to date.
 
 ### P.3 Decoupling: one-way imports and swappable components
 
@@ -922,23 +903,17 @@ A small test (`tests/test_import_rules.py`) reads each file's import lines and f
 | LLM provider | `LLMClient` interface: one method, `complete(...)` | Foundry client, fake client (CI and offline), fault-injecting wrapper | Direct Claude API, a different deployment |
 | Model, effort, timeouts, retries | `Settings` fields | Sonnet 5 for three agents and Opus 5 for recommendation, each the other's fallback; per-agent effort; 3 attempts | Move an agent to the other model with `MODEL_<AGENT>` in `.env` |
 | External data sources | `SourceStore` class (lookup methods) | JSON files | A database or HTTP API: write a class with the same methods |
-| Underwriting rules | Policy TOML file (`Settings.policy_path`) | Illustrative v2026.11 | Another policy file |
+| Underwriting rules | Policy TOML file (`Settings.policy_path`) | `2026.12-illustrative` | Another policy file |
 | Case storage | `CaseStore` class (save, load, list, append_event) | SQLite | Postgres: same methods |
 | Orchestrator | Agents are plain functions; LangGraph lives only in `src/orchestration/` | LangGraph | A plain sequential runner |
 | Trace export | Recorder → SQLite; LangSmith on or off via `Settings` | SQLite + optional LangSmith | Another tracing backend |
 | User interface | `src/service/case_service.py` functions | Streamlit + scripts | FastAPI (add-on A2) |
 
-### P.4 KISS rules (also written into `CLAUDE.md`)
+### P.4 KISS rules and simplification passes
 
-1. **One way to do each thing:** one orchestrator (LangGraph), one retry mechanism (LangGraph `RetryPolicy`), one config source (`Settings`), one wiring place (`build.py`), one storage file.
-2. **Standard library before frameworks:** `argparse` for script flags, `tomllib` for the policy file, `sqlite3` for storage, `logging` for logs.
-3. **No interface without two real implementations today.** Only `LLMClient` qualifies now (Foundry, fake, fault-injecting). `SourceStore` and `CaseStore` are plain classes; to swap them, write another class with the same methods. A formal interface is added only when a second version actually exists.
-4. **No cleverness:** no metaprogramming, no custom decorators, no dynamic imports, no inheritance except exceptions and Pydantic models, no global mutable state.
-5. **Small functions with one job each** (about 40 lines at most), names that say what they do, and dependencies passed in as arguments.
-6. **Framework patterns we can't avoid are commented where they're used** (why they exist): Pydantic model classes, pydantic-settings, LangGraph's `TypedDict` + `Annotated` reducers, `add_node(retry_policy=…, error_handler=…)`, `Command`, and LangSmith's `@traceable`.
-7. **Explain as we go:** each phase ends with a walkthrough of every new file and function, and you can question any line before the next phase starts.
+The KISS rules (one way to do each thing, standard library first, no interface without two real implementations, no cleverness, small functions, commented framework patterns) are in `CLAUDE.md`.
 
-**What this KISS pass simplified from the first draft:**
+**First pass (before Phase 0) simplified the first draft to:**
 
 - one database file instead of two
 - small scripts instead of a CLI framework
@@ -946,72 +921,19 @@ A small test (`tests/test_import_rules.py`) reads each file's import lines and f
 - no JSONL event file (events live in SQLite)
 - plain classes instead of interfaces for `SourceStore` and `CaseStore`
 
-### P.5 `src/config.py` (sketch)
+**Second pass (2026-12-02, after Phase 1) kept every feature and made the shapes smaller:**
 
-```python
-from pathlib import Path
+- evidence: no checked-reference class or 7-value status enum; a failed check is one problem line (H.3)
+- scoring and gates: no scoring-inputs class, no factor direction, no decision envelope class, only fired gates stored, no `overridden` flag (F.3, F.4)
+- case state: one reducer (write-once); issues, attempts and progress are not copied into state (G.2)
+- events: seven types instead of twelve; LLM call details live in the attempt event (J.2, M.2)
+- errors: three exception classes instead of twelve; a fault plan is an agent and a number of timeouts (N)
+- service: problem lines instead of a validation report class, one `CaseRecord`, cost report as plain functions (J.1)
+- tests: one marker (`live`) instead of six (O)
 
-from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+### P.5 `src/config.py`
 
-# The repo root, so .env and data paths work no matter which folder a script is started from.
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-
-class Settings(BaseSettings):
-    """All tunable parameters. Edit the defaults here; .env or environment variables override them."""
-
-    # pydantic-settings reads .env and environment variables and lets them replace these defaults.
-    model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
-
-    # LLM
-    llm_mode: str = "foundry"                      # "foundry" or "fake" (fake = no network, used by CI)
-    opus_deployment: str = "claude-opus-5"         # Foundry deployment names, passed as `model`
-    sonnet_deployment: str = "claude-sonnet-5"
-    model_intake: str = "sonnet"                   # "sonnet" or "opus"; the last attempt uses the other (ADR-0005)
-    model_enrichment: str = "sonnet"
-    model_risk_scoring: str = "sonnet"
-    model_recommendation: str = "opus"
-    anthropic_foundry_resource: str = ""           # set in .env
-    anthropic_foundry_api_key: SecretStr | None = None   # set in .env, never here
-    llm_timeout_seconds: float = 90.0
-    effort_intake: str = "low"
-    effort_enrichment: str = "low"
-    effort_risk_scoring: str = "medium"
-    effort_recommendation: str = "medium"
-
-    # Retry-then-escalate
-    max_attempts: int = 3
-    retry_initial_seconds: float = 1.0
-
-    # Prices in USD per million tokens, one set per model.
-    # Source: platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-01)
-    opus_price_input_per_mtok: float = 5.00
-    opus_price_output_per_mtok: float = 25.00
-    opus_price_cache_write_per_mtok: float = 6.25
-    opus_price_cache_read_per_mtok: float = 0.50
-    sonnet_price_input_per_mtok: float = 2.00
-    sonnet_price_output_per_mtok: float = 10.00
-    sonnet_price_cache_write_per_mtok: float = 2.50
-    sonnet_price_cache_read_per_mtok: float = 0.20
-
-    # Project spending cap, checked against measured live spend (M.5)
-    max_budget_usd: float = 350.0
-
-    # Paths
-    policy_path: Path = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
-    synthetic_data_dir: Path = PROJECT_ROOT / "data/synthetic"
-    database_path: Path = PROJECT_ROOT / "data/runtime/underwriting.sqlite"
-
-    # Tracing
-    langsmith_tracing: bool = False
-    langsmith_project: str = "underwriting-pipeline"
-
-
-def load_settings() -> Settings:
-    """Create the settings once at program start; callers pass the object down explicitly."""
-    return Settings()
-```
+The real file, `src/config.py`, is the reference: one `Settings` class with every tunable parameter and its default. `.env.example` lists every variable.
 
 **Precedence, lowest to highest:** the default in `config.py`, then `.env`, then a real environment variable. Real environment variables are how GitHub Actions provides secrets and switches CI to `llm_mode=fake`. Variable names are the field names in capitals (for example `OPUS_DEPLOYMENT=claude-opus-5`). The Foundry ones deliberately match the names the Anthropic SDK documents.
 
@@ -1025,15 +947,21 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 |---|---|---|---|---|---|---|---|
 | **0 Foundations and design record** | Toolchain and the *documented design before code* | `pyproject.toml`, uv lock, ruff/mypy/pytest config, `CLAUDE.md`, `.env.example`, `src/config.py` (`Settings`), `scripts/check.py`, import-rules test, CI skeleton, **ADR-0001 state and memory**, ADR-0002/0003, `docs/PRD.md` | n/a | First commit holds the ADRs and PRD only (git history proves design came first) | `uv run pytest` passes; CI green; ADR-0001 explains the hybrid pattern + ownership table | `Settings` default and `.env`-override tests | S |
 | **1 Contracts, policy and dataset** | Freeze the data contracts and the synthetic world | `src/schemas/*`, `src/rules/policy.py`, `data/policy/underwriting_policy.toml`, `data/synthetic/**` (13 scenarios, 4 sources, decoys), `scripts/validate_data.py` | 0 | Schemas + dataset + scenario catalogue with expected outcomes and hand-computed expected scores | Every fixture validates (invalid ones fail as designed); policy loads | `tests/data/*`, schema tests | M |
-| **2 Deterministic core** | All non-LLM logic, fully tested | validation, normalization, JSON pointer, `SourceStore`, conflicts, scoring, gates, evidence validator | 1 | A pure-Python engine | Hand-computed scores match for all 13 scenarios; all evidence-test categories pass | `tests/unit/rules/*`, `tests/evidence/*` | M–L |
+| **2 Deterministic core** | All non-LLM logic, fully tested | validation, normalization, `SourceStore`, conflicts, scoring, gates, evidence validator (with its JSON Pointer reader) | 1 | A pure-Python engine | Hand-computed scores match for all 13 scenarios; all evidence-test categories pass | `tests/unit/rules/*`, `tests/evidence/*` | M–L |
 | **3 LLM gateway on Foundry** | One typed, observable path to Claude | `llm/client.py` (`AnthropicFoundry`, `max_retries=0`, `timeout`, `messages.parse`), `errors.py`, `fake.py`, `faults.py` | 1 | Gateway + fake + fault injector; live smoke command | A live structured call to each of your two deployments (Sonnet 5 and Opus 5) returns a parsed model + usage; `messages.parse` confirmed on the Foundry client (fallback: `output_config.format` + `model_validate_json`) | Mapping, retryable, fake and fault tests; `-m live` smoke | S–M |
 | **4 Four standalone agents** (lab Part 2) | Each agent works in isolation | 4a intake → 4b enrichment → 4c risk scoring → 4d recommendation, each with prompt, LLM model, post-LLM checks; `scripts/run_agent.py --agent <name> --scenario …` | 2, 3 | Four agents + unit tests + golden agent-IO fixtures | Each agent's unit tests pass with the fake LLM; each runs live on SCN-01 and SCN-04 with sensible output | `tests/unit/agents/*` (screenshot 2) | L |
-| **5 Two-agent pipeline + tracing** (lab steps 3–4) | Prove handoff and trace before adding more | `orchestration/state.py` (reducers), `context.py`, `nodes.py` (intake, enrichment), `graph.py`, `observability/recorder.py`, `logging_setup.py`, `storage/case_store.py`, LangSmith setup, `scripts/run_case.py`, `scripts/show_trace.py` | 4a, 4b | intake → enrichment graph with a full local + LangSmith trace | The trace shows received, produced, duration and tokens per agent; enrichment receives a validated `IntakeResult` | `test_handoffs` (2-agent), `test_state_ownership`, recorder tests | M |
-| **6 Full four-agent pipeline** | Complete the workflow with routing | risk and recommendation nodes, `record_decision`, `escalate` (invalid-input path), conditional routing, `src/service/` (`build.py`, `case_service.py`) | 5, 4c, 4d | End-to-end graph; e2e with the replay LLM | All 13 scenarios reach the expected outcome offline (failure scenarios pending Phase 8) | `test_routing`, `test_case_isolation`, `tests/e2e/*` | M |
-| **7 Live runs and cost/latency** (Parts 3–4) | Real traces and measured economics | `observability/cost.py`, `scripts/cost_report.py`, `scripts/run_batch.py`, record/replay capture, `docs/cost-latency-analysis.md` | 6 | Traces for SCN-01, SCN-02, SCN-04 (+ all others), cost tables, written conclusion | Measured per-agent and per-case cost and latency; conclusion against the M.4 criteria | Cost math tests; replay fixtures regenerated from live runs | M |
+| **5 Two-agent pipeline + tracing** (lab steps 3–4) | Prove handoff and trace before adding more | `orchestration/state.py` (the write-once reducer), `context.py`, `nodes.py` (intake, enrichment), `graph.py`, `observability/recorder.py`, `logging_setup.py`, `storage/case_store.py`, LangSmith setup, `scripts/run_case.py`, `scripts/show_trace.py` | 4a, 4b | intake → enrichment graph with a full local + LangSmith trace | The trace shows received, produced, duration and tokens per agent; enrichment receives a validated `IntakeResult` | `test_handoffs` (2-agent), `test_state_ownership`, recorder tests | M |
+| **6 Full four-agent pipeline** | Complete the workflow with routing | risk and recommendation nodes, `record_decision`, `escalate` (invalid-input path), conditional routing, `src/service/` (`build.py`, `case_service.py`) | 5, 4c, 4d | End-to-end graph; e2e with the fake LLM replaying recorded outputs | All 13 scenarios reach the expected outcome offline (failure scenarios pending Phase 8) | `test_routing`, `test_case_isolation`, `tests/e2e/*` | M |
+| **7 Live runs and cost/latency** (Parts 3–4) | Real traces and measured economics | `observability/cost.py`, `scripts/cost_report.py`, `scripts/run_batch.py`, saving live outputs for the fake LLM to replay, `docs/cost-latency-analysis.md` | 6 | Traces for SCN-01, SCN-02, SCN-04 (+ all others), cost tables, written conclusion | Measured per-agent and per-case cost and latency; conclusion against the M.4 criteria | Cost math tests; recorded outputs regenerated from live runs | M |
 | **8 Failure handling** (Part 5) | Retry, then escalate, with no crash and no silent answer | `RetryPolicy`, `is_retryable`, `error_handler` → escalate, fault plans in scenarios + a `--fault` flag on `scripts/run_case.py` | 6 | SCN-07 recovers; SCN-08 escalates, live and offline; terminal output captured | No exception escapes; REFER with `PIPELINE_FAILURE`; attempts visible in both traces | `tests/failure/*` | M |
 | **9 Streamlit app** | A usable, explanatory UI | Section L pages and components; listener-driven progress | 6 (8 for retry visuals) | Three pages | Each FR-1…FR-11 can be demonstrated; offline mode works without credentials | `tests/ui/test_streamlit_smoke.py` | L |
 | **10 CI hardening and submission pack** (Part 6) | A passing pipeline and a ready PDF | Coverage gate (≈85% of `src/`), JUnit + trace artifacts, `live.yml`, `docs/submission/checklist.md`, README demo guide | all | Green GitHub Actions run; screenshot checklist | All rubric rows in S have evidence | Whole suite | S |
+
+**Code changes from the 2026-12-02 simplification pass** land in the phase that builds the code they touch:
+
+- **Phase 2:** drop `FactorDirection` from `RiskFactor`; drop `DecisionEnvelope` and `GateResult.fired` (the recommendation holds `allowed_outcomes` and `gates_fired`); drop `PARTIALLY_VERIFIED` from `EvidenceStatus`.
+- **Phase 7:** remove the four cache price fields from `Settings` and `.env.example` (they return with add-on A5).
+- **Phase 8:** shrink `FaultPlan` to `agent` and `timeouts`, drop `FaultKind`, and update SCN-07 (2 timeouts) and SCN-08 (3 timeouts) in `scenarios.json`.
 
 **Optional add-ons (only after the project is complete; each is standalone):**
 
@@ -1047,7 +975,7 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 - **A2** FastAPI adapter (202 + polling), using the J.3 contract.
 - **A3** SQLite job queue + worker with retries and a dead-letter table, for async submission. Teaches queues and eventual consistency.
 - **A4** Webhook notifier with HMAC and retry.
-- **A5** Prompt caching of static system prompts + per-agent effort and model tuning, measured with the cost report.
+- **A5** Prompt caching of static system prompts + per-agent effort and model tuning, measured with the cost report. Adds the cache-token counts and cache prices to the cost formula (M.3).
 - **A6** LLM-as-judge evaluation of rationale quality against the scenario catalogue (LangSmith datasets).
 - **A7** PDF or document intake.
 - **A8** Additional drivers and vehicles.
@@ -1062,7 +990,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 |---|---|---|
 | R1 | **This week's course material is not in the repo** (trace format, integration article, state article) | **Resolved: assume common best practice (your instruction).** **Trace:** one record per agent attempt with case ID, agent, attempt number, start and end time, duration, what it received, what it produced, input and output tokens, cost, status and error. This is the span-like shape tracing tools use. **Retry-then-escalate:** retry only temporary errors, a small fixed number of attempts with growing waits and random jitter, never retry errors that will fail the same way again, then hand the case to a human with the error and any partial results. **State:** a written decision record before any code |
 | R2 | `messages.parse` behaviour on `AnthropicFoundry` and its JSON-schema limits | Verified in the Phase 3 live smoke test. Fallback: `output_config.format` + `model_validate_json`. LLM-facing models are kept simple |
-| R3 | LangGraph 1.2-only features (`error_handler`, `set_node_defaults`, `execution_info.node_attempt`) | Pin `langgraph>=1.2,<2` (latest seen: 1.2.24); recorder-side attempt counter as a fallback |
+| R3 | LangGraph 1.2-only features (`error_handler`, `set_node_defaults`, `execution_info.node_attempt`) | Pin `langgraph>=1.2,<2` (latest seen: 1.2.24). Attempts are counted one way only: `node_attempt` if Phase 5 confirms it works, otherwise the recorder's own count, never both |
 | R4 | Opus 5 latency with adaptive thinking (default effort `high`) | Per-agent `effort` in settings (start: intake `low`, enrichment `low`, risk `medium`, recommendation `medium`); tuned with measurements in Phase 7. Thinking is not disabled (the SDK guidance warns of failure modes) |
 | R5 | Foundry quota (TPM/RPM) gives 429s in batch | Retry policy + `batch --concurrency` default 2; rate-limit headers are absent on Foundry, so monitor in Azure |
 | R6 | LangSmith may not price `claude-opus-5` or custom deployment names | We push explicit `input_cost` and `output_cost` from our pricing table |
@@ -1074,7 +1002,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | R12 | Auth method | Default API key (`ANTHROPIC_FOUNDRY_API_KEY` + `ANTHROPIC_FOUNDRY_RESOURCE`); Entra ID supported through an optional `azure-identity` extra (`AUTH_MODE=entra_id` in `.env`) |
 | R13 | Library versions drift | Resolve and lock in Phase 0; verify GitHub Action versions at that time |
 | R14 | Your machine has Python 3.15, and some libraries may not publish 3.15 builds yet | Pin 3.12 in `.python-version`; uv downloads it automatically; CI uses the same version |
-| R15 | KISS vs. framework concepts: LangGraph, Pydantic and LangSmith bring patterns you will need to explain | Kept to the minimum set listed in P.4 rule 6, each commented where it is used, and covered in the end-of-phase walkthroughs |
+| R15 | KISS vs. framework concepts: LangGraph, Pydantic and LangSmith bring patterns you will need to explain | Kept to the minimum set listed in `CLAUDE.md` (framework patterns we can't avoid), each commented where it is used, and covered in the end-of-phase walkthroughs |
 | R16 | The spending cap (M.5) relies on the case store, which arrives in Phase 5. Live calls in Phases 3–4 (smoke test, `run_agent.py`) happen before it exists, and timed-out attempts have no usage to count (R7) | **Open: to decide before Phase 3.** Until then, those calls run only with the owner's approval each time, and their cost is read from Azure Cost Management |
 
 ---
@@ -1095,7 +1023,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 **Rubric-conflict checks:**
 
 - (a) LangSmith is optional, so the tracing criterion is met by the local trace even without an account.
-- (b) CI uses the replay LLM, so the "actual cost" criterion relies on **live** runs captured in Phase 7, never on CI.
+- (b) CI uses the fake LLM, so the "actual cost" criterion relies on **live** runs captured in Phase 7, never on CI.
 - (c) Intake skipping its LLM call on unprocessable input is documented under F.4.
 - (d) All three lab outcomes are produced by `record_decision`. REFER is a complete final outcome; the human-review loop is optional add-on A1.
 

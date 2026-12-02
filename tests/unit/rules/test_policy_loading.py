@@ -11,8 +11,6 @@ from src.rules.policy import (
 )
 from tests.helpers import POLICY_PATH
 
-pytestmark = pytest.mark.unit
-
 
 def write_changed_policy(folder: Path, old: str, new: str) -> Path:
     """Copy the real policy into a temporary file with one piece of text replaced."""

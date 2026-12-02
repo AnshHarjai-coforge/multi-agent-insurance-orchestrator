@@ -4,8 +4,6 @@ import pytest
 
 from src.config import PROJECT_ROOT, Settings
 
-pytestmark = pytest.mark.unit
-
 
 def clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Remove every Settings variable from the environment so only test inputs count."""

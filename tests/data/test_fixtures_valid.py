@@ -13,8 +13,6 @@ from src.schemas.risk import RiskBand
 from src.schemas.scenario import Scenario, ScenarioCatalogue
 from tests.helpers import POLICY_PATH, SYNTHETIC_DIR
 
-pytestmark = pytest.mark.unit
-
 APPLICATION_FILES = sorted((SYNTHETIC_DIR / "applications").glob("*.json"))
 VIN_VALUES = {
     "A": 1, "B": 2, "C": 3, "D": 4, "E": 5, "F": 6, "G": 7, "H": 8, "J": 1, "K": 2,

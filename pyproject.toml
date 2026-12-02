@@ -46,12 +46,9 @@ testpaths = ["tests"]
 # Puts the repo root on the import path, so tests can share `from tests.helpers import ...`.
 pythonpath = ["."]
 addopts = "--strict-markers"
+# Only "live" is a marker, because it is the only one that changes which tests run.
+# The folder a test lives in says what kind of test it is.
 markers = [
-    "unit: fast test of one module in isolation",
-    "integration: several modules working together",
-    "failure: retry and escalation behaviour",
-    "evidence: evidence validation",
-    "e2e: full scenarios through the compiled graph",
     "live: calls the real Foundry deployment (costs money, opt-in only)",
 ]
 

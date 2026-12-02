@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-30
 - **Source:** [PRD](../PRD.md) sections E.6, F and R8
+- **Amended:** 2026-12-02. A disallowed outcome is always overridden to REFER. A claim with any failed evidence reference counts as unverified.
 
 ## Context
 
@@ -41,9 +42,9 @@ Anything that changes the score, the allowed outcomes, or whether evidence count
   | Agent | Post-LLM checks |
   |---|---|
   | Intake | Quotes must appear verbatim in the statement. Deterministic facts win over interpreted ones. |
-  | Enrichment | Every evidence reference is validated; invalid ones make a finding `UNVERIFIED`. The LLM cannot resolve a conflict. |
+  | Enrichment | Every evidence reference is validated; one invalid reference makes a finding `UNVERIFIED`, and the problem is kept as a text line. The LLM cannot resolve a conflict. |
   | Risk scoring | The LLM's schema has **no score field**. Unknown factor IDs are dropped and recorded. |
-  | Recommendation | An outcome outside the allowed set is overridden to the default. APPROVE or DENY without verified evidence is downgraded to REFER. |
+  | Recommendation | An outcome outside the allowed set is overridden to REFER. APPROVE or DENY without verified evidence is downgraded to REFER. |
 
 - LLM-facing models are kept simple (strings, enums, lists). Constraints are enforced afterwards in Python.
 - Business problems (missing data, conflicts, unverified evidence) are *data*. Only technical failures raise exceptions.

@@ -13,11 +13,7 @@ absolute imports only.
 import ast
 from pathlib import Path
 
-import pytest
-
 from src.config import PROJECT_ROOT
-
-pytestmark = pytest.mark.unit
 
 # Frameworks and infrastructure that the pure layers (agents, rules, evidence,
 # schemas) must not touch.
