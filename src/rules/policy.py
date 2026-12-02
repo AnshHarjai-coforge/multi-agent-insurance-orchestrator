@@ -11,6 +11,9 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
+from src.schemas.enrichment import ConflictSeverity, ConflictType
+from src.schemas.sources import SourceType
+
 
 class PolicyError(Exception):
     """The policy file loaded, but its contents do not make sense together."""
@@ -64,6 +67,31 @@ class HistoryRules(BaseModel):
     at_fault_codes: list[str]
     min_claim_paid_usd: int
     max_lapse_days: int
+    disclosure_months: int
+
+
+class IntakeRules(BaseModel):
+    """[intake]: which fields are critical, the allowed ranges and injection phrases."""
+
+    # JSON Pointers into the application, for example "/vehicle/vin".
+    critical_fields: list[str]
+    min_driver_age: int
+    max_driver_age: int
+    max_annual_mileage: int
+    injection_phrases: list[str]
+
+
+class SourceRules(BaseModel):
+    """[sources]: the outside sources a decision cannot do without."""
+
+    required: list[SourceType]
+
+
+class GateRules(BaseModel):
+    """[gates]: switches for the decision gates."""
+
+    allow_automated_deny: bool
+    out_of_appetite_facts: list[str]
 
 
 class ScoringRule(BaseModel):
@@ -98,6 +126,10 @@ class UnderwritingPolicy(BaseModel):
     score: ScoreLimits
     bands: Bands
     history: HistoryRules
+    intake: IntakeRules
+    sources: SourceRules
+    conflict_severity: dict[ConflictType, ConflictSeverity]
+    gates: GateRules
     rules: list[ScoringRule]
     knockouts: list[EligibilityRule]
     refer_rules: list[EligibilityRule]
@@ -139,6 +171,15 @@ def band_problems(policy: UnderwritingPolicy) -> list[str]:
     return problems
 
 
+def conflict_severity_problems(policy: UnderwritingPolicy) -> list[str]:
+    """Report every kind of conflict that has no severity in the policy file."""
+    problems = []
+    for conflict_type in ConflictType:
+        if conflict_type not in policy.conflict_severity:
+            problems.append(f"conflict_severity has no entry for {conflict_type}")
+    return problems
+
+
 def load_policy(path: Path) -> UnderwritingPolicy:
     """Read, validate and check the policy file.
 
@@ -152,7 +193,11 @@ def load_policy(path: Path) -> UnderwritingPolicy:
     with path.open("rb") as file:
         data = tomllib.load(file)
     policy = UnderwritingPolicy.model_validate(data)
-    problems = duplicate_rule_id_problems(policy) + band_problems(policy)
+    problems = (
+        duplicate_rule_id_problems(policy)
+        + band_problems(policy)
+        + conflict_severity_problems(policy)
+    )
     if problems:
         raise PolicyError("; ".join(problems))
     return policy
