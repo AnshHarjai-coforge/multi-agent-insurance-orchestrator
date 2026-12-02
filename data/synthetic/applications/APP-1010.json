@@ -1,0 +1,47 @@
+{
+  "application_id": "APP-1010",
+  "submitted_at": "2026-11-02T15:00:00Z",
+  "applicant": {
+    "first_name": "Marcus",
+    "last_name": "Hill",
+    "date_of_birth": "1992-07-19",
+    "license_number": "MH551908",
+    "license_state": "OH",
+    "date_first_licensed": "2009-08-03",
+    "address": {
+      "street": "7180 Coffman Rd",
+      "city": "Dublin",
+      "state": "OH",
+      "zip": "43017"
+    }
+  },
+  "vehicle": {
+    "vin": "1G11C5SL6FF203117",
+    "year": 2015,
+    "make": "Chevrolet",
+    "model": "Malibu",
+    "primary_use": "commute",
+    "annual_mileage": 10000,
+    "garaging_zip": "43017"
+  },
+  "coverage_requested": {
+    "bodily_injury_per_person": 50000,
+    "bodily_injury_per_accident": 100000,
+    "property_damage": 50000,
+    "comprehensive_deductible": 1000,
+    "collision_deductible": 1000
+  },
+  "prior_insurance": {
+    "currently_insured": true,
+    "carrier": "Northfield Casualty",
+    "months_continuous": 22,
+    "lapse_days": 0
+  },
+  "disclosures": {
+    "accidents_5y": 0,
+    "violations_5y": 1,
+    "license_suspended_ever": true,
+    "dui_ever": true
+  },
+  "applicant_statement": "I had a DUI early last year and my license is suspended right now. I've finished the classes, and my wife will do most of the driving until I get it back."
+}

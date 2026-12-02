@@ -43,6 +43,8 @@ disallow_untyped_defs = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Puts the repo root on the import path, so tests can share `from tests.helpers import ...`.
+pythonpath = ["."]
 addopts = "--strict-markers"
 markers = [
     "unit: fast test of one module in isolation",

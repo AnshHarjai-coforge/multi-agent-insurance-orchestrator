@@ -1,0 +1,47 @@
+{
+  "application_id": "APP-1005",
+  "submitted_at": "2026-11-02T11:20:00Z",
+  "applicant": {
+    "first_name": "Daniel",
+    "last_name": "Okafor",
+    "date_of_birth": "1997-01-22",
+    "license_number": "D08812457",
+    "license_state": "AZ",
+    "date_first_licensed": "2013-03-01",
+    "address": {
+      "street": "915 S Mill Ave",
+      "city": "Tempe",
+      "state": "AZ",
+      "zip": "85281"
+    }
+  },
+  "vehicle": {
+    "vin": "JM3KFBCM9M0377120",
+    "year": 2021,
+    "make": "Mazda",
+    "model": "CX-5",
+    "primary_use": "pleasure",
+    "annual_mileage": 6000,
+    "garaging_zip": "85281"
+  },
+  "coverage_requested": {
+    "bodily_injury_per_person": 100000,
+    "bodily_injury_per_accident": 300000,
+    "property_damage": 100000,
+    "comprehensive_deductible": 500,
+    "collision_deductible": 1000
+  },
+  "prior_insurance": {
+    "currently_insured": true,
+    "carrier": "Prairie State Insurance",
+    "months_continuous": 10,
+    "lapse_days": 0
+  },
+  "disclosures": {
+    "accidents_5y": 0,
+    "violations_5y": 0,
+    "license_suspended_ever": false,
+    "dui_ever": false
+  },
+  "applicant_statement": "I moved from Oregon to Arizona three months ago and just got my Arizona license. I mostly make short trips around Tempe."
+}

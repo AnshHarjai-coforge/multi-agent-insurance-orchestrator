@@ -1,0 +1,47 @@
+{
+  "application_id": "APP-1001",
+  "submitted_at": "2026-11-02T09:12:00Z",
+  "applicant": {
+    "first_name": "Margaret",
+    "last_name": "Chen",
+    "date_of_birth": "1979-04-18",
+    "license_number": "XC209114",
+    "license_state": "OH",
+    "date_first_licensed": "1995-06-01",
+    "address": {
+      "street": "4410 Bramble Way",
+      "city": "Dublin",
+      "state": "OH",
+      "zip": "43017"
+    }
+  },
+  "vehicle": {
+    "vin": "4T1C11AK8NU612345",
+    "year": 2022,
+    "make": "Toyota",
+    "model": "Camry",
+    "primary_use": "commute",
+    "annual_mileage": 11000,
+    "garaging_zip": "43017"
+  },
+  "coverage_requested": {
+    "bodily_injury_per_person": 250000,
+    "bodily_injury_per_accident": 500000,
+    "property_damage": 100000,
+    "comprehensive_deductible": 500,
+    "collision_deductible": 500
+  },
+  "prior_insurance": {
+    "currently_insured": true,
+    "carrier": "Lakeshore Mutual",
+    "months_continuous": 60,
+    "lapse_days": 0
+  },
+  "disclosures": {
+    "accidents_5y": 0,
+    "violations_5y": 0,
+    "license_suspended_ever": false,
+    "dui_ever": false
+  },
+  "applicant_statement": "I drive about 25 minutes each way to the office and use the car for weekend errands. No accidents or tickets."
+}

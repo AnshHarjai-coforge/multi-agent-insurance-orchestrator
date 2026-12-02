@@ -1,0 +1,47 @@
+{
+  "application_id": "APP-1002",
+  "submitted_at": "2026-11-02T09:40:00Z",
+  "applicant": {
+    "first_name": "Tyler",
+    "last_name": "Brooks",
+    "date_of_birth": "2005-08-09",
+    "license_number": "TB774520",
+    "license_state": "OH",
+    "date_first_licensed": "2021-09-15",
+    "address": {
+      "street": "3127 E 93rd St",
+      "city": "Cleveland",
+      "state": "OH",
+      "zip": "44105"
+    }
+  },
+  "vehicle": {
+    "vin": "1G1FH1R75K0118842",
+    "year": 2019,
+    "make": "Chevrolet",
+    "model": "Camaro",
+    "primary_use": "commute",
+    "annual_mileage": 13000,
+    "garaging_zip": "44105"
+  },
+  "coverage_requested": {
+    "bodily_injury_per_person": 50000,
+    "bodily_injury_per_accident": 100000,
+    "property_damage": 50000,
+    "comprehensive_deductible": 1000,
+    "collision_deductible": 1000
+  },
+  "prior_insurance": {
+    "currently_insured": true,
+    "carrier": "Northfield Casualty",
+    "months_continuous": 18,
+    "lapse_days": 0
+  },
+  "disclosures": {
+    "accidents_5y": 1,
+    "violations_5y": 3,
+    "license_suspended_ever": false,
+    "dui_ever": false
+  },
+  "applicant_statement": "I'm a college student and drive to campus every day. I got a few tickets and had one accident last year, all listed above."
+}

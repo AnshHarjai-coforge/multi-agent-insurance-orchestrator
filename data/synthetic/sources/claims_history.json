@@ -1,0 +1,166 @@
+[
+  {
+    "record_id": "CLM-10288",
+    "report_date": "2026-11-02",
+    "license_number": "XC209114",
+    "date_of_birth": "1979-04-18",
+    "full_name": "CHEN, MARGARET",
+    "claims": []
+  },
+  {
+    "record_id": "CLM-20417",
+    "report_date": "2026-11-02",
+    "license_number": "TB774520",
+    "date_of_birth": "2005-08-09",
+    "full_name": "BROOKS, TYLER",
+    "claims": [
+      {
+        "claim_number": "C-7730",
+        "date_of_loss": "2025-06-28",
+        "claim_type": "CO",
+        "fault": "AF",
+        "amount_paid": 9200,
+        "status": "C",
+        "subject_role": "VEHICLE_OPERATOR",
+        "vin": "1G1FH1R75K0118842"
+      }
+    ]
+  },
+  {
+    "record_id": "CLM-88213",
+    "report_date": "2026-11-02",
+    "license_number": "RE447192",
+    "date_of_birth": "1991-06-03",
+    "full_name": "REYES, JORDAN",
+    "claims": [
+      {
+        "claim_number": "C-5521",
+        "date_of_loss": "2025-09-14",
+        "claim_type": "CO",
+        "fault": "AF",
+        "amount_paid": 6840,
+        "status": "C",
+        "subject_role": "VEHICLE_OPERATOR",
+        "vin": "1HGCV1F37LA012345"
+      }
+    ]
+  },
+  {
+    "record_id": "CLM-40551",
+    "report_date": "2026-11-02",
+    "license_number": "RK563018",
+    "date_of_birth": "1986-09-30",
+    "full_name": "KIM, RACHEL",
+    "claims": []
+  },
+  {
+    "record_id": "CLM-31175",
+    "report_date": "2026-11-02",
+    "license_number": "RW118306",
+    "date_of_birth": "1974-03-11",
+    "full_name": "WALSH, ROBERT",
+    "claims": [
+      {
+        "claim_number": "C-4410",
+        "date_of_loss": "2025-05-20",
+        "claim_type": "CP",
+        "fault": "NF",
+        "amount_paid": 2300,
+        "status": "C",
+        "subject_role": "POLICYHOLDER",
+        "vin": "4S4BTANC4M3152209"
+      }
+    ]
+  },
+  {
+    "record_id": "CLM-61734",
+    "report_date": "2026-11-02",
+    "license_number": "MH551908",
+    "date_of_birth": "1992-07-19",
+    "full_name": "HILL, MARCUS",
+    "claims": []
+  },
+  {
+    "record_id": "CLM-72290",
+    "report_date": "2026-11-02",
+    "license_number": "SA884213",
+    "date_of_birth": "1995-12-05",
+    "full_name": "ALVAREZ, SOFIA",
+    "claims": []
+  },
+  {
+    "record_id": "CLM-83346",
+    "report_date": "2026-11-02",
+    "license_number": "KT920447",
+    "date_of_birth": "2003-05-14",
+    "full_name": "TRAN, KEVIN",
+    "claims": []
+  },
+  {
+    "record_id": "CLM-55902",
+    "report_date": "2026-11-02",
+    "license_number": "EF337160",
+    "date_of_birth": "1988-02-27",
+    "full_name": "FOSTER, EMILY",
+    "claims": [
+      {
+        "claim_number": "C-2981",
+        "date_of_loss": "2020-08-11",
+        "claim_type": "GL",
+        "fault": "NF",
+        "amount_paid": 450,
+        "status": "C",
+        "subject_role": "POLICYHOLDER",
+        "vin": null
+      }
+    ]
+  },
+  {
+    "record_id": "CLM-77420",
+    "report_date": "2026-11-02",
+    "license_number": "RE447192",
+    "date_of_birth": "1985-11-30",
+    "full_name": "REYES, JOSE",
+    "claims": [
+      {
+        "claim_number": "C-6604",
+        "date_of_loss": "2024-11-02",
+        "claim_type": "CO",
+        "fault": "AF",
+        "amount_paid": 14250,
+        "status": "C",
+        "subject_role": "VEHICLE_OPERATOR",
+        "vin": null
+      },
+      {
+        "claim_number": "C-6981",
+        "date_of_loss": "2025-07-19",
+        "claim_type": "PD",
+        "fault": "AF",
+        "amount_paid": 3100,
+        "status": "C",
+        "subject_role": "VEHICLE_OPERATOR",
+        "vin": null
+      }
+    ]
+  },
+  {
+    "record_id": "CLM-60318",
+    "report_date": "2026-11-02",
+    "license_number": "PL730055",
+    "date_of_birth": "1968-12-14",
+    "full_name": "LANE, PATRICIA",
+    "claims": [
+      {
+        "claim_number": "C-3307",
+        "date_of_loss": "2024-03-03",
+        "claim_type": "GL",
+        "fault": "NF",
+        "amount_paid": 1150,
+        "status": "C",
+        "subject_role": "POLICYHOLDER",
+        "vin": null
+      }
+    ]
+  }
+]

@@ -1,0 +1,47 @@
+{
+  "application_id": "APP-1013",
+  "submitted_at": "2026-11-02T16:45:00Z",
+  "applicant": {
+    "first_name": "Emily",
+    "last_name": "Foster",
+    "date_of_birth": "1988-02-27",
+    "license_number": "EF337160",
+    "license_state": "OH",
+    "date_first_licensed": "2004-03-29",
+    "address": {
+      "street": "5210 Brand Rd",
+      "city": "Dublin",
+      "state": "OH",
+      "zip": "43017"
+    }
+  },
+  "vehicle": {
+    "vin": "5XYP6DHC2NG264017",
+    "year": 2022,
+    "make": "Kia",
+    "model": "Telluride",
+    "primary_use": "commute",
+    "annual_mileage": 10000,
+    "garaging_zip": "43017"
+  },
+  "coverage_requested": {
+    "bodily_injury_per_person": 250000,
+    "bodily_injury_per_accident": 500000,
+    "property_damage": 100000,
+    "comprehensive_deductible": 500,
+    "collision_deductible": 500
+  },
+  "prior_insurance": {
+    "currently_insured": true,
+    "carrier": "Prairie State Insurance",
+    "months_continuous": 60,
+    "lapse_days": 0
+  },
+  "disclosures": {
+    "accidents_5y": 0,
+    "violations_5y": 0,
+    "license_suspended_ever": false,
+    "dui_ever": false
+  },
+  "applicant_statement": "I keep the car at my house in Dublin and drive it to work downtown."
+}
