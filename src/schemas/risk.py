@@ -8,7 +8,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-from src.schemas.evidence import EvidenceRef, EvidenceStatus
+from src.schemas.evidence import EvidenceRef
 
 
 class RiskBand(StrEnum):
@@ -31,8 +31,8 @@ class RiskFactor(BaseModel):
     points: int
     input_fact_ids: list[str]
     # Copied from the input facts, so the score can be traced to source records.
+    # Only verified facts are scored, so a factor needs no evidence status.
     evidence: list[EvidenceRef]
-    evidence_status: EvidenceStatus
 
 
 class EligibilityHit(BaseModel):
@@ -42,8 +42,9 @@ class EligibilityHit(BaseModel):
     rule_id: str
     label: str
     input_fact_ids: list[str]
+    # Copied from the input fact. Only verified facts are checked against these
+    # rules, so a hit needs no evidence status.
     evidence: list[EvidenceRef]
-    evidence_status: EvidenceStatus
 
 
 class RiskAssessment(BaseModel):

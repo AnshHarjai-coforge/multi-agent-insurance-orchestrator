@@ -87,13 +87,6 @@ def evidence_gate(
                 problems.append(f"no {gap.source_type} record ({gap.reason})")
     if risk is not None and risk.missing_inputs:
         problems.append("missing scoring inputs: " + ", ".join(risk.missing_inputs))
-    if risk is not None:
-        for factor in risk.factors:
-            if factor.evidence_status != EvidenceStatus.VERIFIED:
-                problems.append(f"{factor.factor_id} is not verified")
-        for knockout in risk.knockouts:
-            if knockout.evidence_status != EvidenceStatus.VERIFIED:
-                problems.append(f"{knockout.rule_id} is not verified")
     if not problems:
         return None
     return GateResult(

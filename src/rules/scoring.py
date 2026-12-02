@@ -96,7 +96,6 @@ def apply_rules(rules: list[ScoringRule], by_name: dict[str, Fact]) -> list[Risk
                 input_fact_ids=[fact.fact_id],
                 # Copied from the fact, so the score traces back to a record field.
                 evidence=fact.evidence,
-                evidence_status=fact.evidence_status,
             )
         )
     return factors
@@ -118,7 +117,6 @@ def apply_eligibility_rules(
                     label=rule.label,
                     input_fact_ids=[fact.fact_id],
                     evidence=fact.evidence,
-                    evidence_status=fact.evidence_status,
                 )
             )
     return hits

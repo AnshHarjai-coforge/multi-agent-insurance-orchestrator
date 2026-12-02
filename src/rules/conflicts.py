@@ -8,7 +8,7 @@ from src.rules.policy import HistoryRules
 from src.rules.record_facts import in_window
 from src.schemas.application import NormalizedApplication
 from src.schemas.enrichment import Conflict, ConflictSeverity, ConflictType
-from src.schemas.evidence import EvidenceRef, EvidenceStatus
+from src.schemas.evidence import EvidenceRef
 from src.schemas.sources import ClaimsRecord, LicenseStatus, MvrRecord, VehicleRecord
 
 
@@ -27,7 +27,6 @@ def add_conflict(
             severity=severities[conflict_type],
             description=description,
             evidence=evidence,
-            evidence_status=EvidenceStatus.VERIFIED,
         )
     )
 

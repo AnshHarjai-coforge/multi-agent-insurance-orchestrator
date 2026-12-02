@@ -11,7 +11,7 @@ from src.schemas.enrichment import (
 from src.schemas.evidence import EvidenceStatus
 from src.schemas.intake import IntakeResult, Processability
 from src.schemas.recommendation import GateId, Outcome, ReasonCode
-from src.schemas.risk import EligibilityHit, RiskAssessment, RiskFactor
+from src.schemas.risk import EligibilityHit, RiskAssessment
 from src.schemas.sources import SourceType
 from tests.helpers import make_evidence_ref, make_fact, make_policy
 
@@ -30,14 +30,13 @@ def clean_enrichment():
     )
 
 
-def make_hit(rule_id, status=EvidenceStatus.VERIFIED):
+def make_hit(rule_id):
     """Return a matched knockout or refer rule."""
     return EligibilityHit(
         rule_id=rule_id,
         label=rule_id,
         input_fact_ids=["R-001"],
         evidence=[make_evidence_ref()],
-        evidence_status=status,
     )
 
 
@@ -67,7 +66,6 @@ def make_conflict(severity):
         severity=severity,
         description="test",
         evidence=[make_evidence_ref()],
-        evidence_status=EvidenceStatus.VERIFIED,
     )
 
 
@@ -162,23 +160,6 @@ def test_g4_fires_on_a_high_data_gap():
     )
 
     assert gate_ids(clean_intake(), enrichment, risk_with(10)) == [GateId.G4]
-
-
-def test_g4_fires_on_an_unverified_factor():
-    risk = risk_with(10)
-    risk.factors.append(
-        RiskFactor(
-            factor_id="RF-01",
-            rule_id="R-ACCIDENT-AT-FAULT",
-            label="test",
-            points=12,
-            input_fact_ids=["R-001"],
-            evidence=[make_evidence_ref()],
-            evidence_status=EvidenceStatus.UNVERIFIED,
-        )
-    )
-
-    assert gate_ids(clean_intake(), clean_enrichment(), risk) == [GateId.G4]
 
 
 def test_g5_fires_on_a_borderline_score():

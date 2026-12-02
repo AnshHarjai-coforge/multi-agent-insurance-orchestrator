@@ -101,7 +101,6 @@ def make_enrichment_result() -> EnrichmentResult:
         severity=ConflictSeverity.HIGH,
         description="Disclosed 0 accidents; claims history shows 1 at fault.",
         evidence=[make_evidence_ref()],
-        evidence_status=EvidenceStatus.VERIFIED,
     )
     return EnrichmentResult(
         lookups=[lookup],
@@ -121,7 +120,6 @@ def make_risk_assessment() -> RiskAssessment:
         points=12,
         input_fact_ids=["R-003"],
         evidence=[make_evidence_ref()],
-        evidence_status=EvidenceStatus.VERIFIED,
     )
     return RiskAssessment(
         score=32,
