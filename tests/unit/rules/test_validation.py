@@ -170,3 +170,13 @@ def test_missing_last_name_means_none():
     result = decide_processability(issues_for(raw), make_policy().intake)
 
     assert result == Processability.NONE
+
+
+def test_injection_phrase_written_in_capitals_still_matches():
+    policy = make_policy()
+    policy.intake.injection_phrases = ["SYSTEM:"]
+
+    raw = RawApplication.model_validate(load_application_raw("APP-1012"))
+    issues = find_issues(raw, policy.intake)
+
+    assert issues[0].issue_type == IssueType.SUSPICIOUS_CONTENT

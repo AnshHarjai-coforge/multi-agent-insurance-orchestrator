@@ -5,7 +5,7 @@ from the allowed outcomes, so text in an application can never force an APPROVE 
 a DENY.
 """
 
-from src.rules.policy import GateRules, UnderwritingPolicy
+from src.rules.policy import Bands, GateRules, UnderwritingPolicy
 from src.rules.scoring import is_borderline
 from src.schemas.common import IssueSeverity
 from src.schemas.enrichment import ConflictSeverity, EnrichmentResult
@@ -103,14 +103,12 @@ def evidence_gate(
     )
 
 
-def borderline_gate(
-    risk: RiskAssessment | None, policy: UnderwritingPolicy
-) -> GateResult | None:
+def borderline_gate(risk: RiskAssessment | None, bands: Bands) -> GateResult | None:
     """G5: the score is within the policy's margin of the refer band."""
-    if risk is None or not is_borderline(risk.score, policy.bands):
+    if risk is None or not is_borderline(risk.score, bands):
         return None
     detail = (
-        f"score {risk.score} is within {policy.bands.borderline_margin} points "
+        f"score {risk.score} is within {bands.borderline_margin} points "
         "of the refer band"
     )
     return GateResult(
@@ -192,7 +190,7 @@ def evaluate_gates(
         upstream_gate(enrichment, risk),
         conflict_gate(enrichment),
         evidence_gate(enrichment, risk),
-        borderline_gate(risk, policy),
+        borderline_gate(risk, policy.bands),
         refer_band_gate(risk),
         appetite_gate(intake, policy.gates),
         knockout_gate(risk),

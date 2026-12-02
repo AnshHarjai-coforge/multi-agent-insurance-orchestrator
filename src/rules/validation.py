@@ -258,7 +258,8 @@ def check_statement(
     lowered = " ".join(statement.split()).lower()
     evidence = []
     for phrase in intake.injection_phrases:
-        if phrase in lowered:
+        # Both sides are lower-cased, so the policy file may write "SYSTEM:".
+        if phrase.lower() in lowered:
             evidence.append(
                 EvidenceRef(
                     source_id=raw.application_id,
