@@ -1,7 +1,6 @@
 """The scenario catalogue: each test case, its fault plan and its expected result."""
 
 from datetime import date
-from enum import StrEnum
 
 from pydantic import BaseModel
 
@@ -11,20 +10,16 @@ from src.schemas.recommendation import GateId, Outcome, ReasonCode
 from src.schemas.risk import RiskBand
 
 
-class FaultKind(StrEnum):
-    """The failures a fault plan can simulate. More kinds come with Phase 8."""
-
-    TIMEOUT = "TIMEOUT"
-
-
 class FaultPlan(BaseModel):
-    """A deliberate failure for a demo or test. It never lives in applicant data."""
+    """A deliberate failure for a demo or test. It never lives in applicant data.
+
+    The first `timeouts` LLM calls from `agent` time out. Setting it to the number
+    of attempts (3) makes every attempt fail, so "always fails" needs no special
+    value.
+    """
 
     agent: AgentName
-    error_kind: FaultKind
-    # How many calls fail before calls succeed again; None means every call fails.
-    fail_times: int | None
-    delay_seconds: float
+    timeouts: int
 
 
 class ExpectedFactor(BaseModel):

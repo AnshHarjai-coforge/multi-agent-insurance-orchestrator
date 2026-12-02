@@ -274,9 +274,7 @@
       "demonstrates": "Risk scoring times out twice; attempt 3 runs on the fallback model (Opus 5) and succeeds.",
       "fault_plan": {
         "agent": "risk_scoring",
-        "error_kind": "TIMEOUT",
-        "fail_times": 2,
-        "delay_seconds": 0.0
+        "timeouts": 2
       },
       "expected": {
         "outcome": "APPROVE",
@@ -321,9 +319,7 @@
       "demonstrates": "Risk scoring times out on every attempt; the case escalates and recommendation never runs.",
       "fault_plan": {
         "agent": "risk_scoring",
-        "error_kind": "TIMEOUT",
-        "fail_times": null,
-        "delay_seconds": 0.0
+        "timeouts": 3
       },
       "expected": {
         "outcome": "REFER",
