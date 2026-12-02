@@ -43,6 +43,18 @@ Guidance for every Claude Code session in this repo. The design lives in `docs/P
   - A new field also goes into `.env.example`.
 - **Ruff:** `E, F, W, I, B, N, UP, D`, Google docstrings, `D` exempt in `tests/`. Do not enable `C4`, `PERF`, `SIM` or `FURB`. **mypy:** `disallow_untyped_defs` on `src/`.
 
+## Keeping shapes small (the Phase 1 code is the standard)
+
+These apply to every class, function and file. When the PRD names a class or field that breaks one of them, follow the rule and say so.
+
+- A class holds only what the current phase's code fills in. Later fields arrive with their phase.
+- Flat over nested: nest a class only when you need a list of them.
+- No field that is always the same, always empty, or can be worked out from other fields.
+- No enum with one value, and no function that only calls one other function.
+- Settings fields and policy sections arrive with the code that reads them.
+- When no code acts differently on the kind of problem, return problems as a list of text lines (like `src/evidence/dataset.py`), not as a class per problem.
+- Simplify shapes freely, but never drop a feature without the owner's approval.
+
 ## Import direction (one way only; enforced by `tests/test_import_rules.py`)
 
 ```
@@ -58,7 +70,7 @@ src/observability/ and src/storage/ are used only by src/service/ and src/orches
 
 - Arrange, Act and Assert, separated by blank lines. One behaviour per test. Short tests with descriptive names (`test_scoring_ignores_unverified_violation_facts`).
 - Each module is tested on its own. Fixtures come from small explicit helpers in `tests/helpers.py`.
-- Markers (`--strict-markers`): `unit`, `integration`, `failure`, `evidence`, `e2e`, `live`. `live` tests call Foundry and are opt-in only.
+- One marker (`--strict-markers`): `live`, for tests that call Foundry; they are opt-in only. The test's folder says what kind of test it is.
 - Tests never read the real `.env`: pass `_env_file=None` or a temporary file to `Settings`, and use `monkeypatch` for environment variables.
 
 ## Commands
