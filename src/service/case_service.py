@@ -17,7 +17,7 @@ from src.llm.client import LLMClient
 from src.observability.recorder import TraceRecorder
 from src.orchestration.context import RunContext
 from src.orchestration.graph import build_graph
-from src.schemas.case import CaseRecord
+from src.schemas.case import CaseRecord, CaseStatus
 from src.schemas.common import AgentName
 from src.schemas.trace import CaseEvent, EventType, TraceRow
 from src.service.build import Components
@@ -154,6 +154,9 @@ def submit_case(
         submitted_at=now,
         final_state=None,
         langsmith_run_id=None if langsmith_run_id is None else str(langsmith_run_id),
+        status=CaseStatus.RUNNING,
+        outcome=None,
+        decided_at=None,
     )
     components.store.create_case(record)
     recorder = TraceRecorder(components.store.append_event, case_id, settings, clock)

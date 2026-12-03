@@ -1,16 +1,45 @@
 import sqlite3
+from datetime import timedelta
 
 import pytest
 
+from src.schemas.case import CaseStatus
+from src.schemas.recommendation import Outcome
 from src.storage.case_store import CaseStore
-from tests.helpers import make_case_record, make_succeeded_event
+from tests.helpers import FIXED_TIME, make_case_record, make_succeeded_event
 
 FINAL_STATE = {"application_raw": {"application_id": "APP-1001"}, "intake": {}}
+DECIDED_AT = FIXED_TIME + timedelta(minutes=1)
 
 
 def _store(tmp_path):
     """Return a case store on a fresh file inside the test's own folder."""
     return CaseStore(tmp_path / "underwriting.sqlite")
+
+
+def _finished_store(tmp_path):
+    """Return a store holding case C-1, finished as APPROVE after a minute."""
+    store = _store(tmp_path)
+    store.create_case(make_case_record("C-1"))
+    store.finish_case("C-1", FINAL_STATE, Outcome.APPROVE, DECIDED_AT)
+    return store
+
+
+def _store_with_one_running_and_one_decided(tmp_path):
+    """Return a store with C-1 RUNNING and C-2 DECIDED."""
+    store = _store(tmp_path)
+    store.create_case(make_case_record("C-1"))
+    store.create_case(make_case_record("C-2"))
+    store.finish_case("C-2", FINAL_STATE, Outcome.REFER, DECIDED_AT)
+    return store
+
+
+def _case_ids(records):
+    """Return the case IDs of a list of cases, in list order."""
+    case_ids = []
+    for record in records:
+        case_ids.append(record.case_id)
+    return case_ids
 
 
 def _seqs(events):
@@ -51,6 +80,55 @@ def test_case_store_saved_final_state_is_returned_by_load_case(tmp_path):
     assert store.load_case("C-1").final_state == FINAL_STATE
 
 
+def test_case_store_new_case_is_running(tmp_path):
+    store = _store(tmp_path)
+    store.create_case(make_case_record("C-1"))
+
+    loaded = store.load_case("C-1")
+
+    assert loaded.status == CaseStatus.RUNNING
+
+
+def test_case_store_finished_case_is_decided(tmp_path):
+    store = _finished_store(tmp_path)
+
+    loaded = store.load_case("C-1")
+
+    assert loaded.status == CaseStatus.DECIDED
+
+
+def test_case_store_finished_case_keeps_its_outcome(tmp_path):
+    store = _finished_store(tmp_path)
+
+    loaded = store.load_case("C-1")
+
+    assert loaded.outcome == Outcome.APPROVE
+
+
+def test_case_store_finished_case_keeps_its_decision_time(tmp_path):
+    store = _finished_store(tmp_path)
+
+    loaded = store.load_case("C-1")
+
+    assert loaded.decided_at == DECIDED_AT
+
+
+def test_case_store_finished_case_keeps_its_final_state(tmp_path):
+    store = _finished_store(tmp_path)
+
+    loaded = store.load_case("C-1")
+
+    assert loaded.final_state == FINAL_STATE
+
+
+def test_case_store_finishing_one_case_leaves_another_running(tmp_path):
+    store = _store_with_one_running_and_one_decided(tmp_path)
+
+    loaded = store.load_case("C-1")
+
+    assert loaded.status == CaseStatus.RUNNING
+
+
 def test_case_store_load_unknown_case_raises_key_error(tmp_path):
     store = _store(tmp_path)
 
@@ -80,6 +158,52 @@ def test_case_store_reopened_file_keeps_its_cases(tmp_path):
     reopened = _store(tmp_path)
 
     assert reopened.load_case("C-1").case_id == "C-1"
+
+
+# ---------- list_cases ----------
+
+
+def test_case_store_list_cases_without_a_status_returns_every_case(tmp_path):
+    store = _store_with_one_running_and_one_decided(tmp_path)
+
+    records = store.list_cases(None)
+
+    assert _case_ids(records) == ["C-1", "C-2"]
+
+
+def test_case_store_list_cases_running_returns_only_running_cases(tmp_path):
+    store = _store_with_one_running_and_one_decided(tmp_path)
+
+    records = store.list_cases(CaseStatus.RUNNING)
+
+    assert _case_ids(records) == ["C-1"]
+
+
+def test_case_store_list_cases_decided_returns_only_decided_cases(tmp_path):
+    store = _store_with_one_running_and_one_decided(tmp_path)
+
+    records = store.list_cases(CaseStatus.DECIDED)
+
+    assert _case_ids(records) == ["C-2"]
+
+
+def test_case_store_list_cases_returns_the_oldest_submission_first(tmp_path):
+    store = _store(tmp_path)
+    later = FIXED_TIME + timedelta(seconds=1)
+    store.create_case(make_case_record("C-LATER", submitted_at=later))
+    store.create_case(make_case_record("C-EARLIER", submitted_at=FIXED_TIME))
+
+    records = store.list_cases(None)
+
+    assert _case_ids(records) == ["C-EARLIER", "C-LATER"]
+
+
+def test_case_store_list_cases_of_an_empty_store_is_empty(tmp_path):
+    store = _store(tmp_path)
+
+    records = store.list_cases(None)
+
+    assert records == []
 
 
 # ---------- events ----------

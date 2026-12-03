@@ -17,7 +17,7 @@ from src.orchestration.context import RunContext
 from src.rules.intake_rules import run_intake_rules
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.schemas.application import NormalizedApplication
-from src.schemas.case import CaseRecord
+from src.schemas.case import CaseRecord, CaseStatus
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -267,16 +267,21 @@ class SampleOutput(BaseModel):
 FIXED_TIME = datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
 
 
-def make_case_record(case_id: str = "C-1", llm_mode: str = "fake") -> CaseRecord:
-    """Return a new, unfinished case for SCN-01's application."""
+def make_case_record(
+    case_id: str = "C-1", llm_mode: str = "fake", submitted_at: datetime = FIXED_TIME
+) -> CaseRecord:
+    """Return a new, unfinished (RUNNING) case for SCN-01's application."""
     return CaseRecord(
         case_id=case_id,
         application_id="APP-1001",
         scenario_id="SCN-01",
         llm_mode=llm_mode,
-        submitted_at=FIXED_TIME,
+        submitted_at=submitted_at,
         final_state=None,
         langsmith_run_id=None,
+        status=CaseStatus.RUNNING,
+        outcome=None,
+        decided_at=None,
     )
 
 

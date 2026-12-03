@@ -3,12 +3,14 @@
 import json
 import sqlite3
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from pydantic import JsonValue
 
-from src.schemas.case import CaseRecord
+from src.schemas.case import CaseRecord, CaseStatus
+from src.schemas.recommendation import Outcome
 from src.schemas.trace import CaseEvent
 
 # Each statement is safe to run on every start: it does nothing if the table exists.
@@ -20,7 +22,10 @@ CREATE TABLE IF NOT EXISTS cases (
     llm_mode TEXT NOT NULL,
     submitted_at TEXT NOT NULL,
     final_state TEXT,
-    langsmith_run_id TEXT
+    langsmith_run_id TEXT,
+    status TEXT NOT NULL,
+    outcome TEXT,
+    decided_at TEXT
 )
 """
 
@@ -55,6 +60,25 @@ SqlValue = str | int | None
 def to_json(data: JsonValue) -> str:
     """Write data as JSON text, keeping letters such as "é" as they are."""
     return json.dumps(data, ensure_ascii=False)
+
+
+def case_from_row(row: Any) -> CaseRecord:
+    """Turn one row of the cases table, in column order, into a CaseRecord."""
+    final_state = None
+    if row[5] is not None:
+        final_state = json.loads(row[5])
+    return CaseRecord(
+        case_id=row[0],
+        application_id=row[1],
+        scenario_id=row[2],
+        llm_mode=row[3],
+        submitted_at=row[4],
+        final_state=final_state,
+        langsmith_run_id=row[6],
+        status=row[7],
+        outcome=row[8],
+        decided_at=row[9],
+    )
 
 
 class CaseStore:
@@ -97,8 +121,11 @@ class CaseStore:
         final_state = None
         if record.final_state is not None:
             final_state = to_json(record.final_state)
+        decided_at = None
+        if record.decided_at is not None:
+            decided_at = record.decided_at.isoformat()
         self.write(
-            "INSERT INTO cases VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cases VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 record.case_id,
                 record.application_id,
@@ -107,6 +134,9 @@ class CaseStore:
                 record.submitted_at.isoformat(),
                 final_state,
                 record.langsmith_run_id,
+                record.status,
+                record.outcome,
+                decided_at,
             ],
         )
 
@@ -117,6 +147,16 @@ class CaseStore:
             [to_json(final_state), case_id],
         )
 
+    def finish_case(
+        self,
+        case_id: str,
+        final_state: dict[str, JsonValue],
+        outcome: Outcome,
+        decided_at: datetime,
+    ) -> None:
+        """Store the graph's last state and the decision, and mark the case DECIDED."""
+        raise NotImplementedError
+
     def load_case(self, case_id: str) -> CaseRecord:
         """Read one case.
 
@@ -126,19 +166,11 @@ class CaseStore:
         rows = self.read("SELECT * FROM cases WHERE case_id = ?", [case_id])
         if not rows:
             raise KeyError(f"no case {case_id}")
-        row = rows[0]
-        final_state = None
-        if row[5] is not None:
-            final_state = json.loads(row[5])
-        return CaseRecord(
-            case_id=row[0],
-            application_id=row[1],
-            scenario_id=row[2],
-            llm_mode=row[3],
-            submitted_at=row[4],
-            final_state=final_state,
-            langsmith_run_id=row[6],
-        )
+        return case_from_row(rows[0])
+
+    def list_cases(self, status: CaseStatus | None) -> list[CaseRecord]:
+        """Return every case, or only those with the given status, oldest first."""
+        raise NotImplementedError
 
     def append_event(self, event: CaseEvent) -> None:
         """Add one event to the end of a case's timeline.
