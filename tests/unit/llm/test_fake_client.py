@@ -1,7 +1,9 @@
+import json
+
 import pytest
 
 from src.llm.errors import RetryableError
-from src.llm.fake import FakeLLMClient
+from src.llm.fake import FakeLLMClient, load_offline_answers
 from src.schemas.common import AgentName
 from tests.helpers import SampleOutput
 
@@ -115,3 +117,35 @@ def test_fake_complete_unscripted_agent_raises_key_error():
 
     with pytest.raises(KeyError):
         _complete(client, agent=AgentName.RECOMMENDATION)
+
+
+# ---------- offline answers ----------
+
+
+def _write_offline_file(synthetic_dir, scenario_id, text):
+    """Write one offline answers file where load_offline_answers looks for it."""
+    folder = synthetic_dir / "offline_llm_responses"
+    folder.mkdir()
+    (folder / f"{scenario_id}.json").write_text(text)
+
+
+def test_load_offline_answers_keys_each_answer_by_agent(tmp_path):
+    _write_offline_file(tmp_path, "SCN-01", json.dumps({"intake": INTAKE_ANSWER}))
+
+    answers = load_offline_answers(tmp_path, "SCN-01")
+
+    assert answers == {AgentName.INTAKE: INTAKE_ANSWER}
+
+
+def test_load_offline_answers_unknown_agent_raises_value_error(tmp_path):
+    _write_offline_file(tmp_path, "SCN-01", json.dumps({"pricing": INTAKE_ANSWER}))
+
+    with pytest.raises(ValueError):
+        load_offline_answers(tmp_path, "SCN-01")
+
+
+def test_load_offline_answers_missing_scenario_raises_file_not_found(tmp_path):
+    _write_offline_file(tmp_path, "SCN-01", "{}")
+
+    with pytest.raises(FileNotFoundError):
+        load_offline_answers(tmp_path, "SCN-99")
