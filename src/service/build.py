@@ -10,6 +10,7 @@ from src.evidence.source_store import SourceStore
 from src.llm.client import LLMClient, make_foundry_client
 from src.llm.fake import FakeLLMClient, load_offline_answers
 from src.observability.langsmith_setup import make_langsmith_client
+from src.observability.logging_setup import setup_logging
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.storage.case_store import CaseStore
 
@@ -71,3 +72,12 @@ def build_llm(settings: Settings, scenario_id: str | None) -> LLMClient:
 def utc_now() -> datetime:
     """Return the current time in UTC: the clock real runs pass to the service."""
     return datetime.now(UTC)
+
+
+def start_logging(settings: Settings) -> None:
+    """Send log lines to the console and the log file named in Settings.
+
+    Scripts call this instead of setup_logging, because they may not import
+    src/observability/ (P.3).
+    """
+    setup_logging(settings.log_path, settings.log_level)
