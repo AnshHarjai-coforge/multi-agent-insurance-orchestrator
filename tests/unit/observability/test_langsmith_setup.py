@@ -56,15 +56,3 @@ def test_make_langsmith_client_with_tracing_on_and_no_key_raises_value_error():
 
     with pytest.raises(ValueError):
         make_langsmith_client(settings)
-
-
-def test_make_langsmith_client_sends_to_the_endpoint_setting():
-    settings = make_settings(
-        langsmith_tracing=True,
-        langsmith_api_key="test-key",
-        langsmith_endpoint="http://127.0.0.1:9",
-    )
-
-    client = make_langsmith_client(settings)
-
-    assert client.api_url == "http://127.0.0.1:9"

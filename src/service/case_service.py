@@ -8,6 +8,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
+import langsmith
 from langchain_core.runnables import RunnableConfig
 from pydantic import JsonValue
 
@@ -51,7 +52,11 @@ def new_case_id(now: datetime) -> str:
 
 
 def run_config(
-    case_id: str, application_id: str, scenario_id: str | None, policy_version: str
+    case_id: str,
+    application_id: str,
+    scenario_id: str | None,
+    policy_version: str,
+    langsmith_run_id: uuid.UUID | None,
 ) -> RunnableConfig:
     """Return the graph run's name, tags and metadata, which LangSmith shows (M.1).
 
@@ -62,7 +67,7 @@ def run_config(
     tags = []
     if scenario_id is not None:
         tags.append(scenario_id)
-    return {
+    config: RunnableConfig = {
         "run_name": f"underwrite {case_id}",
         "tags": tags,
         "metadata": {
@@ -72,6 +77,35 @@ def run_config(
             "policy_version": policy_version,
         },
     }
+    # Choosing the root run's ID up front lets the case row link to it (J.2).
+    if langsmith_run_id is not None:
+        config["run_id"] = langsmith_run_id
+    return config
+
+
+def run_graph(
+    application_raw: dict[str, JsonValue],
+    context: RunContext,
+    config: RunnableConfig,
+    langsmith_client: langsmith.Client | None,
+    langsmith_project: str,
+) -> dict[str, Any]:
+    """Run the graph on an application, traced to LangSmith when a client is given.
+
+    Returns the graph's final state.
+    """
+    # tracing_context turns LangSmith tracing on or off for this run only and
+    # names the client to send to. enabled=False also overrides a
+    # LANGSMITH_TRACING variable in the environment, so Settings decides.
+    with langsmith.tracing_context(
+        enabled=langsmith_client is not None,
+        client=langsmith_client,
+        project_name=langsmith_project,
+    ):
+        final_state: dict[str, Any] = build_graph().invoke(
+            {"application_raw": application_raw}, config=config, context=context
+        )
+    return final_state
 
 
 def submit_case(
@@ -108,6 +142,9 @@ def submit_case(
         check_spending_cap(components.store, settings.max_budget_usd)
     now = clock()
     case_id = new_case_id(now)
+    langsmith_run_id = None
+    if components.langsmith is not None:
+        langsmith_run_id = uuid.uuid4()
     record = CaseRecord(
         case_id=case_id,
         application_id=application_id,
@@ -115,20 +152,22 @@ def submit_case(
         llm_mode=settings.llm_mode,
         submitted_at=now,
         final_state=None,
-        langsmith_run_id=None,
+        langsmith_run_id=None if langsmith_run_id is None else str(langsmith_run_id),
     )
     components.store.create_case(record)
     recorder = TraceRecorder(components.store, case_id, settings, clock)
     recorder.case_submitted()
     context = RunContext(llm, components.sources, components.policy, recorder, settings)
+    policy_version = components.policy.meta.policy_version
     config = run_config(
-        case_id,
-        application_id,
-        scenario_id,
-        components.policy.meta.policy_version,
+        case_id, application_id, scenario_id, policy_version, langsmith_run_id
     )
-    final_state: dict[str, Any] = build_graph().invoke(
-        {"application_raw": application_raw}, config=config, context=context
+    final_state = run_graph(
+        application_raw,
+        context,
+        config,
+        components.langsmith,
+        settings.langsmith_project,
     )
     components.store.save_final_state(case_id, final_state)
     return components.store.load_case(case_id)

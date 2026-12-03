@@ -7,6 +7,7 @@ import langsmith
 import pytest
 from anthropic.types import Message
 from langsmith import Client
+from urllib3.util.retry import Retry
 
 from src.llm.client import FoundryLLMClient
 from src.observability.langsmith_setup import make_langsmith_client
@@ -46,14 +47,45 @@ def stand_in():
     server.shutdown()
 
 
-def _hiding_client(server):
-    """Return the project's LangSmith client, sending to the stand-in."""
+@pytest.fixture
+def unhidden_client(stand_in):
+    """A plain LangSmith client with no hiding, sending to the stand-in."""
+    client = Client(api_url=stand_in_url(stand_in), api_key="test-key")
+    yield client
+    client.close(timeout=0)
+
+
+@pytest.fixture
+def unreachable_client():
+    """A LangSmith client whose every send fails at once, because port 9 is closed.
+
+    Retries are off and /info is given, so its sender gives up straight away
+    instead of retrying for seconds after the tests end.
+    """
+    client = Client(
+        api_url="http://127.0.0.1:9",
+        api_key="test-key",
+        retry_config=Retry(total=0),
+        info={},
+    )
+    yield client
+    client.close(timeout=0)
+
+
+@pytest.fixture
+def hiding_client(stand_in):
+    """The project's LangSmith client, sending to the stand-in; closed afterwards."""
     settings = make_settings(
         langsmith_tracing=True,
         langsmith_api_key="test-key",
-        langsmith_endpoint=stand_in_url(server),
+        langsmith_endpoint=stand_in_url(stand_in),
     )
-    return make_langsmith_client(settings)
+    client = make_langsmith_client(settings)
+    yield client
+    # Read the server info while the stand-in still runs; a client that sent
+    # nothing would otherwise ask for it after the stand-in stops, and warn.
+    _ = client.info
+    client.close(timeout=0)
 
 
 def _with_client(tmp_path, client):
@@ -123,50 +155,51 @@ def _traced_foundry_call(client):
         )
 
 
+# ---------- the client ----------
+
+
+def test_make_langsmith_client_sends_to_the_endpoint_setting(stand_in, hiding_client):
+    assert hiding_client.api_url == stand_in_url(stand_in)
+
+
 # ---------- the graph run ----------
 
 
-def test_langsmith_without_hiding_would_receive_the_applicants_name(tmp_path, stand_in):
+def test_langsmith_without_hiding_would_receive_the_applicants_name(
+    tmp_path, stand_in, unhidden_client
+):
     # Sanity check of the stand-in: this is the leak the hiding prevents.
-    client = Client(api_url=stand_in_url(stand_in), api_key="test-key")
+    _submit_scn01(_with_client(tmp_path, unhidden_client))
 
-    _submit_scn01(_with_client(tmp_path, client))
-
-    assert "Margaret" in _sent_text(stand_in, client)
+    assert "Margaret" in _sent_text(stand_in, unhidden_client)
 
 
-def test_langsmith_receives_no_personal_value_of_the_case(tmp_path, stand_in):
-    client = _hiding_client(stand_in)
+def test_langsmith_receives_no_personal_value_of_the_case(
+    tmp_path, stand_in, hiding_client
+):
+    _submit_scn01(_with_client(tmp_path, hiding_client))
 
-    _submit_scn01(_with_client(tmp_path, client))
-
-    assert _found(_sent_text(stand_in, client), PERSONAL_VALUES) == []
-
-
-def test_langsmith_receives_the_run_name_of_the_case(tmp_path, stand_in):
-    client = _hiding_client(stand_in)
-
-    record = _submit_scn01(_with_client(tmp_path, client))
-
-    assert f"underwrite {record.case_id}" in _sent_text(stand_in, client)
+    assert _found(_sent_text(stand_in, hiding_client), PERSONAL_VALUES) == []
 
 
-def test_submit_case_stores_the_root_run_id_it_sent_to_langsmith(tmp_path, stand_in):
-    client = _hiding_client(stand_in)
+def test_langsmith_receives_the_run_name_of_the_case(tmp_path, stand_in, hiding_client):
+    record = _submit_scn01(_with_client(tmp_path, hiding_client))
 
-    record = _submit_scn01(_with_client(tmp_path, client))
-
-    assert record.langsmith_run_id in _sent_text(stand_in, client)
+    assert f"underwrite {record.case_id}" in _sent_text(stand_in, hiding_client)
 
 
-def test_submit_case_with_langsmith_unreachable_still_finishes(tmp_path):
-    # Port 9 is closed, so every send fails; the run must not notice.
-    settings = make_settings(
-        langsmith_tracing=True,
-        langsmith_api_key="test-key",
-        langsmith_endpoint="http://127.0.0.1:9",
-    )
-    components = _with_client(tmp_path, make_langsmith_client(settings))
+def test_submit_case_stores_the_root_run_id_it_sent_to_langsmith(
+    tmp_path, stand_in, hiding_client
+):
+    record = _submit_scn01(_with_client(tmp_path, hiding_client))
+
+    assert record.langsmith_run_id in _sent_text(stand_in, hiding_client)
+
+
+def test_submit_case_with_langsmith_unreachable_still_finishes(
+    tmp_path, unreachable_client
+):
+    components = _with_client(tmp_path, unreachable_client)
 
     record = _submit_scn01(components)
 
@@ -176,17 +209,13 @@ def test_submit_case_with_langsmith_unreachable_still_finishes(tmp_path):
 # ---------- the traced model call ----------
 
 
-def test_traced_foundry_call_sends_its_token_usage(stand_in):
-    client = _hiding_client(stand_in)
+def test_traced_foundry_call_sends_its_token_usage(stand_in, hiding_client):
+    _traced_foundry_call(hiding_client)
 
-    _traced_foundry_call(client)
-
-    assert '"total_tokens"' in _sent_text(stand_in, client)
+    assert '"total_tokens"' in _sent_text(stand_in, hiding_client)
 
 
-def test_traced_foundry_call_sends_the_labelled_prompt(stand_in):
-    client = _hiding_client(stand_in)
+def test_traced_foundry_call_sends_the_labelled_prompt(stand_in, hiding_client):
+    _traced_foundry_call(hiding_client)
 
-    _traced_foundry_call(client)
-
-    assert "[NAME_1] commutes daily." in _sent_text(stand_in, client)
+    assert "[NAME_1] commutes daily." in _sent_text(stand_in, hiding_client)

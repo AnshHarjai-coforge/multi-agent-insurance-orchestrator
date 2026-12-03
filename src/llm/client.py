@@ -5,9 +5,10 @@ that imports the anthropic SDK.
 """
 
 import time
-from typing import Protocol
+from typing import Any, Protocol
 
 import anthropic
+import langsmith
 from anthropic.types import Message
 from pydantic import BaseModel, SecretStr, ValidationError
 
@@ -63,6 +64,23 @@ class LLMClient(Protocol):
         ...
 
 
+def traced_outputs(result: LLMResult[Any]) -> dict[str, Any]:
+    """Describe a finished call for LangSmith: the answer, stop reason and tokens.
+
+    usage_metadata is the key LangSmith reads token counts from. The answer is
+    still labelled here: the privacy layer swaps the labels back after this call.
+    """
+    return {
+        "output": result.output.model_dump(mode="json"),
+        "stop_reason": result.stop_reason,
+        "usage_metadata": {
+            "input_tokens": result.input_tokens,
+            "output_tokens": result.output_tokens,
+            "total_tokens": result.input_tokens + result.output_tokens,
+        },
+    }
+
+
 class FoundryLLMClient:
     """Calls Claude on Microsoft Foundry and turns every SDK failure into our errors."""
 
@@ -74,6 +92,42 @@ class FoundryLLMClient:
     def complete[OutputT: BaseModel](
         self,
         agent: AgentName,
+        deployment: str,
+        effort: Effort,
+        system: str,
+        user: str,
+        output_type: type[OutputT],
+    ) -> LLMResult[OutputT]:
+        """Make one call, recorded as an "llm" run in LangSmith when tracing is on.
+
+        The run is nested under the graph step that made it. Its inputs are the
+        labelled prompts (ADR-0006); a failure is recorded on the run and raised.
+
+        Raises:
+            RetryableError: timeout, rate limit, outage, or unusable output.
+            NonRetryableError: bad configuration or request; LLMRefusalError
+                when the model declines.
+        """
+        # trace() does nothing when tracing is off. ls_provider and ls_model_name
+        # are the metadata keys LangSmith reads to label the model.
+        with langsmith.trace(
+            name="claude",
+            run_type="llm",
+            inputs={
+                "agent": agent,
+                "deployment": deployment,
+                "effort": effort,
+                "system": system,
+                "user": user,
+            },
+            metadata={"ls_provider": "anthropic", "ls_model_name": deployment},
+        ) as run:
+            result = self.call_model(deployment, effort, system, user, output_type)
+            run.end(outputs=traced_outputs(result))
+        return result
+
+    def call_model[OutputT: BaseModel](
+        self,
         deployment: str,
         effort: Effort,
         system: str,

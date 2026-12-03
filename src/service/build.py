@@ -9,15 +9,16 @@ from src.config import Settings
 from src.evidence.source_store import SourceStore
 from src.llm.client import LLMClient, make_foundry_client
 from src.llm.fake import FakeLLMClient, load_offline_answers
+from src.observability.langsmith_setup import make_langsmith_client
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.storage.case_store import CaseStore
 
 
 # @dataclass writes the __init__ that keeps each field below; it is a plain
-# holder, so the scripts pass one value instead of three.
+# holder, so the scripts pass one value instead of four.
 @dataclass
 class Components:
-    """The parts every case run shares: the case store, the records and the policy."""
+    """The parts every case run shares: case store, records, policy and LangSmith."""
 
     store: CaseStore
     sources: SourceStore
@@ -27,16 +28,17 @@ class Components:
 
 
 def build_components(settings: Settings) -> Components:
-    """Open the case store and load the records and the policy named in Settings.
+    """Open the case store, load the records and policy, and set up LangSmith.
 
     Raises:
         PolicyError: the policy file has a problem.
+        ValueError: LangSmith tracing is on without an API key.
     """
     return Components(
         CaseStore(settings.database_path),
         SourceStore(settings.synthetic_data_dir / "sources"),
         load_policy(settings.policy_path),
-        None,
+        make_langsmith_client(settings),
     )
 
 

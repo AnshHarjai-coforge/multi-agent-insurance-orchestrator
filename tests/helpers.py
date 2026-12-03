@@ -424,7 +424,9 @@ def start_langsmith_stand_in() -> ThreadingHTTPServer:
     """Start a local LangSmith stand-in on a free port; nothing leaves the machine."""
     server = ThreadingHTTPServer(("127.0.0.1", 0), LangSmithStandInHandler)
     server.bodies = []
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    # A short poll interval makes shutdown() return quickly at the end of a test.
+    thread = threading.Thread(target=server.serve_forever, args=[0.05], daemon=True)
+    thread.start()
     return server
 
 
