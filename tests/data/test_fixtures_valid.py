@@ -9,8 +9,9 @@ from pydantic import ValidationError
 from src.evidence.dataset import SOURCE_FILES, check_dataset, check_source_file
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.schemas.application import RawApplication
+from src.schemas.common import AgentName
 from src.schemas.risk import RiskBand
-from src.schemas.scenario import Scenario, ScenarioCatalogue
+from src.schemas.scenario import FaultPlan, Scenario, ScenarioCatalogue
 from tests.helpers import POLICY_PATH, SYNTHETIC_DIR
 
 APPLICATION_FILES = sorted((SYNTHETIC_DIR / "applications").glob("*.json"))
@@ -107,6 +108,18 @@ def test_catalogue_has_the_thirteen_scenarios_in_order():
     for number in range(1, 14):
         expected_ids.append(f"SCN-{number:02d}")
     assert scenario_ids == expected_ids
+
+
+def test_scn07_fault_plan_times_out_risk_scoring_twice():
+    scenario = load_catalogue().scenarios[6]
+
+    assert scenario.fault_plan == FaultPlan(agent=AgentName.RISK_SCORING, timeouts=2)
+
+
+def test_scn08_fault_plan_times_out_every_one_of_three_attempts():
+    scenario = load_catalogue().scenarios[7]
+
+    assert scenario.fault_plan == FaultPlan(agent=AgentName.RISK_SCORING, timeouts=3)
 
 
 def test_truncated_payload_is_not_valid_json():
