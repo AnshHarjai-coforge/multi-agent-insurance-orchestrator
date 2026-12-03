@@ -177,6 +177,22 @@ def submit_case(
     return components.store.load_case(case_id)
 
 
+def validate_application_payload(payload: dict[str, JsonValue]) -> list[str]:
+    """Check a payload has the structure of an application (PRD J.1).
+
+    Returns one problem line per bad field, with its path; an empty list means
+    the structure is fine. Bad values inside a good structure (an impossible
+    date, a short VIN) are not problems here: Intake finds and reports those.
+    The lines name fields and problems only, never the submitted values.
+    """
+    raise NotImplementedError
+
+
+def list_cases(store: CaseStore, status: CaseStatus | None) -> list[CaseRecord]:
+    """Return every case, or only RUNNING or DECIDED ones, oldest first."""
+    raise NotImplementedError
+
+
 def get_case(store: CaseStore, case_id: str) -> CaseRecord:
     """Return one case, for the scripts and the UI, which may not read the store.
 

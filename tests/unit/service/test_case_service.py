@@ -1,15 +1,22 @@
+import json
+
 import pytest
 
+from src.schemas.case import CaseStatus
+from src.schemas.recommendation import Outcome
 from src.schemas.trace import EventType
 from src.service.build import build_llm
 from src.service.case_service import (
     SpendingCapError,
     get_case,
     get_case_events,
+    list_cases,
     submit_case,
+    validate_application_payload,
 )
 from tests.helpers import (
     FIXED_TIME,
+    SYNTHETIC_DIR,
     ExplodingLLMClient,
     FixedClock,
     load_scenario_raw,
@@ -18,7 +25,12 @@ from tests.helpers import (
     make_settings,
     make_succeeded_event,
     offline_llm,
+    scenario_ids,
 )
+
+# Structurally wrong: the applicant is a name instead of a section, and the
+# mileage is a word. It holds the name "Jordan Reyes".
+WRONG_TYPES = json.loads((SYNTHETIC_DIR / "invalid/wrong_types.json").read_text())
 
 
 def _submit(components, settings=None, llm=None, scenario_id="SCN-01"):
@@ -36,6 +48,21 @@ def _spend_up_to(components, cost_usd):
     """Record an earlier live case whose one LLM call cost cost_usd."""
     components.store.create_case(make_case_record("C-OLD", llm_mode="foundry"))
     components.store.append_event(make_succeeded_event("C-OLD", 1, cost_usd))
+
+
+def _case_ids(records):
+    """Return the case IDs of a list of cases, in list order."""
+    case_ids = []
+    for record in records:
+        case_ids.append(record.case_id)
+    return case_ids
+
+
+def _without(payload, field):
+    """Return a copy of a payload with one top-level field left out."""
+    copy = dict(payload)
+    del copy[field]
+    return copy
 
 
 def _event_types(components, case_id):
@@ -114,6 +141,77 @@ def test_submit_case_with_langsmith_off_stores_no_run_id(tmp_path):
     assert record.langsmith_run_id is None
 
 
+def test_submit_case_marks_the_case_decided(tmp_path):
+    components = make_components(tmp_path)
+
+    record = _submit(components)
+
+    assert record.status == CaseStatus.DECIDED
+
+
+def test_submit_case_stores_the_outcome_of_an_approved_case(tmp_path):
+    components = make_components(tmp_path)
+
+    record = _submit(components)
+
+    assert record.outcome == Outcome.APPROVE
+
+
+def test_submit_case_stores_refer_for_an_escalated_case(tmp_path):
+    components = make_components(tmp_path)
+
+    record = _submit(components, scenario_id="SCN-09")
+
+    assert record.outcome == Outcome.REFER
+
+
+def test_submit_case_stores_the_decision_time(tmp_path):
+    components = make_components(tmp_path)
+
+    record = _submit(components)
+
+    assert record.decided_at == FIXED_TIME
+
+
+def test_submit_case_saves_the_decision_in_the_final_state(tmp_path):
+    components = make_components(tmp_path)
+
+    record = _submit(components)
+
+    assert record.final_state["system_decision"]["outcome"] == "APPROVE"
+
+
+def test_submit_case_records_case_decided_last(tmp_path):
+    components = make_components(tmp_path)
+
+    record = _submit(components)
+
+    assert _event_types(components, record.case_id)[-1] == EventType.CASE_DECIDED
+
+
+def test_submit_case_structurally_wrong_payload_raises_value_error(tmp_path):
+    components = make_components(tmp_path)
+    clock = FixedClock([FIXED_TIME] * 50)
+
+    with pytest.raises(ValueError):
+        submit_case(
+            WRONG_TYPES, None, offline_llm(), components, make_settings(), clock
+        )
+
+
+def test_submit_case_structurally_wrong_payload_creates_no_case(tmp_path):
+    components = make_components(tmp_path)
+    clock = FixedClock([FIXED_TIME] * 50)
+    with pytest.raises(ValueError):
+        submit_case(
+            WRONG_TYPES, None, offline_llm(), components, make_settings(), clock
+        )
+
+    records = list_cases(components.store, None)
+
+    assert records == []
+
+
 def test_submit_case_application_without_an_id_raises_value_error(tmp_path):
     components = make_components(tmp_path)
     clock = FixedClock([FIXED_TIME] * 50)
@@ -122,6 +220,66 @@ def test_submit_case_application_without_an_id_raises_value_error(tmp_path):
         submit_case(
             {"applicant": {}}, None, offline_llm(), components, make_settings(), clock
         )
+
+
+# ---------- validate_application_payload ----------
+
+
+@pytest.mark.parametrize("scenario_id", scenario_ids(), ids=str)
+def test_validate_application_payload_scenario_application_has_no_problems(
+    scenario_id,
+):
+    problems = validate_application_payload(load_scenario_raw(scenario_id))
+
+    assert problems == []
+
+
+def test_validate_application_payload_wrong_types_gives_one_line_per_bad_field():
+    problems = validate_application_payload(WRONG_TYPES)
+
+    assert len(problems) == 2
+
+
+def test_validate_application_payload_line_names_the_fields_path():
+    problems = validate_application_payload(WRONG_TYPES)
+
+    assert "vehicle/annual_mileage" in problems[1]
+
+
+def test_validate_application_payload_lines_hold_no_submitted_value():
+    problems = validate_application_payload(WRONG_TYPES)
+
+    assert "Jordan" not in " ".join(problems)
+
+
+def test_validate_application_payload_missing_id_is_a_problem():
+    payload = _without(load_scenario_raw("SCN-01"), "application_id")
+
+    problems = validate_application_payload(payload)
+
+    assert "application_id" in problems[0]
+
+
+# ---------- list_cases ----------
+
+
+def test_list_cases_returns_every_submitted_case(tmp_path):
+    components = make_components(tmp_path)
+    first = _submit(components)
+    second = _submit(components, scenario_id="SCN-09")
+
+    records = list_cases(components.store, None)
+
+    assert sorted(_case_ids(records)) == sorted([first.case_id, second.case_id])
+
+
+def test_list_cases_running_leaves_out_decided_cases(tmp_path):
+    components = make_components(tmp_path)
+    _submit(components)
+
+    records = list_cases(components.store, CaseStatus.RUNNING)
+
+    assert records == []
 
 
 # ---------- spending cap ----------

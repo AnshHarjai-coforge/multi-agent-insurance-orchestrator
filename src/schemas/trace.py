@@ -42,12 +42,18 @@ class CaseEvent(BaseModel):
 
 
 class TraceRow(BaseModel):
-    """One agent attempt as the trace table shows it: a start and its finish joined."""
+    """One agent attempt as the trace table shows it: a start and its finish joined.
+
+    A skipped agent gets a row too, with no attempt, so the table names all four.
+    """
 
     agent: AgentName
-    attempt: int
-    # "succeeded", "failed", or "unfinished" when the run stopped mid-attempt.
+    # None for a skipped agent, which made no attempt.
+    attempt: int | None
+    # "succeeded", "failed", "unfinished" when the run stopped mid-attempt, or
+    # "skipped" when the case escalated before the agent.
     status: str
+    # For a skipped agent, when the skip was recorded.
     started_at: datetime
     # None while unfinished.
     duration_ms: int | None
