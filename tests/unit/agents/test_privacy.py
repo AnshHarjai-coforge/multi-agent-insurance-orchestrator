@@ -143,13 +143,13 @@ def test_leftover_problems_clean_text_has_none():
 def test_leftover_problems_names_the_kind_not_the_value():
     problems = leftover_problems("Jordan drives", {"Jordan": "[NAME_1]"})
 
-    assert problems == ["a NAME value is still in the prompt"]
+    assert problems == ["NAME value still in the prompt"]
 
 
 def test_leftover_problems_finds_an_unlabelled_pattern():
     problems = leftover_problems("mail jo@example.com", {})
 
-    assert problems == ["an EMAIL pattern is still in the prompt"]
+    assert problems == ["EMAIL pattern still in the prompt"]
 
 
 # ---------- restore ----------
