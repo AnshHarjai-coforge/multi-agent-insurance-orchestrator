@@ -95,6 +95,8 @@ class Settings(BaseSettings):
     # Tracing
     langsmith_tracing: bool = False
     langsmith_project: str = "underwriting-pipeline"
+    # Where traces are sent; EU accounts use https://eu.api.smith.langchain.com.
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
     # Secret: set it in the env file, never here.
     langsmith_api_key: SecretStr | None = None
 

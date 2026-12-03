@@ -1,7 +1,9 @@
 """Small, explicit builders for test data. Each returns a fresh object every call."""
 
 import json
+import threading
 from datetime import UTC, date, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from pydantic import BaseModel, JsonValue
 
@@ -374,7 +376,7 @@ def load_scenario_raw(scenario_id: str) -> dict:
 def make_components(tmp_path) -> Components:
     """Return the run parts with a fresh case store in the test's folder."""
     store = CaseStore(tmp_path / "underwriting.sqlite")
-    return Components(store, make_source_store(), make_policy())
+    return Components(store, make_source_store(), make_policy(), None)
 
 
 def offline_llm(scenario_id: str = "SCN-01") -> FakeLLMClient:
@@ -387,3 +389,45 @@ class ExplodingLLMClient:
 
     def complete(self, agent, deployment, effort, system, user, output_type):
         raise AssertionError("no LLM call was expected")
+
+
+class LangSmithStandInHandler(BaseHTTPRequestHandler):
+    """Answers LangSmith's requests with {} and keeps each request body.
+
+    It inherits from the standard library's handler because that is how
+    http.server is used. Answering /info with {} also keeps the client from
+    compressing, so the bodies can be searched as text.
+    """
+
+    def reply(self):
+        length = int(self.headers.get("Content-Length", 0))
+        self.server.bodies.append(self.rfile.read(length))
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(b"{}")
+
+    def do_GET(self):
+        self.reply()
+
+    def do_POST(self):
+        self.reply()
+
+    def do_PATCH(self):
+        self.reply()
+
+    def log_message(self, *args):
+        """Keep the test output quiet."""
+
+
+def start_langsmith_stand_in() -> ThreadingHTTPServer:
+    """Start a local LangSmith stand-in on a free port; nothing leaves the machine."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), LangSmithStandInHandler)
+    server.bodies = []
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def stand_in_url(server: ThreadingHTTPServer) -> str:
+    """Return the address of a running stand-in server."""
+    return f"http://127.0.0.1:{server.server_address[1]}"

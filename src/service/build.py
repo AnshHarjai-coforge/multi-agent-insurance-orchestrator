@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from langsmith import Client
+
 from src.config import Settings
 from src.evidence.source_store import SourceStore
 from src.llm.client import LLMClient, make_foundry_client
@@ -20,6 +22,8 @@ class Components:
     store: CaseStore
     sources: SourceStore
     policy: UnderwritingPolicy
+    # None when LangSmith is off.
+    langsmith: Client | None
 
 
 def build_components(settings: Settings) -> Components:
@@ -32,6 +36,7 @@ def build_components(settings: Settings) -> Components:
         CaseStore(settings.database_path),
         SourceStore(settings.synthetic_data_dir / "sources"),
         load_policy(settings.policy_path),
+        None,
     )
 
 
