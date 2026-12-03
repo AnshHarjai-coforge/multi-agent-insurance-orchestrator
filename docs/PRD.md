@@ -25,7 +25,7 @@
 | Orchestration | **Centralized LangGraph workflow** (fixed graph with conditional routing) | The steps are known in advance, which suits a workflow better than an autonomous agent loop. LangGraph supplies durable state, retries, error handlers and human-in-the-loop. |
 | State pattern | **Hybrid:** agents are pure functions (message passing); the graph holds a **shared case record with owned, write-once slots** | Agents can be unit-tested in isolation. The orchestrator keeps one auditable case record. No agent can write another agent's fields. |
 | Deterministic vs LLM | Python validates, looks up, detects conflicts, scores, gates and validates evidence. Claude interprets, explains and drafts. | Rules that decide money and outcomes must be reproducible and testable. Language understanding is where the LLM adds value. |
-| LLM access | Official `anthropic` SDK `AnthropicFoundry` client, **structured outputs** (`messages.parse` + Pydantic), SDK retries **off** | One typed gateway. One retry owner (LangGraph), so attempt counts are honest. |
+| LLM access | Official `anthropic` SDK `AnthropicFoundry` client, **structured outputs** (`messages.create` + `output_config.format` + Pydantic), SDK retries **off** | One typed gateway. One retry owner (LangGraph), so attempt counts are honest. |
 | Retry, then escalate | LangGraph `RetryPolicy` (retry) + per-node `error_handler` (escalate), both `langgraph>=1.2` | The pattern is built into the framework, declared next to each node and visible in traces. |
 | Models and fallback | **Sonnet 5** for intake, enrichment and risk scoring; **Opus 5** for recommendation. Each agent's **last attempt uses the other model** (ADR-0005). | Sonnet costs 60% less, and the gates and evidence validator limit what a weaker model can get wrong. The fallback lives inside the one retry mechanism, so attempts stay honest and visible. |
 | Persistence | SQLite **case store** only (cases + append-only case events, in one file). No LangGraph checkpointer in the baseline; it comes with the human-review add-on (A1). | Keeps results and the full audit history for the UI and reports, without pause/resume machinery the baseline doesn't need (KISS). |
@@ -204,7 +204,7 @@ flowchart LR
   G --> A3[Risk scoring] --> RULES
   G --> A4[Recommendation] --> RULES
   RULES["Deterministic core<br/>validation · conflicts · scoring · gates · evidence validator"]
-  A1 & A2 & A3 & A4 --> LLM["LLM gateway<br/>AnthropicFoundry · messages.parse · error mapping"]
+  A1 & A2 & A3 & A4 --> LLM["LLM gateway<br/>AnthropicFoundry · structured output · error mapping"]
   LLM --> FOUNDRY[("Claude Sonnet 5 + Opus 5<br/>Microsoft Foundry")]
   A2 --> SRC[("Synthetic sources<br/>MVR · claims · vehicle · territory")]
   REC["Trace recorder"] --> STORE[("SQLite case store<br/>cases · case_events")]
@@ -742,7 +742,7 @@ The gateway maps SDK exceptions most-specific first:
 | `APITimeoutError` | `RetryableError` | `"timeout"` |
 | `RateLimitError` | `RetryableError` | `"rate_limit"` |
 | `InternalServerError`, `APIStatusError` with status ≥ 500 or overloaded, `APIConnectionError` | `RetryableError` | `"unavailable"` |
-| `parse` fails or `parsed_output` is missing | `RetryableError` | `"output_invalid"` |
+| `stop_reason="max_tokens"`, no text block, or `model_validate_json` fails | `RetryableError` | `"output_invalid"` |
 | `AuthenticationError`, `PermissionDeniedError`, `NotFoundError` (bad deployment name) | `NonRetryableError` | `"configuration"` |
 | `BadRequestError` | `NonRetryableError` | `"request"` |
 | `stop_reason="refusal"` | `LLMRefusalError` | `"refusal"` |
@@ -759,7 +759,7 @@ A Pydantic `ValidationError` in our own code becomes `NonRetryableError("contrac
 | Bad credentials or deployment | `NonRetryableError("configuration")` | No | Escalate immediately; ERROR in the app log with a fix hint |
 | Refusal (`stop_reason="refusal"`) | `LLMRefusalError` | No | Escalate (`MODEL_REFUSAL`). A refusal goes to a human; it does **not** trigger the model fallback (ADR-0005) |
 | One deployment slow, overloaded or out of quota | Any retryable LLM error above | Yes; the **last attempt uses the other model** (ADR-0005) | Recovers on the fallback model, with its deployment recorded on the attempt; escalate if that also fails |
-| Truncated (`max_tokens`) or malformed JSON / schema-invalid | `parse` fails or `parsed_output` missing → `RetryableError("output_invalid")` | Yes | Escalate if exhausted |
+| Truncated (`max_tokens`) or malformed JSON / schema-invalid | `stop_reason="max_tokens"`, no text block, or `model_validate_json` fails → `RetryableError("output_invalid")` | Yes | Escalate if exhausted |
 | Semantically invalid LLM content (unknown IDs, fabricated quotes or refs, disallowed outcome) | Post-LLM deterministic checks | No (repair by rejection) | Item rejected or downgraded and recorded; gates decide |
 | Pydantic failure in our own code | `ValidationError` → `NonRetryableError("contract")` | No (a bug does not fix itself) | Escalate + ERROR |
 | Missing enrichment data (no-hit) | Lookup returns NO_HIT | n/a (data) | Data gap → G4 → REFER |
@@ -1082,7 +1082,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 ## Verification (how each phase is proven)
 
 - **Every phase:** `uv run python scripts/check.py`. It runs the ruff format check, ruff lint, mypy and `pytest -m "not live"`, the same steps as CI.
-- **Phase 3 / live:** `uv run pytest -m live` with `.env` set, which proves auth, deployment name, `messages.parse` and usage capture.
+- **Phase 3 / live:** `uv run pytest -m live` with `.env` set, which proves auth, deployment name, structured output (`output_config.format`) and usage capture.
 - **Phases 5–8:** `uv run python scripts/run_case.py --scenario SCN-04 --llm foundry` followed by `uv run python scripts/show_trace.py <case_id>`, plus the LangSmith project view. For failure: `uv run python scripts/run_case.py --scenario SCN-08 --llm foundry` returns exit code 0 with REFER `PIPELINE_FAILURE`.
 - **Phase 7:** `uv run python scripts/run_batch.py --scenarios all --llm foundry`, then `uv run python scripts/cost_report.py --latest 13`.
 - **Phase 9:** `uv run python scripts/run_app.py`. Run SCN-04, open its Case Detail, restart the app, and confirm the case is still listed.
