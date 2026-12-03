@@ -1,8 +1,24 @@
-"""Skeleton: application logging arrives in the next commit."""
+"""Application logging: one line per message to the console and the log file (ADR-0004).
 
+Logs are for process health. Case data stays in the case store; the recorder logs
+only the event type, agent, attempt and case ID.
+"""
+
+import logging
 from pathlib import Path
 
 
 def setup_logging(log_path: Path, level: str) -> None:
-    """Skeleton."""
-    raise NotImplementedError
+    """Send log messages at level and above to the console and to log_path.
+
+    Call it once at program start. Calling it again replaces the earlier setup
+    instead of adding a second copy of each line.
+    """
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    # force=True removes handlers set up earlier, so lines are never doubled.
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        handlers=[logging.StreamHandler(), logging.FileHandler(log_path)],
+        force=True,
+    )

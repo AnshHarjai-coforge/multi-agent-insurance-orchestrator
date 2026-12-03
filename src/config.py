@@ -14,6 +14,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # other word when the settings load, so a typo fails at startup, not mid-case.
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
+# The log levels this project uses; any other word fails when the settings load.
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+
 
 class Settings(BaseSettings):
     """All tunable parameters.
@@ -85,6 +88,9 @@ class Settings(BaseSettings):
     synthetic_data_dir: Path = PROJECT_ROOT / "data/synthetic"
     database_path: Path = PROJECT_ROOT / "data/runtime/underwriting.sqlite"
     log_path: Path = PROJECT_ROOT / "data/runtime/app.log"
+
+    # Logging: messages below this level are not written.
+    log_level: LogLevel = "INFO"
 
     # Tracing
     langsmith_tracing: bool = False
