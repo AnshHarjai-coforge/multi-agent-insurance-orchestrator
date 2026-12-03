@@ -73,8 +73,15 @@ FORBIDDEN_IMPORTS = {
         "src.ui",
     ],
     "src/orchestration": ["streamlit", "src.service", "src.ui"],
-    "src/observability": ["src.orchestration", "src.service", "src.ui"],
-    "src/storage": ["src.orchestration", "src.service", "src.ui"],
+    # Observability and storage are used only by the service and orchestration
+    # layers, so neither may import the other (CLAUDE.md).
+    "src/observability": ["src.storage", "src.orchestration", "src.service", "src.ui"],
+    "src/storage": [
+        "src.observability",
+        "src.orchestration",
+        "src.service",
+        "src.ui",
+    ],
     "src/service": ["streamlit", "src.ui"],
     # Configuration sits at the bottom, so it may not import anything from the project.
     "src/config.py": ["src"],
