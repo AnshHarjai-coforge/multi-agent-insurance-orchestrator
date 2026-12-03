@@ -53,10 +53,12 @@ def run_attempt(
         result = call_agent(llm)
     except ValidationError as error:
         contract_error = NonRetryableError("contract", str(error))
-        context.recorder.attempt_failed(agent, attempt, deployment, contract_error)
+        context.recorder.attempt_failed(
+            agent, attempt, deployment, contract_error, None
+        )
         raise contract_error from error
     except Exception as error:
-        context.recorder.attempt_failed(agent, attempt, deployment, error)
+        context.recorder.attempt_failed(agent, attempt, deployment, error, None)
         raise
     slot: dict[str, JsonValue] = result.model_dump(mode="json")
     produced: dict[str, JsonValue] = {agent: slot}

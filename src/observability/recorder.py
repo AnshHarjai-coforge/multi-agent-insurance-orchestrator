@@ -117,7 +117,12 @@ class TraceRecorder:
         self.record(EventType.ATTEMPT_SUCCEEDED, agent, attempt, payload)
 
     def attempt_failed(
-        self, agent: AgentName, attempt: int, deployment: str, error: Exception
+        self,
+        agent: AgentName,
+        attempt: int,
+        deployment: str,
+        error: Exception,
+        call: LLMResult[Any] | None,
     ) -> None:
         """Record why an agent attempt failed, and what the failed call cost."""
         self.record(

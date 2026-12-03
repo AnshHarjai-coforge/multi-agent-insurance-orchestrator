@@ -160,7 +160,7 @@ def test_recorder_attempt_failed_records_the_error_type():
     recorder = _recorder(events)
     error = RetryableError("timeout", "simulated timeout")
 
-    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-sonnet-5", error)
+    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-sonnet-5", error, None)
 
     assert events[0].payload["error_type"] == "timeout"
 
@@ -170,7 +170,7 @@ def test_recorder_attempt_failed_records_whether_it_may_be_retried():
     recorder = _recorder(events)
     error = NonRetryableError("configuration", "bad deployment name")
 
-    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-sonnet-5", error)
+    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-sonnet-5", error, None)
 
     assert events[0].payload["retryable"] is False
 
@@ -180,7 +180,7 @@ def test_recorder_attempt_failed_records_the_deployment_it_called():
     recorder = _recorder(events)
     error = RetryableError("timeout", "simulated timeout")
 
-    recorder.attempt_failed(AgentName.INTAKE, 3, "claude-opus-5", error)
+    recorder.attempt_failed(AgentName.INTAKE, 3, "claude-opus-5", error, None)
 
     assert events[0].payload["deployment"] == "claude-opus-5"
 
@@ -190,7 +190,7 @@ def test_recorder_attempt_failed_with_unknown_tokens_has_no_cost():
     recorder = _recorder(events)
     error = RetryableError("timeout", "simulated timeout", None, None)
 
-    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-opus-5", error)
+    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-opus-5", error, None)
 
     assert events[0].payload["cost_usd"] is None
 
@@ -200,7 +200,7 @@ def test_recorder_attempt_failed_with_billed_tokens_records_their_cost():
     recorder = _recorder(events)
     error = RetryableError("output_invalid", "cut off", 1_000, 200)
 
-    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-opus-5", error)
+    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-opus-5", error, None)
 
     assert events[0].payload["cost_usd"] == pytest.approx(0.01)
 
@@ -209,9 +209,31 @@ def test_recorder_attempt_failed_with_a_non_llm_error_records_unexpected():
     events = []
     recorder = _recorder(events)
 
-    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-sonnet-5", KeyError("x"))
+    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-sonnet-5", KeyError("x"), None)
 
     assert events[0].payload["error_type"] == "unexpected"
+
+
+def test_recorder_attempt_failed_after_a_billed_call_records_its_tokens():
+    # The call succeeded and was billed; a later step of the attempt failed.
+    events = []
+    recorder = _recorder(events)
+    call = make_llm_result("claude-opus-5", input_tokens=1_000, output_tokens=200)
+
+    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-opus-5", KeyError("x"), call)
+
+    payload = events[0].payload
+    assert [payload["input_tokens"], payload["output_tokens"]] == [1_000, 200]
+
+
+def test_recorder_attempt_failed_after_a_billed_call_records_its_cost():
+    events = []
+    recorder = _recorder(events)
+    call = make_llm_result("claude-opus-5", input_tokens=1_000, output_tokens=200)
+
+    recorder.attempt_failed(AgentName.INTAKE, 1, "claude-opus-5", KeyError("x"), call)
+
+    assert events[0].payload["cost_usd"] == pytest.approx(0.01)
 
 
 # ---------- logging ----------

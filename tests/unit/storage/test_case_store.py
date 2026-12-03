@@ -130,6 +130,13 @@ def test_case_store_event_with_a_used_seq_raises_integrity_error(tmp_path):
         store.append_event(make_succeeded_event("C-1", seq=1))
 
 
+def test_case_store_event_for_an_unknown_case_raises_integrity_error(tmp_path):
+    store = _store(tmp_path)
+
+    with pytest.raises(sqlite3.IntegrityError):
+        store.append_event(make_succeeded_event("C-NOPE", seq=1))
+
+
 def test_case_store_load_events_of_a_case_with_none_is_empty(tmp_path):
     store = _store(tmp_path)
     store.create_case(make_case_record("C-1"))

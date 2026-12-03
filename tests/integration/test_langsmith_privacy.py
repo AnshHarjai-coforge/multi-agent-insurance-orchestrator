@@ -6,11 +6,16 @@ Every test sends to a local stand-in server, so nothing leaves the machine.
 import langsmith
 import pytest
 from anthropic.types import Message
+from langgraph.graph import END, START, StateGraph
 from langsmith import Client
 from urllib3.util.retry import Retry
 
 from src.llm.client import FoundryLLMClient
+from src.llm.errors import NonRetryableError
 from src.observability.langsmith_setup import make_langsmith_client
+from src.orchestration.context import RunContext
+from src.orchestration.nodes import enrichment_node
+from src.orchestration.state import CaseState
 from src.schemas.common import AgentName
 from src.service.build import Components
 from src.service.case_service import submit_case
@@ -20,6 +25,7 @@ from tests.helpers import (
     SampleOutput,
     load_scenario_raw,
     make_components,
+    make_run_context,
     make_settings,
     offline_llm,
     stand_in_url,
@@ -37,6 +43,19 @@ PERSONAL_VALUES = [
     "Dublin",
     "4T1C11AK8NU612345",
 ]
+
+
+# An intake slot that fails validation and holds the applicant's real name.
+BAD_INTAKE = {"processability": "FULL", "application": "Margaret Chen"}
+
+
+def _enrichment_only_graph():
+    """Build a graph with only the enrichment node, to feed it any intake slot."""
+    builder = StateGraph(CaseState, context_schema=RunContext)
+    builder.add_node(AgentName.ENRICHMENT, enrichment_node)
+    builder.add_edge(START, AgentName.ENRICHMENT)
+    builder.add_edge(AgentName.ENRICHMENT, END)
+    return builder.compile()
 
 
 @pytest.fixture
@@ -204,6 +223,20 @@ def test_submit_case_with_langsmith_unreachable_still_finishes(
     record = _submit_scn01(components)
 
     assert record.final_state["enrichment"] != {}
+
+
+def test_langsmith_receives_no_personal_value_when_a_step_fails(
+    tmp_path, stand_in, hiding_client
+):
+    # The failed step's error is sent with the run, outside the hidden keys.
+    state = {"application_raw": load_scenario_raw("SCN-01"), "intake": BAD_INTAKE}
+    with pytest.raises(NonRetryableError):
+        with langsmith.tracing_context(enabled=True, client=hiding_client):
+            _enrichment_only_graph().invoke(state, context=make_run_context(tmp_path))
+
+    sent = _sent_text(stand_in, hiding_client)
+
+    assert _found(sent, PERSONAL_VALUES) == []
 
 
 # ---------- the traced model call ----------

@@ -1,5 +1,7 @@
 """Intake hands its result to Enrichment through the graph (lab steps 3 and 4)."""
 
+import traceback
+
 import pytest
 from langgraph.graph import END, START, StateGraph
 
@@ -17,6 +19,7 @@ from src.schemas.trace import EventType
 from tests.helpers import (
     SYNTHETIC_DIR,
     load_scenario_raw,
+    make_llm_result,
     make_run_context,
     stored_events,
 )
@@ -71,6 +74,31 @@ def _intake_answer_only():
     """Return a fake client with SCN-01's intake answer and no enrichment answer."""
     answers = load_offline_answers(SYNTHETIC_DIR, "SCN-01")
     return FakeLLMClient({AgentName.INTAKE: answers[AgentName.INTAKE]})
+
+
+# An intake slot that fails validation and holds the applicant's real name, as a
+# restored LLM answer could.
+MALFORMED_INTAKE = {"processability": "FULL", "application": "Margaret Chen"}
+
+
+def _contract_error(tmp_path):
+    """Run Enrichment on a malformed intake slot and return the error it raised."""
+    context = make_run_context(tmp_path)
+    state = {"application_raw": load_scenario_raw("SCN-01"), "intake": MALFORMED_INTAKE}
+    with pytest.raises(NonRetryableError) as caught:
+        _enrichment_only_graph().invoke(state, context=context)
+    return caught.value
+
+
+class _WrongAnswerClient:
+    """Answers every call with a billed result of the wrong shape.
+
+    The call succeeds (1,000 input and 200 output tokens), then the agent fails
+    on the answer, so the attempt fails after a billed call.
+    """
+
+    def complete(self, agent, deployment, effort, system, user, output_type):
+        return make_llm_result(deployment, input_tokens=1_000, output_tokens=200)
 
 
 def _standalone_intake(context, scenario_id="SCN-01"):
@@ -163,6 +191,29 @@ def test_enrichment_node_with_a_malformed_intake_slot_raises_contract_error(
         _enrichment_only_graph().invoke(state, context=context)
 
     assert caught.value.error_type == "contract"
+
+
+def test_contract_error_message_holds_no_value_from_the_case(tmp_path):
+    error = _contract_error(tmp_path)
+
+    assert "Margaret" not in str(error)
+
+
+def test_contract_error_traceback_holds_no_value_from_the_case(tmp_path):
+    # LangSmith stores the whole traceback, including any chained error.
+    error = _contract_error(tmp_path)
+
+    assert "Margaret" not in "".join(traceback.format_exception(error))
+
+
+def test_failed_attempt_after_a_billed_call_records_its_tokens(tmp_path):
+    context = make_run_context(tmp_path, llm=_WrongAnswerClient())
+    with pytest.raises(AttributeError):
+        _run(context)
+
+    failed = _event(tmp_path, EventType.ATTEMPT_FAILED, AgentName.INTAKE)
+
+    assert failed.payload["input_tokens"] == 1_000
 
 
 def test_two_agent_graph_unprocessable_application_leaves_enrichment_empty(
