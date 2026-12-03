@@ -161,7 +161,7 @@ def load_application_raw(application_id: str) -> dict:
 
 
 def load_agent_io(agent: str, name: str) -> dict:
-    """Return one scripted LLM answer from tests/fixtures/agent_io/<agent>/<name>.json."""
+    """Return one scripted LLM answer from tests/fixtures/agent_io/<agent>/."""
     path = AGENT_IO_DIR / agent / f"{name}.json"
     return json.loads(path.read_text())
 
