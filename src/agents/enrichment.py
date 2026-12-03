@@ -9,6 +9,7 @@ import json
 
 from pydantic import JsonValue
 
+from src.agents.privacy import ask_privately
 from src.agents.prompts import ENRICHMENT_SYSTEM_PROMPT
 from src.config import Effort
 from src.evidence.source_store import SourceStore
@@ -27,10 +28,6 @@ from src.schemas.enrichment import (
     ProposedFinding,
 )
 from src.schemas.intake import IntakeResult
-
-# Record fields that identify the person. The LLM does not need them to read a
-# record, so they are not sent to it.
-PERSON_FIELDS = ["full_name", "date_of_birth", "license_number"]
 
 
 def enrichment_agent(
@@ -59,21 +56,30 @@ def enrichment_agent(
         ValueError: Intake found the application unprocessable. The graph never
             sends such a case here, so this means a bug in the caller.
         RetryableError: passed on from the LLM call, so the caller can retry.
-        NonRetryableError: passed on from the LLM call.
+        NonRetryableError: passed on from the LLM call, or "privacy" when a
+            personal value could not be hidden from the model.
     """
     application = intake.application
     if application is None:
         raise ValueError("enrichment needs a processable application; intake had none")
     rules = run_enrichment_rules(application, sources, policy)
-    answer = llm.complete(
+    # Personal values in the prompt, including those inside record IDs and the
+    # system's own text, are swapped for labels before the call and back after
+    # it, so the model never sees them (ADR-0006).
+    documents: list[JsonValue] = [raw_application]
+    for record_id in rules.source_snapshots:
+        documents.append(rules.source_snapshots[record_id])
+    interpretation = ask_privately(
+        llm,
         AgentName.ENRICHMENT,
         deployment,
         effort,
         ENRICHMENT_SYSTEM_PROMPT,
         build_user_prompt(application, rules),
         EnrichmentInterpretation,
+        documents,
     )
-    return accept_interpretation(rules, raw_application, sources, answer.output)
+    return accept_interpretation(rules, raw_application, sources, interpretation)
 
 
 def application_fields(application: NormalizedApplication) -> dict[str, JsonValue]:
@@ -90,17 +96,6 @@ def application_fields(application: NormalizedApplication) -> dict[str, JsonValu
         "vehicle": application.vehicle.model_dump(mode="json"),
         "disclosures": disclosures,
     }
-
-
-def record_for_prompt(record: JsonValue) -> JsonValue:
-    """Copy a record without the fields that identify the person."""
-    if not isinstance(record, dict):
-        return record
-    shown: dict[str, JsonValue] = {}
-    for key in record:
-        if key not in PERSON_FIELDS:
-            shown[key] = record[key]
-    return shown
 
 
 def found_lines(rules: EnrichmentResult) -> str:
@@ -140,13 +135,11 @@ def build_user_prompt(
     statement = ""
     if application.applicant_statement is not None:
         statement = application.applicant_statement
-    records: dict[str, JsonValue] = {}
-    for record_id in rules.source_snapshots:
-        records[record_id] = record_for_prompt(rules.source_snapshots[record_id])
+    records = json.dumps(rules.source_snapshots, indent=2)
     return (
         f"<application_fields>\n{fields}\n</application_fields>\n\n"
         f"<applicant_statement>\n{statement}\n</applicant_statement>\n\n"
-        f"<source_records>\n{json.dumps(records, indent=2)}\n</source_records>\n\n"
+        f"<source_records>\n{records}\n</source_records>\n\n"
         f"{found_lines(rules)}"
     )
 

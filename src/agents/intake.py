@@ -9,6 +9,7 @@ import json
 
 from pydantic import JsonValue
 
+from src.agents.privacy import ask_privately
 from src.agents.prompts import INTAKE_SYSTEM_PROMPT
 from src.config import Effort
 from src.evidence.validator import normalize_text, read_pointer
@@ -53,7 +54,8 @@ def intake_agent(
 
     Raises:
         RetryableError: passed on from the LLM call, so the caller can retry.
-        NonRetryableError: passed on from the LLM call.
+        NonRetryableError: passed on from the LLM call, or "privacy" when a
+            personal value could not be hidden from the model.
     """
     result = run_intake_rules(raw_application, policy)
     application = result.application
@@ -63,15 +65,20 @@ def intake_agent(
     statement = application.applicant_statement
     if statement is None:
         return skip_llm(result, "the statement is empty")
-    answer = llm.complete(
+    # Personal values in the prompt are swapped for labels before the call and
+    # back after it, so the model never sees them (ADR-0006).
+    documents: list[JsonValue] = [raw_application]
+    interpretation = ask_privately(
+        llm,
         AgentName.INTAKE,
         deployment,
         effort,
         INTAKE_SYSTEM_PROMPT,
         build_user_prompt(application),
         IntakeInterpretation,
+        documents,
     )
-    return accept_interpretation(result, raw_application, statement, answer.output)
+    return accept_interpretation(result, raw_application, statement, interpretation)
 
 
 def skip_llm(result: IntakeResult, reason: str) -> IntakeResult:
@@ -92,8 +99,9 @@ def form_fields(application: NormalizedApplication) -> dict[str, JsonValue]:
     """Return the form answers the LLM needs, laid out the way the application is.
 
     The layout matches the application, so a field the LLM names is a real path.
-    Names, date of birth, license number, street and VIN are left out: reading the
-    statement does not need them, so they are not sent to the model.
+    Names, date of birth, license number, street and VIN are left out, because
+    reading the statement does not need them. Any personal value that is shown,
+    such as the city, is swapped for a label before the call (ADR-0006).
     """
     applicant = application.applicant
     licensed = None
