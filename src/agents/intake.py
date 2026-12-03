@@ -6,10 +6,10 @@ rest is recorded in rejected_llm_items with the reason.
 """
 
 import json
-from pathlib import Path
 
 from pydantic import JsonValue
 
+from src.agents.prompts import INTAKE_SYSTEM_PROMPT
 from src.config import Effort
 from src.evidence.validator import normalize_text, read_pointer
 from src.llm.client import LLMClient
@@ -28,7 +28,6 @@ from src.schemas.intake import (
     StatementIssueType,
 )
 
-SYSTEM_PROMPT_PATH = Path(__file__).parent / "prompts" / "intake.md"
 STATEMENT_PATH = "/applicant_statement"
 
 
@@ -68,7 +67,7 @@ def intake_agent(
         AgentName.INTAKE,
         deployment,
         effort,
-        SYSTEM_PROMPT_PATH.read_text(),
+        INTAKE_SYSTEM_PROMPT,
         build_user_prompt(application),
         IntakeInterpretation,
     )
