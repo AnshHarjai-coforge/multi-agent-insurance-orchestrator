@@ -78,5 +78,60 @@
     ],
     "conflict_notes": [],
     "gap_notes": []
+  },
+  "risk_scoring": {
+    "explanation": "The score is 90, in the deny band: the base of 20, plus 8 for a driver aged 21 (RF-01), 12 for two minor violations (RF-02), 20 for a major violation (RF-03), 12 for an at-fault accident (RF-04), 10 for a 455 hp engine (RF-05), 5 for a high theft index (RF-07) and 8 for a high-risk territory (RF-08), minus 5 for the 5-star rating (RF-06).",
+    "factor_commentary": [
+      {
+        "factor_id": "RF-01",
+        "comment": "The driver is 21 at submission."
+      },
+      {
+        "factor_id": "RF-02",
+        "comment": "Speeding in 2024 and an unsafe lane change in 2025, both within 36 months."
+      },
+      {
+        "factor_id": "RF-03",
+        "comment": "Reckless operation in October 2025 is a major violation."
+      },
+      {
+        "factor_id": "RF-04",
+        "comment": "An at-fault collision in June 2025 paid $9,200."
+      },
+      {
+        "factor_id": "RF-05",
+        "comment": "The engine is rated at 455 hp."
+      },
+      {
+        "factor_id": "RF-06",
+        "comment": "The car still has a 5-star crash-test rating."
+      },
+      {
+        "factor_id": "RF-07",
+        "comment": "A theft index of 310 is about three times the average."
+      },
+      {
+        "factor_id": "RF-08",
+        "comment": "The car is garaged in a high-risk territory."
+      }
+    ],
+    "considerations": [
+      {
+        "summary": "The three violations all fall within the last two years, the most recent one month before the application, so the pattern is recent and continuing.",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-TB774520",
+            "field_path": "/violations/0/violation_date",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-TB774520",
+            "field_path": "/violations/2/violation_date",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      }
+    ]
   }
 }

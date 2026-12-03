@@ -59,5 +59,31 @@
     ],
     "conflict_notes": [],
     "gap_notes": []
+  },
+  "risk_scoring": {
+    "explanation": "The score is 35, in the approve band: the base of 20, plus 20 for a major violation (RF-01), minus 5 for the 5-star car (RF-02). Two knockout rules also matched, a license suspended for a driving offence and a DUI within 60 months, which allow a denial whatever the score.",
+    "factor_commentary": [
+      {
+        "factor_id": "RF-01",
+        "comment": "A DUI in January 2025 counts as a major violation."
+      },
+      {
+        "factor_id": "RF-02",
+        "comment": "The car has a 5-star crash-test rating."
+      }
+    ],
+    "considerations": [
+      {
+        "summary": "The applicant says their wife will do most of the driving while the license is suspended, but she is not on the application.",
+        "evidence": [
+          {
+            "source_id": "APP-1010",
+            "field_path": "/applicant_statement",
+            "quote": "my wife will do most of the driving"
+          }
+        ],
+        "warrants_human_review": true
+      }
+    ]
   }
 }

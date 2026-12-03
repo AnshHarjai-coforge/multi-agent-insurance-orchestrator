@@ -48,5 +48,31 @@
         "impact": "No claims history was found, so past accidents and paid claims are unknown."
       }
     ]
+  },
+  "risk_scoring": {
+    "explanation": "The score is 12, in the approve band: the base of 20, minus 5 for the 5-star car (RF-01) and minus 3 for low mileage (RF-02). It is incomplete: no driving record or claims history was found, so eight scoring inputs are missing and could hide risk points.",
+    "factor_commentary": [
+      {
+        "factor_id": "RF-01",
+        "comment": "The 2021 CX-5 has a 5-star crash-test rating."
+      },
+      {
+        "factor_id": "RF-02",
+        "comment": "The applicant drives about 6,000 miles a year."
+      }
+    ],
+    "considerations": [
+      {
+        "summary": "The applicant moved from another state three months ago, so their earlier driving record and claims would be held in that state and were not searched.",
+        "evidence": [
+          {
+            "source_id": "APP-1005",
+            "field_path": "/applicant_statement",
+            "quote": "I moved from Oregon to Arizona three months ago"
+          }
+        ],
+        "warrants_human_review": true
+      }
+    ]
   }
 }

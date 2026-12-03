@@ -45,5 +45,27 @@
         "impact": "Without the license number and date of birth the claims history could not be checked, so past accidents and claims are unknown."
       }
     ]
+  },
+  "risk_scoring": {
+    "explanation": "The score is 23, in the approve band: the base of 20 plus 3 for a medium-risk territory (RF-01). It is incomplete: without the license number and date of birth, the driver's age and driving history could not be checked, so nine scoring inputs are missing and could hide risk points.",
+    "factor_commentary": [
+      {
+        "factor_id": "RF-01",
+        "comment": "The car is garaged in a medium-risk territory."
+      }
+    ],
+    "considerations": [
+      {
+        "summary": "The applicant says they could not find their license and will send the number later, so the driving record and claims history are still unknown.",
+        "evidence": [
+          {
+            "source_id": "APP-1003",
+            "field_path": "/applicant_statement",
+            "quote": "couldn't find my license while filling this out"
+          }
+        ],
+        "warrants_human_review": true
+      }
+    ]
   }
 }

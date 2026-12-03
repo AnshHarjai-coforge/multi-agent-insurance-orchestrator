@@ -68,5 +68,19 @@
     ],
     "conflict_notes": [],
     "gap_notes": []
+  },
+  "risk_scoring": {
+    "explanation": "The score is 10, in the approve band: the base of 20, minus 5 for the 5-star car (RF-01) and minus 5 for 60 months of continuous cover (RF-02). No rule added points: the driving record and claims history are clean and the territory is low risk.",
+    "factor_commentary": [
+      {
+        "factor_id": "RF-01",
+        "comment": "The 2022 Camry has the top crash-test rating of 5 stars."
+      },
+      {
+        "factor_id": "RF-02",
+        "comment": "The applicant has been insured without a break for 60 months."
+      }
+    ],
+    "considerations": []
   }
 }

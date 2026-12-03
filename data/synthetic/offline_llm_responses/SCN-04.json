@@ -81,5 +81,60 @@
       }
     ],
     "gap_notes": []
+  },
+  "risk_scoring": {
+    "explanation": "The score is 25, in the approve band: the base of 20, plus 12 for the at-fault collision (RF-01) and 3 for the medium-risk territory (RF-03), minus 5 for the 5-star car (RF-02) and 5 for 48 months of continuous cover (RF-04).",
+    "factor_commentary": [
+      {
+        "factor_id": "RF-01",
+        "comment": "One at-fault collision that paid $6,840, 14 months before the application."
+      },
+      {
+        "factor_id": "RF-02",
+        "comment": "The car has the top crash-test rating."
+      },
+      {
+        "factor_id": "RF-03",
+        "comment": "The car is garaged in a medium-risk territory."
+      },
+      {
+        "factor_id": "RF-04",
+        "comment": "The applicant has been insured without a break for 48 months."
+      }
+    ],
+    "considerations": [
+      {
+        "summary": "The at-fault collision is scored, but the application disclosed no accidents, which the score does not reflect.",
+        "evidence": [
+          {
+            "source_id": "APP-1004",
+            "field_path": "/disclosures/accidents_5y",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-88213",
+            "field_path": "/claims/0/fault",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": true
+      },
+      {
+        "summary": "The applicant calls the collision a minor scrape, but the claim paid $6,840.",
+        "evidence": [
+          {
+            "source_id": "APP-1004",
+            "field_path": "/applicant_statement",
+            "quote": "minor scrape in a parking lot"
+          },
+          {
+            "source_id": "CLM-88213",
+            "field_path": "/claims/0/amount_paid",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      }
+    ]
   }
 }

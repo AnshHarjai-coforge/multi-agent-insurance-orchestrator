@@ -65,5 +65,31 @@
     ],
     "conflict_notes": [],
     "gap_notes": []
+  },
+  "risk_scoring": {
+    "explanation": "The score is 18, in the approve band: the base of 20, plus 3 for a medium-risk territory (RF-01), minus 5 for 36 months of continuous cover (RF-02).",
+    "factor_commentary": [
+      {
+        "factor_id": "RF-01",
+        "comment": "The car is garaged in a medium-risk territory."
+      },
+      {
+        "factor_id": "RF-02",
+        "comment": "The applicant has been insured without a break for 36 months."
+      }
+    ],
+    "considerations": [
+      {
+        "summary": "The applicant drives for a rideshare app at weekends, which the rule table does not score and a personal auto policy may not cover.",
+        "evidence": [
+          {
+            "source_id": "APP-1011",
+            "field_path": "/applicant_statement",
+            "quote": "at weekends I drive for a rideshare app"
+          }
+        ],
+        "warrants_human_review": true
+      }
+    ]
   }
 }
