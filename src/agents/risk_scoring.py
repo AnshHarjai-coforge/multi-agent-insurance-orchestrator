@@ -91,6 +91,8 @@ def risk_scoring_agent(
 
 def evidence_text(refs: list[EvidenceRef]) -> str:
     """Write evidence pointers on one line, for example "CLM-88213 /claims/0"."""
+    if not refs:
+        return "none"
     parts = []
     for ref in refs:
         part = f"{ref.source_id} {ref.field_path}"
