@@ -1,6 +1,6 @@
 # PRD & Implementation Plan: Evidence-Based Multi-Agent Underwriting Pipeline
 
-> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test runs with the owner's approval); the Phase 2 and Phase 3 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
+> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5); the Phase 2 and Phase 3 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
 > **Line of business:** personal auto (your choice). **Models:** Claude Sonnet 5 (intake, enrichment, risk scoring) and Claude Opus 5 (recommendation) via Microsoft Foundry, each the other's fallback (ADR-0005).
 > All scoring rules, thresholds and data are **illustrative and synthetic**. They are not insurance-industry standards.
 
@@ -722,7 +722,7 @@ The case records its `llm_mode` (foundry or fake), so fake runs can be left out 
   - about $150 expected for the whole project: live smoke tests, prompt development, end-to-end runs, the cost and latency batch, and the eval runs
   - about $300 pessimistic, plus a $50 margin
   - with the hybrid mix (ADR-0005), about $0.26 per typical case and about $100 expected for the project ($215 pessimistic), which includes the model-selection eval (full benchmark once all-Sonnet and once all-Opus)
-  - replaced by measured figures after the Phase 3 live smoke test
+  - replaced by measured figures after the first live agent runs in Phase 4, and fully measured in Phase 7 (the Phase 3 smoke test is a tiny prompt of about 350 input tokens, about $0.004 for both calls, so it says nothing about the cost of a real case)
 - **Eval harness sizing:** a full benchmark of all 13 scenarios (12 make LLM calls), each run 3 times, plus a 4-case quick check (SCN-01, SCN-02, SCN-04, SCN-11) for prompt iteration.
 - **Before the case store (Phase 5):** see R16, decided in Phase 3.
 
