@@ -9,10 +9,12 @@ import pytest
 from src.agents.enrichment import enrichment_agent
 from src.agents.intake import intake_agent
 from src.llm.fake import FakeLLMClient, load_offline_answers
+from src.schemas.common import AgentName
 from src.schemas.intake import Processability
 from tests.helpers import (
     SYNTHETIC_DIR,
     PromptCapturingClient,
+    load_agent_io,
     load_application_raw,
     load_scenarios,
     make_policy,
@@ -122,6 +124,24 @@ def test_enrichment_prompt_holds_no_personal_value(scenario):
         raw, intake, make_source_store(), policy, llm, "claude-sonnet-5", "low"
     )
     values = _application_values(raw) + _record_values(result.source_snapshots)
+
+    leaked = _leaked(values, llm.user_prompts[0])
+
+    assert leaked == []
+
+
+def test_intake_prompt_hides_accented_names_and_city_in_any_form():
+    raw = load_application_raw("APP-1001")
+    raw["applicant"]["first_name"] = "José"
+    raw["applicant"]["last_name"] = "Núñez"
+    raw["applicant"]["address"]["city"] = "San José"
+    raw["applicant_statement"] = "José Núñez here. I drive around San José daily."
+    answer = load_agent_io("intake", "no_findings")
+    llm = PromptCapturingClient(FakeLLMClient({AgentName.INTAKE: answer}))
+    intake_agent(raw, make_policy(), llm, "claude-sonnet-5", "low")
+    # The plain text, the \u escapes that json.dumps writes by default, and the
+    # pieces left over when only part of a name is replaced.
+    values = ["José", "Núñez", "San José", "Jos\\u00e9", "N\\u00fa", "Jos", "Núñ"]
 
     leaked = _leaked(values, llm.user_prompts[0])
 
