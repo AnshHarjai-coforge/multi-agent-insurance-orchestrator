@@ -5,9 +5,11 @@ import pytest
 
 from src.agents.enrichment import enrichment_agent
 from src.agents.intake import intake_agent
+from src.agents.recommendation import recommendation_agent
 from src.agents.risk_scoring import risk_scoring_agent
 from src.llm.fake import FakeLLMClient, load_offline_answers
 from src.schemas.intake import Processability
+from src.schemas.recommendation import ReasonCode
 from tests.helpers import (
     SYNTHETIC_DIR,
     find_fact,
@@ -64,6 +66,26 @@ def _run_risk_scoring_offline(scenario):
     )
 
 
+def _run_recommendation_offline(scenario):
+    """Run all four agents on a scenario offline; return the recommendation."""
+    raw = _raw_application(scenario)
+    intake = _run_intake_offline(scenario)
+    enrichment = _run_enrichment_offline(scenario)
+    risk = _run_risk_scoring_offline(scenario)
+    llm = _offline_llm(scenario)
+    return recommendation_agent(
+        raw,
+        intake,
+        enrichment,
+        risk,
+        make_source_store(),
+        make_policy(),
+        llm,
+        "claude-opus-5",
+        "medium",
+    )
+
+
 def _processable_scenarios():
     """Return the scenarios whose case goes on past Intake."""
     scenarios = []
@@ -77,6 +99,27 @@ def _processable_ids():
     """Return the IDs of the scenarios that go on past Intake."""
     ids = []
     for scenario in _processable_scenarios():
+        ids.append(scenario.scenario_id)
+    return ids
+
+
+def _decided_by_agents():
+    """Return the scenarios whose expected outcome comes from the four agents.
+
+    SCN-08's REFER comes from escalation after every attempt fails, which the
+    agents alone cannot show; it is tested with the graph in Phase 8.
+    """
+    scenarios = []
+    for scenario in _processable_scenarios():
+        if ReasonCode.PIPELINE_FAILURE not in scenario.expected.reason_codes:
+            scenarios.append(scenario)
+    return scenarios
+
+
+def _decided_ids():
+    """Return the IDs of the scenarios whose outcome comes from the agents."""
+    ids = []
+    for scenario in _decided_by_agents():
         ids.append(scenario.scenario_id)
     return ids
 
@@ -162,3 +205,42 @@ def test_offline_risk_scoring_answer_comments_on_every_factor(scenario):
     comment_ids = _ids(result.factor_commentary, "factor_id")
 
     assert comment_ids == _ids(result.factors, "factor_id")
+
+
+# ---------- recommendation ----------
+
+
+@pytest.mark.parametrize("scenario", _processable_scenarios(), ids=_processable_ids())
+def test_offline_recommendation_answer_is_accepted_without_rejections(scenario):
+    result = _run_recommendation_offline(scenario)
+
+    rejected = result.rejected_llm_items
+
+    assert rejected == []
+
+
+@pytest.mark.parametrize("scenario", _decided_by_agents(), ids=_decided_ids())
+def test_offline_recommendation_fires_the_expected_gates(scenario):
+    result = _run_recommendation_offline(scenario)
+
+    gate_ids = _ids(result.gates_fired, "gate_id")
+
+    assert gate_ids == scenario.expected.gates
+
+
+@pytest.mark.parametrize("scenario", _decided_by_agents(), ids=_decided_ids())
+def test_offline_recommendation_reaches_the_expected_outcome(scenario):
+    result = _run_recommendation_offline(scenario)
+
+    outcome = result.outcome
+
+    assert outcome == scenario.expected.outcome
+
+
+@pytest.mark.parametrize("scenario", _decided_by_agents(), ids=_decided_ids())
+def test_offline_recommendation_answer_is_not_overridden(scenario):
+    result = _run_recommendation_offline(scenario)
+
+    override_reason = result.override_reason
+
+    assert override_reason is None
