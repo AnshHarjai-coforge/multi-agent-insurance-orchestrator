@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Amended:** 2026-12-03, after code review: one replacement pass, one label per exact spelling, letters in any language, and phone numbers or SSNs typed against a word.
 - **Source:** [PRD](../PRD.md) sections F, N and Q (Phase 4 decisions)
 
 ## Context
@@ -24,10 +25,10 @@ Leaving personal fields out of the prompt is not enough, because personal values
 
 **Option 2: stand-in labels, with a check that fails closed.** `src/agents/privacy.py`:
 
-1. **Lookup table per call.** Python collects the personal values of the case from the application and the records it was given: names (word by word), date of birth, license number, VIN, street, city, ZIP codes and claim numbers. It also searches the prompt for emails, phone numbers, SSNs and VIN-like text. Each value gets a label such as `[NAME_1]`, `[LICENSE_1]` or `[ZIP_2]`.
-2. **Hide.** Every occurrence in the finished user prompt is replaced, in any case, wherever it sits (record IDs and Python's own text included), but never inside a longer word or number. Longer values are replaced first.
-3. **Fail closed.** If a personal value or pattern is still in the prompt, the call is not made: `NonRetryableError("privacy")`, which escalates the case like any non-retryable error. The error names only the kind of value, never the value.
-4. **Restore.** The labels in the model's answer are swapped back before the post-LLM checks, so citations and quotes point at the real records and the real statement, and the evidence validator works unchanged.
+1. **Values per call.** Python collects the personal values of the case from the application and the records it was given: names (split into their letter-only parts, in any language, so "Smith-Jones" gives "Smith" and "Jones"), date of birth, license number, VIN, street, city, ZIP codes and claim numbers.
+2. **Hide, in one pass.** One pattern finds every known value (in any case, longest first, never inside a longer word or number, where "word" counts letters such as "é") and every email, phone number, SSN and VIN-like text. Phone numbers and SSNs only refuse a neighbouring digit, so "tel614-555-0199" is still hidden. Each match is replaced by a label such as `[NAME_1]`, `[LICENSE_1]` or `[ZIP_2]` as the pass goes, so a label already put in is never searched again. **Each exact spelling gets its own label** ("Jordan" and "JORDAN" differ), and the table remembers the exact text behind each label. Prompts are written with `ensure_ascii=False`, so "José" is not turned into `Jos\u00e9`, which no check would recognise.
+3. **Fail closed.** The labels are taken out of the prompt, and then if a personal value or pattern is still there, the call is not made: `NonRetryableError("privacy")`, which escalates the case like any non-retryable error. The error names only the kind of value, never the value.
+4. **Restore.** Each label in the model's answer is swapped back to the exact text it hid, before the post-LLM checks. Citations and quotes then point at the real records and the real statement, and the evidence validator works unchanged. Because the spelling is exact, a surname such as "Oh" that also matches the state code in `MVR-OH-…` still gives back `MVR-OH-…`.
 
 **Scope (owner's choice, option (b)):** direct identifiers plus location (ZIP codes and city). Dates of tickets and claims stay: without a date of birth they identify no one, and the model needs them to judge how recent an event is. Ages and years licensed stay.
 
@@ -46,6 +47,7 @@ Leaving personal fields out of the prompt is not enough, because personal values
 
 **Costs and limits**
 
-- A name that is also an ordinary word (for example a surname "Ford" next to a Ford car) is replaced everywhere it appears. This loses a little information but never leaks.
+- A name that is also an ordinary word (for example a surname "Ford" next to a Ford car, or "Oh" next to the state code OH) is replaced everywhere it appears. This loses a little information but never leaks, and the exact text comes back after the call.
+- The same value in two spellings has two labels, so the model cannot tell that `[NAME_1]` and `[NAME_2]` are one person. The prompts say so; nothing the model does depends on it.
 - Free-text details that no field lists can slip through (see the accepted limit).
 - The model must copy labels exactly when it quotes or cites; the prompts say so. A quote with a changed label fails its check and is rejected, which is safe.
