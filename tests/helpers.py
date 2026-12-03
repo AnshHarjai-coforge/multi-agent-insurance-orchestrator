@@ -1,7 +1,7 @@
 """Small, explicit builders for test data. Each returns a fresh object every call."""
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 
 from pydantic import BaseModel, JsonValue
 
@@ -10,6 +10,7 @@ from src.evidence.source_store import SourceStore
 from src.rules.intake_rules import run_intake_rules
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.schemas.application import NormalizedApplication
+from src.schemas.case import CaseRecord
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -31,6 +32,7 @@ from src.schemas.recommendation import (
 from src.schemas.risk import RiskAssessment, RiskBand, RiskFactor
 from src.schemas.scenario import Scenario, ScenarioCatalogue
 from src.schemas.sources import SourceType
+from src.schemas.trace import CaseEvent, EventType
 
 # Fixed paths into the repo, so tests never depend on a local .env file.
 POLICY_PATH = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
@@ -250,3 +252,35 @@ class SampleOutput(BaseModel):
 
     summary: str
     flagged: bool
+
+
+# A fixed moment, so tests never depend on the real clock.
+FIXED_TIME = datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
+
+
+def make_case_record(case_id: str = "C-1", llm_mode: str = "fake") -> CaseRecord:
+    """Return a new, unfinished case for SCN-01's application."""
+    return CaseRecord(
+        case_id=case_id,
+        application_id="APP-1001",
+        scenario_id="SCN-01",
+        llm_mode=llm_mode,
+        submitted_at=FIXED_TIME,
+        final_state=None,
+        langsmith_run_id=None,
+    )
+
+
+def make_succeeded_event(
+    case_id: str = "C-1", seq: int = 1, cost_usd: float | None = 0.01
+) -> CaseEvent:
+    """Return a successful intake attempt event whose LLM call cost cost_usd."""
+    return CaseEvent(
+        case_id=case_id,
+        seq=seq,
+        type=EventType.ATTEMPT_SUCCEEDED,
+        agent=AgentName.INTAKE,
+        attempt=1,
+        ts=FIXED_TIME,
+        payload={"deployment": "claude-sonnet-5", "cost_usd": cost_usd},
+    )
