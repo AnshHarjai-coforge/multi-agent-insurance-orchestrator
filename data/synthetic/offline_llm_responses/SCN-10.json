@@ -19,5 +19,45 @@
       "When do you expect your license to be reinstated?"
     ],
     "summary": "The applicant had a DUI early last year, their license is currently suspended, and they have finished the required classes. Their wife will do most of the driving until the license is restored."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The license is suspended for driving reasons after a DUI conviction (A21) on 2025-01-10.",
+        "direction": "INCREASES_RISK",
+        "materiality": "HIGH",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-MH551908",
+            "field_path": "/license_status",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-MH551908",
+            "field_path": "/suspension_type",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-MH551908",
+            "field_path": "/violations/0/acd_code",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The claims history has no claims.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "CLM-61734",
+            "field_path": "/claims",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [],
+    "gap_notes": []
   }
 }

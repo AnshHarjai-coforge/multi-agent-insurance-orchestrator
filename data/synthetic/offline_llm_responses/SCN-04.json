@@ -18,5 +18,68 @@
       "Was another car or property damaged in the parking lot scrape, and was an insurance claim made?"
     ],
     "summary": "The applicant mostly drives to work and mentions a minor scrape in a parking lot last year, described as nothing."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The applicant disclosed no accidents, but the claims history shows an at-fault collision on 2025-09-14 that paid $6,840.",
+        "direction": "INCREASES_RISK",
+        "materiality": "HIGH",
+        "evidence": [
+          {
+            "source_id": "APP-1004",
+            "field_path": "/disclosures/accidents_5y",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-88213",
+            "field_path": "/claims/0/fault",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-88213",
+            "field_path": "/claims/0/amount_paid",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The driving record shows a valid license and no violations.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-RE447192",
+            "field_path": "/license_status",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-RE447192",
+            "field_path": "/violations",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The car is garaged in a medium-risk territory.",
+        "direction": "INCREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "TER-43215",
+            "field_path": "/risk_tier",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [
+      {
+        "conflict_id": "CF-01",
+        "possible_explanations": "The applicant may not count the parking lot scrape mentioned in the statement as an accident, even though it was an at-fault collision claim that paid $6,840. It may also have been left out on purpose.",
+        "what_to_verify": "Confirm with the applicant and the prior carrier whether claim C-5521 is the parking lot scrape, and why it was not disclosed."
+      }
+    ],
+    "gap_notes": []
   }
 }
