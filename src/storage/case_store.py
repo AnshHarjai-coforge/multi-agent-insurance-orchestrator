@@ -140,13 +140,6 @@ class CaseStore:
             ],
         )
 
-    def save_final_state(self, case_id: str, final_state: dict[str, JsonValue]) -> None:
-        """Store the graph's last state on the case, which marks it finished."""
-        self.write(
-            "UPDATE cases SET final_state = ? WHERE case_id = ?",
-            [to_json(final_state), case_id],
-        )
-
     def finish_case(
         self,
         case_id: str,

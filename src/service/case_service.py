@@ -1,6 +1,6 @@
 """The case service: the functions scripts and the UI call to run and read cases (J.1).
 
-Phase 5 has the parts the two-agent pipeline needs; Phase 6 adds the rest of J.1.
+The cost report (build_cost_report) arrives with Phase 7.
 """
 
 import uuid
@@ -10,14 +10,16 @@ from typing import Any
 
 import langsmith
 from langchain_core.runnables import RunnableConfig
-from pydantic import JsonValue
+from pydantic import JsonValue, ValidationError
 
 from src.config import Settings
+from src.evidence.dataset import describe_validation_error
 from src.llm.client import LLMClient
 from src.observability.recorder import TraceRecorder
 from src.orchestration.context import RunContext
 from src.orchestration.graph import build_graph
-from src.schemas.case import CaseRecord, CaseStatus
+from src.schemas.application import RawApplication
+from src.schemas.case import CaseRecord, CaseStatus, SystemDecision
 from src.schemas.common import AgentName
 from src.schemas.trace import CaseEvent, EventType, TraceRow
 from src.service.build import Components
@@ -117,10 +119,12 @@ def submit_case(
     settings: Settings,
     clock: Callable[[], datetime],
 ) -> CaseRecord:
-    """Create a case, run the pipeline on it, save the final state and return it.
+    """Create a case, run the pipeline on it, save its decision and return it.
 
-    The case row and the case.submitted event are written before the graph runs,
-    so a crash leaves a case with no final state.
+    The case row (RUNNING) and the case.submitted event are written before the
+    graph runs, so a crash leaves a RUNNING case with no decision. When the graph
+    finishes, the final state, the outcome and the decision time are saved and
+    the case becomes DECIDED.
 
     Args:
         application_raw: the application as submitted.
@@ -131,13 +135,15 @@ def submit_case(
         clock: returns the current time; tests pass a fixed one.
 
     Raises:
-        ValueError: the application has no application_id.
+        ValueError: the application's structure is wrong (see
+            validate_application_payload); no case is created.
         SpendingCapError: a live case would start with the cap already reached.
         RetryableError, NonRetryableError: an agent failed (no retries until
             Phase 8); its failed attempt is already recorded.
     """
-    if "application_id" not in application_raw:
-        raise ValueError("the application has no application_id")
+    problems = validate_application_payload(application_raw)
+    if problems:
+        raise ValueError("the application's structure is wrong: " + "; ".join(problems))
     application_id = str(application_raw["application_id"])
     if settings.llm_mode == "foundry":
         check_spending_cap(components.store, settings.max_budget_usd)
@@ -173,7 +179,8 @@ def submit_case(
         components.langsmith,
         settings.langsmith_project,
     )
-    components.store.save_final_state(case_id, final_state)
+    decision = SystemDecision.model_validate(final_state["system_decision"])
+    components.store.finish_case(case_id, final_state, decision.outcome, clock())
     return components.store.load_case(case_id)
 
 
@@ -185,12 +192,20 @@ def validate_application_payload(payload: dict[str, JsonValue]) -> list[str]:
     date, a short VIN) are not problems here: Intake finds and reports those.
     The lines name fields and problems only, never the submitted values.
     """
-    raise NotImplementedError
+    try:
+        RawApplication.model_validate(payload)
+    except ValidationError as error:
+        return describe_validation_error("application", error)
+    return []
 
 
 def list_cases(store: CaseStore, status: CaseStatus | None) -> list[CaseRecord]:
-    """Return every case, or only RUNNING or DECIDED ones, oldest first."""
-    raise NotImplementedError
+    """Return every case, or only RUNNING or DECIDED ones, oldest first.
+
+    It only passes the call on to the store, because scripts and the UI may not
+    import src/storage/ (P.3).
+    """
+    return store.list_cases(status)
 
 
 def get_case(store: CaseStore, case_id: str) -> CaseRecord:
@@ -216,26 +231,33 @@ def trace_rows(events: list[CaseEvent]) -> list[TraceRow]:
 
     Each attempt_started event opens a row; its succeeded or failed event finishes
     it. A row that never finishes stays "unfinished" (the run crashed or is still
-    going). Case events (submitted, escalated, decided) give no row.
+    going). A skipped agent gets a "skipped" row with no attempt, so the table
+    names all four agents. Case events (submitted, escalated, decided) give no row.
     """
     rows: list[TraceRow] = []
     for event in events:
-        if event.agent is None or event.attempt is None:
+        if event.agent is None:
             continue
-        if event.type == EventType.ATTEMPT_STARTED:
-            rows.append(started_row(event.agent, event.attempt, event.ts))
+        if event.type == EventType.AGENT_SKIPPED:
+            rows.append(new_row(event.agent, None, "skipped", event.ts))
+        elif event.attempt is None:
+            continue
+        elif event.type == EventType.ATTEMPT_STARTED:
+            rows.append(new_row(event.agent, event.attempt, "unfinished", event.ts))
         else:
             index = open_row_index(rows, event.agent, event.attempt)
             rows[index] = finished_row(rows[index], event)
     return rows
 
 
-def started_row(agent: AgentName, attempt: int, started_at: datetime) -> TraceRow:
-    """Return the row of an attempt that has started and not yet finished."""
+def new_row(
+    agent: AgentName, attempt: int | None, status: str, started_at: datetime
+) -> TraceRow:
+    """Return a row with nothing measured yet: a started attempt, or a skipped agent."""
     return TraceRow(
         agent=agent,
         attempt=attempt,
-        status="unfinished",
+        status=status,
         started_at=started_at,
         duration_ms=None,
         deployment=None,

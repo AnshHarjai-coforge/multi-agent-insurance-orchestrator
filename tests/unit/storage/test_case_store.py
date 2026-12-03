@@ -71,15 +71,6 @@ def test_case_store_new_case_has_no_final_state(tmp_path):
     assert loaded.final_state is None
 
 
-def test_case_store_saved_final_state_is_returned_by_load_case(tmp_path):
-    store = _store(tmp_path)
-    store.create_case(make_case_record("C-1"))
-
-    store.save_final_state("C-1", FINAL_STATE)
-
-    assert store.load_case("C-1").final_state == FINAL_STATE
-
-
 def test_case_store_new_case_is_running(tmp_path):
     store = _store(tmp_path)
     store.create_case(make_case_record("C-1"))
