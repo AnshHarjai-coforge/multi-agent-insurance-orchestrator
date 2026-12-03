@@ -139,15 +139,16 @@ class TraceRecorder:
 
     def agent_skipped(self, agent: AgentName) -> None:
         """Record that an agent never ran, because the case escalated before it."""
-        raise NotImplementedError
+        self.record(EventType.AGENT_SKIPPED, agent, None, {})
 
     def case_escalated(self, escalation: dict[str, JsonValue]) -> None:
         """Record that the case went to a human, with the escalation slot."""
-        raise NotImplementedError
+        self.record(EventType.CASE_ESCALATED, None, None, {"escalation": escalation})
 
     def case_decided(self, system_decision: dict[str, JsonValue]) -> None:
         """Record the case's final decision, with the system_decision slot."""
-        raise NotImplementedError
+        payload: dict[str, JsonValue] = {"system_decision": system_decision}
+        self.record(EventType.CASE_DECIDED, None, None, payload)
 
 
 def failure_payload(
