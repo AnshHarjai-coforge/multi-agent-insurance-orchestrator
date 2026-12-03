@@ -35,6 +35,7 @@ from src.schemas.sources import SourceType
 # Fixed paths into the repo, so tests never depend on a local .env file.
 POLICY_PATH = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
 SYNTHETIC_DIR = PROJECT_ROOT / "data/synthetic"
+AGENT_IO_DIR = PROJECT_ROOT / "tests/fixtures/agent_io"
 
 
 def minimal_raw_application() -> dict:
@@ -156,6 +157,12 @@ def make_source_store() -> SourceStore:
 def load_application_raw(application_id: str) -> dict:
     """Return one synthetic application file as the plain dict a case receives."""
     path = SYNTHETIC_DIR / "applications" / f"{application_id}.json"
+    return json.loads(path.read_text())
+
+
+def load_agent_io(agent: str, name: str) -> dict:
+    """Return one scripted LLM answer from tests/fixtures/agent_io/<agent>/<name>.json."""
+    path = AGENT_IO_DIR / agent / f"{name}.json"
     return json.loads(path.read_text())
 
 

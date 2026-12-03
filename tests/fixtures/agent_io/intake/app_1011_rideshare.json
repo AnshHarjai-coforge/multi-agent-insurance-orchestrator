@@ -1,0 +1,13 @@
+{
+  "facts": [
+    {
+      "name": "commercial_use_indicated",
+      "quote": "at weekends I drive for a rideshare app"
+    }
+  ],
+  "issues": [],
+  "clarification_questions": [
+    "How many hours a week do you drive for the rideshare app?"
+  ],
+  "summary": "The applicant commutes during the week and drives for a rideshare app at weekends."
+}

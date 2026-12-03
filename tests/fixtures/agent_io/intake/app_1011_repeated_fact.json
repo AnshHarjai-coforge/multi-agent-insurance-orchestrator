@@ -1,0 +1,15 @@
+{
+  "facts": [
+    {
+      "name": "commercial_use_indicated",
+      "quote": "drive for a rideshare app"
+    },
+    {
+      "name": "commercial_use_indicated",
+      "quote": "to earn some extra money"
+    }
+  ],
+  "issues": [],
+  "clarification_questions": [],
+  "summary": "The applicant drives for a rideshare app at weekends."
+}

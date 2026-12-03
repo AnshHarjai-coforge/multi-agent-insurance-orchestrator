@@ -1,0 +1,13 @@
+{
+  "facts": [],
+  "issues": [
+    {
+      "issue_type": "INCONSISTENT",
+      "message": "Crash not disclosed.",
+      "quote": "I crashed into a wall on the highway",
+      "field_path": "/disclosures/accidents_5y"
+    }
+  ],
+  "clarification_questions": [],
+  "summary": "The applicant mentions a crash."
+}
