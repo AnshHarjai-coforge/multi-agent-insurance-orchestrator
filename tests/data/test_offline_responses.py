@@ -5,6 +5,7 @@ import pytest
 
 from src.agents.enrichment import enrichment_agent
 from src.agents.intake import intake_agent
+from src.agents.risk_scoring import risk_scoring_agent
 from src.llm.fake import FakeLLMClient, load_offline_answers
 from src.schemas.intake import Processability
 from tests.helpers import (
@@ -42,6 +43,24 @@ def _run_enrichment_offline(scenario):
     llm = _offline_llm(scenario)
     return enrichment_agent(
         raw, intake, make_source_store(), make_policy(), llm, "claude-sonnet-5", "low"
+    )
+
+
+def _run_risk_scoring_offline(scenario):
+    """Run intake, enrichment, then risk scoring on a scenario offline."""
+    raw = _raw_application(scenario)
+    intake = _run_intake_offline(scenario)
+    enrichment = _run_enrichment_offline(scenario)
+    llm = _offline_llm(scenario)
+    return risk_scoring_agent(
+        raw,
+        intake,
+        enrichment,
+        make_source_store(),
+        make_policy(),
+        llm,
+        "claude-sonnet-5",
+        "medium",
     )
 
 
@@ -122,3 +141,24 @@ def test_offline_enrichment_answer_notes_every_data_gap(scenario):
     note_ids = _ids(result.gap_notes, "gap_id")
 
     assert note_ids == _ids(result.data_gaps, "gap_id")
+
+
+# ---------- risk scoring ----------
+
+
+@pytest.mark.parametrize("scenario", _processable_scenarios(), ids=_processable_ids())
+def test_offline_risk_scoring_answer_is_accepted_without_rejections(scenario):
+    result = _run_risk_scoring_offline(scenario)
+
+    rejected = result.rejected_llm_items
+
+    assert rejected == []
+
+
+@pytest.mark.parametrize("scenario", _processable_scenarios(), ids=_processable_ids())
+def test_offline_risk_scoring_answer_comments_on_every_factor(scenario):
+    result = _run_risk_scoring_offline(scenario)
+
+    comment_ids = _ids(result.factor_commentary, "factor_id")
+
+    assert comment_ids == _ids(result.factors, "factor_id")
