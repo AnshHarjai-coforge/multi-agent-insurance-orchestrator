@@ -15,6 +15,7 @@ from pydantic import BaseModel, JsonValue
 
 from src.agents.enrichment import enrichment_agent
 from src.agents.intake import intake_agent
+from src.agents.recommendation import recommendation_agent
 from src.agents.risk_scoring import risk_scoring_agent
 from src.config import Settings, deployment_for, load_settings
 from src.evidence.dataset import load_scenario_application
@@ -25,8 +26,7 @@ from src.llm.fake import FakeLLMClient, load_offline_answers
 from src.llm.recording import RecordingLLMClient
 from src.rules.policy import load_policy
 
-# Grows by one name with each Phase 4 agent.
-AGENTS = ["intake", "enrichment", "risk_scoring"]
+AGENTS = ["intake", "enrichment", "risk_scoring", "recommendation"]
 
 
 def fail(message: str) -> NoReturn:
@@ -54,6 +54,7 @@ def agent_deployments(settings: Settings) -> dict[str, str]:
         "intake": deployment_for(settings, settings.model_intake),
         "enrichment": deployment_for(settings, settings.model_enrichment),
         "risk_scoring": deployment_for(settings, settings.model_risk_scoring),
+        "recommendation": deployment_for(settings, settings.model_recommendation),
     }
 
 
@@ -135,15 +136,28 @@ def run_chosen_agent(
     )
     if chosen == "enrichment":
         return enrichment
-    return risk_scoring_agent(
+    risk = risk_scoring_agent(
         raw_application,
         intake,
         enrichment,
         sources,
         policy,
-        llm,
+        client_for("risk_scoring", chosen, llm, offline),
         deployments["risk_scoring"],
         settings.effort_risk_scoring,
+    )
+    if chosen == "risk_scoring":
+        return risk
+    return recommendation_agent(
+        raw_application,
+        intake,
+        enrichment,
+        risk,
+        sources,
+        policy,
+        llm,
+        deployments["recommendation"],
+        settings.effort_recommendation,
     )
 
 
