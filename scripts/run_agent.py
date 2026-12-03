@@ -15,6 +15,7 @@ from pydantic import BaseModel, JsonValue
 
 from src.agents.enrichment import enrichment_agent
 from src.agents.intake import intake_agent
+from src.agents.risk_scoring import risk_scoring_agent
 from src.config import Settings, deployment_for, load_settings
 from src.evidence.dataset import load_scenario_application
 from src.evidence.source_store import SourceStore
@@ -25,7 +26,7 @@ from src.llm.recording import RecordingLLMClient
 from src.rules.policy import load_policy
 
 # Grows by one name with each Phase 4 agent.
-AGENTS = ["intake", "enrichment"]
+AGENTS = ["intake", "enrichment", "risk_scoring"]
 
 
 def fail(message: str) -> NoReturn:
@@ -52,6 +53,7 @@ def agent_deployments(settings: Settings) -> dict[str, str]:
     return {
         "intake": deployment_for(settings, settings.model_intake),
         "enrichment": deployment_for(settings, settings.model_enrichment),
+        "risk_scoring": deployment_for(settings, settings.model_risk_scoring),
     }
 
 
@@ -88,34 +90,60 @@ def make_llm(settings: Settings, llm_mode: str, offline: FakeLLMClient) -> LLMCl
     )
 
 
+def client_for(
+    agent: str, chosen: str, llm: LLMClient, offline: FakeLLMClient
+) -> LLMClient:
+    """Return llm for the chosen agent and the offline client for the ones before it."""
+    if agent == chosen:
+        return llm
+    return offline
+
+
 def run_chosen_agent(
-    agent: str,
+    chosen: str,
     raw_application: dict[str, JsonValue],
     settings: Settings,
     deployments: dict[str, str],
     offline: FakeLLMClient,
     llm: LLMClient,
 ) -> BaseModel:
-    """Run the chosen agent with llm, after the agents before it run offline."""
+    """Run the agents in order up to the chosen one, and return its result.
+
+    Only the chosen agent uses llm; the ones before it run on offline answers.
+    """
     policy = load_policy(settings.policy_path)
-    if agent == "intake":
-        return intake_agent(
-            raw_application, policy, llm, deployments["intake"], settings.effort_intake
-        )
     intake = intake_agent(
-        raw_application, policy, offline, deployments["intake"], settings.effort_intake
+        raw_application,
+        policy,
+        client_for("intake", chosen, llm, offline),
+        deployments["intake"],
+        settings.effort_intake,
     )
+    if chosen == "intake":
+        return intake
     if intake.application is None:
-        fail("enrichment cannot run: intake found the application unprocessable")
+        fail(f"{chosen} cannot run: intake found the application unprocessable")
     sources = SourceStore(settings.synthetic_data_dir / "sources")
-    return enrichment_agent(
+    enrichment = enrichment_agent(
         raw_application,
         intake,
         sources,
         policy,
-        llm,
+        client_for("enrichment", chosen, llm, offline),
         deployments["enrichment"],
         settings.effort_enrichment,
+    )
+    if chosen == "enrichment":
+        return enrichment
+    return risk_scoring_agent(
+        raw_application,
+        intake,
+        enrichment,
+        sources,
+        policy,
+        llm,
+        deployments["risk_scoring"],
+        settings.effort_risk_scoring,
     )
 
 
