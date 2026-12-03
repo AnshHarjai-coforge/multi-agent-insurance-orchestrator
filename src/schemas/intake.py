@@ -32,7 +32,7 @@ class InterpretedFactName(StrEnum):
 
     # The car is used to earn money: rideshare, delivery, business errands.
     COMMERCIAL_USE_INDICATED = "commercial_use_indicated"
-    # An accident, ticket or claim that the disclosures do not show.
+    # An accident or traffic violation that the disclosures do not show.
     UNDISCLOSED_INCIDENT_MENTIONED = "undisclosed_incident_mentioned"
     # Someone other than the applicant drives the car.
     ADDITIONAL_DRIVER_MENTIONED = "additional_driver_mentioned"
