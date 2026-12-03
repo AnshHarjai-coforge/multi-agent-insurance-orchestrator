@@ -6,8 +6,12 @@ from datetime import UTC, date, datetime
 from pydantic import BaseModel, JsonValue
 
 from src.config import PROJECT_ROOT, Settings
+from src.evidence.dataset import load_scenario_application
 from src.evidence.source_store import SourceStore
 from src.llm.client import LLMResult
+from src.llm.fake import FakeLLMClient, load_offline_answers
+from src.observability.recorder import TraceRecorder
+from src.orchestration.context import RunContext
 from src.rules.intake_rules import run_intake_rules
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.schemas.application import NormalizedApplication
@@ -34,6 +38,7 @@ from src.schemas.risk import RiskAssessment, RiskBand, RiskFactor
 from src.schemas.scenario import Scenario, ScenarioCatalogue
 from src.schemas.sources import SourceType
 from src.schemas.trace import CaseEvent, EventType
+from src.storage.case_store import CaseStore
 
 # Fixed paths into the repo, so tests never depend on a local .env file.
 POLICY_PATH = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
@@ -343,3 +348,23 @@ class FixedClock:
 
     def __call__(self):
         return self.times.pop(0)
+
+
+def make_run_context(tmp_path, scenario_id: str = "SCN-01", llm=None) -> RunContext:
+    """Return a run context for case C-1 with the scenario's offline LLM answers.
+
+    The case store is a fresh file in the test's folder, and the case row exists.
+    Pass llm to use another client instead of the offline answers.
+    """
+    if llm is None:
+        llm = FakeLLMClient(load_offline_answers(SYNTHETIC_DIR, scenario_id))
+    store = CaseStore(tmp_path / "underwriting.sqlite")
+    store.create_case(make_case_record("C-1"))
+    settings = make_settings()
+    recorder = TraceRecorder(store, "C-1", settings, FixedClock([FIXED_TIME] * 50))
+    return RunContext(llm, make_source_store(), make_policy(), recorder, settings)
+
+
+def load_scenario_raw(scenario_id: str) -> dict:
+    """Return the submitted application of a scenario, as plain JSON data."""
+    return load_scenario_application(SYNTHETIC_DIR, scenario_id)

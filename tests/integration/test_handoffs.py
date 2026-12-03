@@ -1,0 +1,221 @@
+"""Intake hands its result to Enrichment through the graph (lab steps 3 and 4)."""
+
+import pytest
+from langgraph.graph import END, START, StateGraph
+
+from src.agents.enrichment import enrichment_agent
+from src.agents.intake import intake_agent
+from src.llm.errors import NonRetryableError
+from src.llm.fake import FakeLLMClient, load_offline_answers
+from src.orchestration.context import RunContext
+from src.orchestration.graph import build_graph
+from src.orchestration.nodes import enrichment_node
+from src.orchestration.state import CaseState
+from src.schemas.common import AgentName
+from src.schemas.intake import IntakeResult
+from src.schemas.trace import EventType
+from tests.helpers import SYNTHETIC_DIR, load_scenario_raw, make_run_context
+
+
+def _run(context, scenario_id="SCN-01"):
+    """Run the two-agent graph on a scenario's application; return the last state."""
+    return build_graph().invoke(
+        {"application_raw": load_scenario_raw(scenario_id)}, context=context
+    )
+
+
+def _events(context):
+    """Return every event the run recorded for case C-1."""
+    return context.recorder.store.load_events("C-1")
+
+
+def _event(context, event_type, agent):
+    """Return the first recorded event of a type for an agent."""
+    for event in _events(context):
+        if event.type == event_type and event.agent == agent:
+            return event
+    raise AssertionError(f"no {event_type} event for {agent}")
+
+
+def _types_and_agents(context):
+    """Return [type, agent] for every recorded event, in order."""
+    pairs = []
+    for event in _events(context):
+        pairs.append([event.type, event.agent])
+    return pairs
+
+
+def _attempt_numbers(context):
+    """Return the attempt number of every recorded event, in order."""
+    attempts = []
+    for event in _events(context):
+        attempts.append(event.attempt)
+    return attempts
+
+
+def _successes_with_tokens(context):
+    """Return, for each successful attempt, whether it recorded token counts."""
+    has_tokens = []
+    for event in _events(context):
+        if event.type == EventType.ATTEMPT_SUCCEEDED:
+            has_tokens.append("input_tokens" in event.payload)
+    return has_tokens
+
+
+def _intake_answer_only():
+    """Return a fake client with SCN-01's intake answer and no enrichment answer."""
+    answers = load_offline_answers(SYNTHETIC_DIR, "SCN-01")
+    return FakeLLMClient({AgentName.INTAKE: answers[AgentName.INTAKE]})
+
+
+def _standalone_intake(context, scenario_id="SCN-01"):
+    """Run the Intake agent on its own, outside the graph."""
+    return intake_agent(
+        load_scenario_raw(scenario_id),
+        context.policy,
+        context.llm,
+        "claude-sonnet-5",
+        "low",
+    )
+
+
+def _enrichment_only_graph():
+    """Build a graph with only the enrichment node, to feed it any intake slot."""
+    builder = StateGraph(CaseState, context_schema=RunContext)
+    builder.add_node(AgentName.ENRICHMENT, enrichment_node)
+    builder.add_edge(START, AgentName.ENRICHMENT)
+    builder.add_edge(AgentName.ENRICHMENT, END)
+    return builder.compile()
+
+
+# ---------- the hand-off ----------
+
+
+def test_two_agent_graph_fills_the_intake_and_enrichment_slots(tmp_path):
+    context = make_run_context(tmp_path)
+
+    final = _run(context)
+
+    assert sorted(final) == ["application_raw", "enrichment", "intake"]
+
+
+def test_two_agent_graph_intake_slot_matches_a_standalone_intake_run(tmp_path):
+    context = make_run_context(tmp_path)
+
+    final = _run(context)
+
+    assert final["intake"] == _standalone_intake(context).model_dump(mode="json")
+
+
+def test_two_agent_graph_enrichment_slot_matches_a_standalone_run(tmp_path):
+    context = make_run_context(tmp_path)
+    intake = _standalone_intake(context)
+    expected = enrichment_agent(
+        load_scenario_raw("SCN-01"),
+        intake,
+        context.sources,
+        context.policy,
+        context.llm,
+        "claude-sonnet-5",
+        "low",
+    )
+
+    final = _run(context)
+
+    assert final["enrichment"] == expected.model_dump(mode="json")
+
+
+def test_two_agent_graph_enrichment_receives_what_intake_produced(tmp_path):
+    context = make_run_context(tmp_path)
+
+    _run(context)
+
+    produced = _event(context, EventType.ATTEMPT_SUCCEEDED, AgentName.INTAKE)
+    received = _event(context, EventType.ATTEMPT_STARTED, AgentName.ENRICHMENT)
+    assert (
+        received.payload["received"]["intake"] == produced.payload["produced"]["intake"]
+    )
+
+
+def test_two_agent_graph_intake_slot_is_a_valid_intake_result(tmp_path):
+    context = make_run_context(tmp_path)
+
+    final = _run(context)
+
+    assert isinstance(IntakeResult.model_validate(final["intake"]), IntakeResult)
+
+
+def test_enrichment_node_with_a_malformed_intake_slot_raises_contract_error(
+    tmp_path,
+):
+    context = make_run_context(tmp_path)
+    state = {
+        "application_raw": load_scenario_raw("SCN-01"),
+        "intake": {"processability": "FULL"},
+    }
+
+    with pytest.raises(NonRetryableError) as caught:
+        _enrichment_only_graph().invoke(state, context=context)
+
+    assert caught.value.error_type == "contract"
+
+
+def test_two_agent_graph_unprocessable_application_stops_after_intake(tmp_path):
+    context = make_run_context(tmp_path, "SCN-09")
+
+    final = _run(context, "SCN-09")
+
+    assert "enrichment" not in final
+
+
+# ---------- the trace ----------
+
+
+def test_two_agent_graph_records_a_start_and_success_for_each_agent(tmp_path):
+    context = make_run_context(tmp_path)
+
+    _run(context)
+
+    assert _types_and_agents(context) == [
+        [EventType.ATTEMPT_STARTED, AgentName.INTAKE],
+        [EventType.ATTEMPT_SUCCEEDED, AgentName.INTAKE],
+        [EventType.ATTEMPT_STARTED, AgentName.ENRICHMENT],
+        [EventType.ATTEMPT_SUCCEEDED, AgentName.ENRICHMENT],
+    ]
+
+
+def test_two_agent_graph_records_langgraphs_attempt_number(tmp_path):
+    context = make_run_context(tmp_path)
+
+    _run(context)
+
+    assert _attempt_numbers(context) == [1, 1, 1, 1]
+
+
+def test_two_agent_graph_records_tokens_for_each_agents_llm_call(tmp_path):
+    context = make_run_context(tmp_path)
+
+    _run(context)
+
+    assert _successes_with_tokens(context) == [True, True]
+
+
+def test_two_agent_graph_records_the_primary_deployment_of_each_agent(tmp_path):
+    context = make_run_context(tmp_path)
+
+    _run(context)
+
+    produced = _event(context, EventType.ATTEMPT_SUCCEEDED, AgentName.ENRICHMENT)
+    assert produced.payload["deployment"] == "claude-sonnet-5"
+
+
+def test_two_agent_graph_records_a_failed_attempt_before_raising(tmp_path):
+    context = make_run_context(tmp_path, llm=_intake_answer_only())
+
+    with pytest.raises(KeyError):
+        _run(context)
+
+    assert _types_and_agents(context)[-1] == [
+        EventType.ATTEMPT_FAILED,
+        AgentName.ENRICHMENT,
+    ]
