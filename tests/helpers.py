@@ -38,6 +38,7 @@ from src.schemas.risk import RiskAssessment, RiskBand, RiskFactor
 from src.schemas.scenario import Scenario, ScenarioCatalogue
 from src.schemas.sources import SourceType
 from src.schemas.trace import CaseEvent, EventType
+from src.service.build import Components
 from src.storage.case_store import CaseStore
 
 # Fixed paths into the repo, so tests never depend on a local .env file.
@@ -368,3 +369,21 @@ def make_run_context(tmp_path, scenario_id: str = "SCN-01", llm=None) -> RunCont
 def load_scenario_raw(scenario_id: str) -> dict:
     """Return the submitted application of a scenario, as plain JSON data."""
     return load_scenario_application(SYNTHETIC_DIR, scenario_id)
+
+
+def make_components(tmp_path) -> Components:
+    """Return the run parts with a fresh case store in the test's folder."""
+    store = CaseStore(tmp_path / "underwriting.sqlite")
+    return Components(store, make_source_store(), make_policy())
+
+
+def offline_llm(scenario_id: str = "SCN-01") -> FakeLLMClient:
+    """Return a fake client with a scenario's offline answers."""
+    return FakeLLMClient(load_offline_answers(SYNTHETIC_DIR, scenario_id))
+
+
+class ExplodingLLMClient:
+    """An LLM client that must never be called."""
+
+    def complete(self, agent, deployment, effort, system, user, output_type):
+        raise AssertionError("no LLM call was expected")
