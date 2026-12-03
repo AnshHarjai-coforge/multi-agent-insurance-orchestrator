@@ -20,7 +20,9 @@ from src.rules.policy import UnderwritingPolicy
 from src.schemas.application import NormalizedApplication
 from src.schemas.common import AgentName
 from src.schemas.enrichment import (
+    Conflict,
     ConflictNote,
+    DataGap,
     EnrichmentInterpretation,
     EnrichmentResult,
     Finding,
@@ -164,7 +166,12 @@ def accept_interpretation(
         finding_id = f"FN-{len(findings) + 1:02d}"
         findings.append(
             check_finding(
-                proposed, finding_id, raw_application, rules, sources, rejected
+                proposed,
+                finding_id,
+                raw_application,
+                rules.source_snapshots,
+                sources,
+                rejected,
             )
         )
     return EnrichmentResult(
@@ -174,8 +181,10 @@ def accept_interpretation(
         conflicts=rules.conflicts,
         data_gaps=rules.data_gaps,
         findings=findings,
-        conflict_notes=accept_conflict_notes(interpretation, rules, rejected),
-        gap_notes=accept_gap_notes(interpretation, rules, rejected),
+        conflict_notes=accept_conflict_notes(
+            interpretation.conflict_notes, rules.conflicts, rejected
+        ),
+        gap_notes=accept_gap_notes(interpretation.gap_notes, rules.data_gaps, rejected),
         rejected_llm_items=rejected,
     )
 
@@ -184,7 +193,7 @@ def check_finding(
     proposed: ProposedFinding,
     finding_id: str,
     raw_application: dict[str, JsonValue],
-    rules: EnrichmentResult,
+    source_snapshots: dict[str, JsonValue],
     sources: SourceStore,
     rejected: list[str],
 ) -> Finding:
@@ -193,9 +202,7 @@ def check_finding(
     A finding with a bad pointer is kept, as UNVERIFIED, so a human still sees
     it; each bad pointer is recorded as a rejected line.
     """
-    problems = check_refs(
-        proposed.evidence, raw_application, rules.source_snapshots, sources
-    )
+    problems = check_refs(proposed.evidence, raw_application, source_snapshots, sources)
     for problem in problems:
         rejected.append(f"{finding_id}: {problem}")
     return Finding(
@@ -227,17 +234,15 @@ def note_problem(
 
 
 def accept_conflict_notes(
-    interpretation: EnrichmentInterpretation,
-    rules: EnrichmentResult,
-    rejected: list[str],
+    notes: list[ConflictNote], conflicts: list[Conflict], rejected: list[str]
 ) -> list[ConflictNote]:
     """Keep one note per conflict that Python found; record why others are dropped."""
     known_ids = []
-    for conflict in rules.conflicts:
+    for conflict in conflicts:
         known_ids.append(conflict.conflict_id)
     accepted: list[ConflictNote] = []
     noted_ids: list[str] = []
-    for note in interpretation.conflict_notes:
+    for note in notes:
         problem = note_problem(note.conflict_id, "conflict", known_ids, noted_ids)
         if problem is not None:
             rejected.append(f"conflict note {note.conflict_id}: {problem}")
@@ -248,17 +253,15 @@ def accept_conflict_notes(
 
 
 def accept_gap_notes(
-    interpretation: EnrichmentInterpretation,
-    rules: EnrichmentResult,
-    rejected: list[str],
+    notes: list[GapNote], data_gaps: list[DataGap], rejected: list[str]
 ) -> list[GapNote]:
     """Keep one note per data gap that Python found; record why others are dropped."""
     known_ids = []
-    for gap in rules.data_gaps:
+    for gap in data_gaps:
         known_ids.append(gap.gap_id)
     accepted: list[GapNote] = []
     noted_ids: list[str] = []
-    for note in interpretation.gap_notes:
+    for note in notes:
         problem = note_problem(note.gap_id, "data gap", known_ids, noted_ids)
         if problem is not None:
             rejected.append(f"data gap note {note.gap_id}: {problem}")
