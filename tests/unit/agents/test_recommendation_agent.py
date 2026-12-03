@@ -318,7 +318,7 @@ def test_recommendation_agent_bad_citation_is_kept():
     assert len(cited) == 5
 
 
-def test_recommendation_agent_approve_citing_nothing_behind_its_key_factors_is_downgraded():
+def test_recommendation_agent_approve_not_backing_key_factors_is_downgraded():
     result = _run("APP-1001", "app_1001_approve_unrelated_citation")
 
     outcome = result.outcome
@@ -345,7 +345,7 @@ def test_recommendation_agent_unbacked_approve_adds_the_evidence_reason_code():
     ]
 
 
-def test_recommendation_agent_approve_whose_key_factors_are_all_rejected_is_downgraded():
+def test_recommendation_agent_approve_with_only_unknown_key_factors_is_downgraded():
     result = _run("APP-1001", "app_1001_approve_unknown_key_factor")
 
     outcome = result.outcome

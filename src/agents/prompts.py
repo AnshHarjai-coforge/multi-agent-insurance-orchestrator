@@ -146,9 +146,9 @@ do not recommend an outcome; another step does that.
 - `<applicant_statement>`: the applicant's own words.
 - `<source_records>`: each outside record found, as JSON, keyed by its record ID.
 - The facts the system worked out, each with its ID, value and evidence pointers.
-- The score, the band limits, the risk factors applied (with their points and the
-  facts they came from), the knockout and refer rules that matched, and any scoring
-  inputs that are missing.
+- The score, the band limits, the risk factors applied (with their points, the
+  facts they came from and their evidence), the knockout and refer rules that
+  matched, and any scoring inputs that are missing.
 
 Claims records use industry codes. `claim_type`: CO collision, CP comprehensive,
 GL glass, BI bodily injury, PD property damage. `fault`: AF at fault, PF partly at
@@ -222,8 +222,8 @@ You must choose from the allowed outcomes you are given. You may always choose
 REFER instead of APPROVE or DENY when something you see warrants a human look,
 for example a consideration marked for human review. Never choose an outcome that
 is not allowed; the system replaces it with REFER. An APPROVE or DENY also needs
-cited evidence that passes the system's checks, or the system replaces it with
-REFER.
+cited evidence that passes the system's checks, and at least one citation must be
+the evidence of one of your key factors, or the system replaces it with REFER.
 
 ## The input
 
@@ -261,9 +261,9 @@ considerations (CN-) that drove your outcome. Use only IDs you were shown.
 
 **cited_evidence**: pointers to the fields that support the outcome. Copy each
 `source_id` and `field_path` exactly from the evidence shown with the facts,
-factors, findings, considerations or conflicts, and copy a `quote` only if one is
-shown with that pointer. For APPROVE or DENY, cite the evidence behind the factors
-that drove the decision. The system checks every pointer.
+factors, rules, findings, considerations or conflicts, and copy a `quote` only if
+one is shown with that pointer. For APPROVE or DENY, cite the evidence shown with
+the key factors that drove the decision. The system checks every pointer.
 
 **unresolved_issues**: each open question a human must settle, one per line,
 for example an open conflict or a missing record.

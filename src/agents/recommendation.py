@@ -9,7 +9,6 @@ decision more cautious.
 
 from pydantic import JsonValue
 
-from src.agents.enrichment import note_problem
 from src.agents.privacy import ask_privately
 from src.agents.prompts import RECOMMENDATION_SYSTEM_PROMPT
 from src.agents.risk_scoring import evidence_text, fact_lines, score_lines
@@ -28,7 +27,7 @@ from src.schemas.enrichment import (
     Finding,
     GapNote,
 )
-from src.schemas.evidence import EvidenceStatus
+from src.schemas.evidence import EvidenceRef, EvidenceStatus
 from src.schemas.intake import IntakeResult
 from src.schemas.recommendation import (
     GateResult,
@@ -104,7 +103,8 @@ def recommendation_agent(
         gates_fired,
         allowed,
         reason_codes(gates_fired, risk),
-        known_item_ids(enrichment, risk),
+        enrichment,
+        risk,
         problems,
     )
 
@@ -261,14 +261,66 @@ def accept_key_factors(
     """Keep each key factor that names a known item once; record why others drop."""
     accepted: list[str] = []
     for item_id in item_ids:
-        problem = note_problem(
-            item_id, "factor, finding or consideration", known_ids, accepted
-        )
-        if problem is not None:
-            rejected.append(f"key factor {item_id}: {problem}")
-            continue
-        accepted.append(item_id)
+        if item_id not in known_ids:
+            rejected.append(
+                f"key factor {item_id}: no such factor, finding or consideration"
+            )
+        elif item_id in accepted:
+            rejected.append(f"key factor {item_id}: already listed")
+        else:
+            accepted.append(item_id)
     return accepted
+
+
+def key_factor_evidence(
+    key_factors: list[str],
+    enrichment: EnrichmentResult | None,
+    risk: RiskAssessment | None,
+) -> list[EvidenceRef]:
+    """Return the evidence pointers of the verified items the key factors name.
+
+    A risk factor is always verified, because Python built it from verified
+    facts. A finding or consideration counts only when every pointer of it
+    passed its check.
+    """
+    refs: list[EvidenceRef] = []
+    if risk is not None:
+        for factor in risk.factors:
+            if factor.factor_id in key_factors:
+                refs = refs + factor.evidence
+        for consideration in risk.considerations:
+            named = consideration.consideration_id in key_factors
+            if named and consideration.evidence_status == EvidenceStatus.VERIFIED:
+                refs = refs + consideration.evidence
+    if enrichment is not None:
+        for finding in enrichment.findings:
+            named = finding.finding_id in key_factors
+            if named and finding.evidence_status == EvidenceStatus.VERIFIED:
+                refs = refs + finding.evidence
+    return refs
+
+
+def backs(citation: EvidenceRef, pointer: EvidenceRef) -> bool:
+    """Say whether a citation points at the same field as a pointer, or inside it.
+
+    "/violations/0/acd_code" is inside "/violations/0", so it backs that pointer.
+    """
+    if citation.source_id != pointer.source_id:
+        return False
+    if citation.field_path == pointer.field_path:
+        return True
+    return citation.field_path.startswith(pointer.field_path + "/")
+
+
+def cites_key_factor_evidence(
+    cited: list[EvidenceRef], key_evidence: list[EvidenceRef]
+) -> bool:
+    """Say whether at least one citation backs the evidence of a key factor."""
+    for citation in cited:
+        for pointer in key_evidence:
+            if backs(citation, pointer):
+                return True
+    return False
 
 
 def not_allowed_reason(proposed: Outcome, allowed: list[Outcome]) -> str | None:
@@ -278,18 +330,30 @@ def not_allowed_reason(proposed: Outcome, allowed: list[Outcome]) -> str | None:
     return f"{proposed} is not allowed by the gates (allowed: {', '.join(allowed)})"
 
 
-def unsupported_reason(proposed: Outcome, cited_status: EvidenceStatus) -> str | None:
-    """Say why an APPROVE or DENY lacks verified evidence, or None if it has it.
+def unsupported_reason(
+    proposed: Outcome, cited_status: EvidenceStatus, backed: bool
+) -> str | None:
+    """Say why an APPROVE or DENY lacks verified support, or None if it has it.
 
-    Verified means at least one citation, and every citation passed its check.
-    REFER needs no evidence: sending a case to a human is always safe.
+    Supported means every citation passed its check (and there is at least
+    one), and at least one of them backs a key factor (PRD F.4). REFER needs no
+    evidence: sending a case to a human is always safe.
+
+    Args:
+        proposed: the outcome the LLM proposed.
+        cited_status: the evidence status of all the citations together.
+        backed: whether a citation backs the evidence of a key factor.
     """
-    if proposed == Outcome.REFER or cited_status == EvidenceStatus.VERIFIED:
+    if proposed == Outcome.REFER:
         return None
-    return (
-        f"{proposed} is not backed by verified evidence "
-        f"(cited evidence: {cited_status})"
-    )
+    if cited_status != EvidenceStatus.VERIFIED:
+        return (
+            f"{proposed} is not backed by verified evidence "
+            f"(cited evidence: {cited_status})"
+        )
+    if not backed:
+        return f"{proposed} cites no evidence behind its key factors"
+    return None
 
 
 def accept_draft(
@@ -297,7 +361,8 @@ def accept_draft(
     gates_fired: list[GateResult],
     allowed: list[Outcome],
     codes: list[ReasonCode],
-    known_ids: list[str],
+    enrichment: EnrichmentResult | None,
+    risk: RiskAssessment | None,
     problems: list[str],
 ) -> Recommendation:
     """Turn the checked draft into the recommendation, overriding it if needed.
@@ -307,18 +372,24 @@ def accept_draft(
         gates_fired: the gates Python found.
         allowed: the outcomes the gates allow.
         codes: the reason codes from the gates.
-        known_ids: the IDs a key factor may name.
+        enrichment: the Enrichment result, for the findings key factors name.
+        risk: the Risk scoring result, for the factors and considerations.
         problems: one line per cited pointer that failed its check.
     """
     rejected: list[str] = []
     for problem in problems:
         rejected.append(f"cited evidence: {problem}")
+    known_ids = known_item_ids(enrichment, risk)
     key_factors = accept_key_factors(draft.key_factors, known_ids, rejected)
     cited_status = evidence_status(draft.cited_evidence, problems)
+    key_evidence = key_factor_evidence(key_factors, enrichment, risk)
+    backed = cites_key_factor_evidence(draft.cited_evidence, key_evidence)
     reason_list = list(codes)
     override_reason = not_allowed_reason(draft.proposed_outcome, allowed)
     if override_reason is None:
-        override_reason = unsupported_reason(draft.proposed_outcome, cited_status)
+        override_reason = unsupported_reason(
+            draft.proposed_outcome, cited_status, backed
+        )
         if override_reason is not None:
             reason_list.append(ReasonCode.EVIDENCE_INSUFFICIENT_FOR_DECISION)
     outcome = draft.proposed_outcome

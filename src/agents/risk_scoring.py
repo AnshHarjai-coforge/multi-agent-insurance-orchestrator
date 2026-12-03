@@ -113,13 +113,14 @@ def fact_lines(facts: list[Fact]) -> list[str]:
 
 
 def factor_lines(factors: list[RiskFactor]) -> list[str]:
-    """List the risk factors, one per line, with their points and input facts."""
+    """List the risk factors, one per line, with points, input facts and evidence."""
     lines = []
     for factor in factors:
         facts = ", ".join(factor.input_fact_ids)
+        evidence = evidence_text(factor.evidence)
         lines.append(
             f'- {factor.factor_id} {factor.rule_id} "{factor.label}": '
-            f"{factor.points:+d} points, from {facts}"
+            f"{factor.points:+d} points, from {facts} (evidence: {evidence})"
         )
     if not factors:
         lines.append("- none")
@@ -127,11 +128,14 @@ def factor_lines(factors: list[RiskFactor]) -> list[str]:
 
 
 def hit_lines(hits: list[EligibilityHit]) -> list[str]:
-    """List the knockout or refer rules that matched, one per line."""
+    """List the knockout or refer rules that matched, one per line, with evidence."""
     lines = []
     for hit in hits:
         facts = ", ".join(hit.input_fact_ids)
-        lines.append(f'- {hit.rule_id} "{hit.label}", from {facts}')
+        evidence = evidence_text(hit.evidence)
+        lines.append(
+            f'- {hit.rule_id} "{hit.label}", from {facts} (evidence: {evidence})'
+        )
     if not hits:
         lines.append("- none")
     return lines
@@ -153,7 +157,9 @@ def score_lines(assessment: RiskAssessment, bands: Bands) -> list[str]:
     ]
     lines = lines + factor_lines(assessment.factors)
     lines.append("")
-    lines.append("Knockout rules matched (DENY is allowed whatever the score):")
+    # Neutral on purpose: the recommendation prompt reuses these lines, and only
+    # the gates say which outcomes are allowed (a conflict can still force REFER).
+    lines.append("Knockout rules matched (eligibility rules, apart from the score):")
     lines = lines + hit_lines(assessment.knockouts)
     lines.append("")
     lines.append("Refer rules matched (the case always goes to a human):")
