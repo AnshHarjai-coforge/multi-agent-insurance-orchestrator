@@ -1035,6 +1035,8 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
   - Recommendation SCN-01 (Opus 5, effort medium): 3,989 input and 801 output tokens (10.5 s). APPROVE inside {APPROVE, REFER}, no override; 7 citations, all verified; key factors RF-01, RF-02 and FN-01 to FN-04.
   - Recommendation SCN-04: 4,633 input and 1,187 output tokens (15.4 s). REFER under G3, no override; 9 citations including a verified quote; unresolved issues and a reviewer checklist naming claim C-5521 and the prior carrier.
   - Estimated cost of the four calls, from the Settings prices: about $0.13.
+- **Recommendation on Sonnet 5, a first look (2026-12-03, `MODEL_RECOMMENDATION=sonnet` for the run only; the same inputs as the Opus runs).** SCN-01: 3,989 input and 524 output tokens (4.9 s), APPROVE, 7 citations all verified. SCN-04: 4,633 input and 1,013 output tokens (9.4 s), REFER under G3, 7 citations all verified. No overrides, rejections or labels left. The outcomes and reasoning match Opus; Opus wrote fuller limitations and a more concrete checklist on SCN-01 (four checks against one generic one), and Sonnet called the verified statement quote "unverified" in one limitation line. Sonnet cost about $0.03 for both calls against about $0.09 for Opus, and took about half the time. Two scenarios are too few to switch; the model stays Opus until the model-selection eval (ADR-0005).
+- **Risk scoring prompt: engine power.** After the SCN-04 run called a 192 hp engine "relatively high", the prompt says that about 120 to 300 hp is ordinary. The fix has not yet been re-run live.
 
 **Optional add-ons (only after the project is complete; each is standalone):**
 
