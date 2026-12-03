@@ -137,6 +137,18 @@ class TraceRecorder:
             failure_payload(self.settings, deployment, error, call),
         )
 
+    def agent_skipped(self, agent: AgentName) -> None:
+        """Record that an agent never ran, because the case escalated before it."""
+        raise NotImplementedError
+
+    def case_escalated(self, escalation: dict[str, JsonValue]) -> None:
+        """Record that the case went to a human, with the escalation slot."""
+        raise NotImplementedError
+
+    def case_decided(self, system_decision: dict[str, JsonValue]) -> None:
+        """Record the case's final decision, with the system_decision slot."""
+        raise NotImplementedError
+
 
 def failure_payload(
     settings: Settings,

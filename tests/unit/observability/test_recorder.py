@@ -16,6 +16,12 @@ from tests.helpers import (
 
 RECEIVED = {"application_raw": {"applicant": {"first_name": "Jordan"}}}
 PRODUCED = {"intake": {"processability": "FULL"}}
+ESCALATION = {"reason_code": "INVALID_APPLICATION"}
+DECISION = {
+    "outcome": "REFER",
+    "reason_codes": ["INVALID_APPLICATION"],
+    "policy_version": "2026.1",
+}
 
 
 def _recorder(events, times=None):
@@ -68,6 +74,81 @@ def test_recorder_case_submitted_saves_a_case_submitted_event():
     recorder.case_submitted()
 
     assert events[0].type == EventType.CASE_SUBMITTED
+
+
+# ---------- agent skipped, case escalated, case decided ----------
+
+
+def test_recorder_agent_skipped_saves_an_agent_skipped_event():
+    events = []
+    recorder = _recorder(events)
+
+    recorder.agent_skipped(AgentName.ENRICHMENT)
+
+    assert events[0].type == EventType.AGENT_SKIPPED
+
+
+def test_recorder_agent_skipped_names_the_agent():
+    events = []
+    recorder = _recorder(events)
+
+    recorder.agent_skipped(AgentName.ENRICHMENT)
+
+    assert events[0].agent == AgentName.ENRICHMENT
+
+
+def test_recorder_agent_skipped_has_no_attempt():
+    events = []
+    recorder = _recorder(events)
+
+    recorder.agent_skipped(AgentName.ENRICHMENT)
+
+    assert events[0].attempt is None
+
+
+def test_recorder_case_escalated_saves_a_case_escalated_event():
+    events = []
+    recorder = _recorder(events)
+
+    recorder.case_escalated(ESCALATION)
+
+    assert events[0].type == EventType.CASE_ESCALATED
+
+
+def test_recorder_case_escalated_records_the_escalation():
+    events = []
+    recorder = _recorder(events)
+
+    recorder.case_escalated(ESCALATION)
+
+    assert events[0].payload == {"escalation": ESCALATION}
+
+
+def test_recorder_case_decided_saves_a_case_decided_event():
+    events = []
+    recorder = _recorder(events)
+
+    recorder.case_decided(DECISION)
+
+    assert events[0].type == EventType.CASE_DECIDED
+
+
+def test_recorder_case_decided_records_the_decision():
+    events = []
+    recorder = _recorder(events)
+
+    recorder.case_decided(DECISION)
+
+    assert events[0].payload == {"system_decision": DECISION}
+
+
+def test_recorder_case_decided_is_not_tied_to_an_agent():
+    events = []
+    recorder = _recorder(events)
+
+    recorder.case_decided(DECISION)
+
+    assert events[0].agent is None
 
 
 # ---------- attempt started ----------
