@@ -37,7 +37,7 @@ Anything that changes the score, the allowed outcomes, or whether evidence count
 
 **How each agent applies this**
 
-- Each agent runs its deterministic steps, makes **one** structured LLM call (`messages.parse` with a Pydantic model), and then runs **post-LLM checks** in Python:
+- Each agent runs its deterministic steps, makes **one** structured LLM call (`messages.create` with `output_config.format` built from a Pydantic model), and then runs **post-LLM checks** in Python:
 
   | Agent | Post-LLM checks |
   |---|---|

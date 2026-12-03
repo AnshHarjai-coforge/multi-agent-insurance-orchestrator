@@ -68,6 +68,12 @@ src/observability/ and src/storage/ are used only by src/service/ and src/orches
 
 ## Testing conventions
 
+- **Test-driven development (since Phase 3).** Build each piece of a phase in this order:
+  1. Write its tests first. Run them and check they fail for the right reason (not an import or typo error).
+  2. Commit them on their own: "Add failing tests for X".
+  3. Write the smallest code that makes them pass, run `scripts/check.py`, and commit: "Add X".
+  4. Tidy up only while the tests stay green.
+- Tests follow the AAA skill (`.claude/skills/aaa-unit-testing/`): one assert per new test, named `test_<unit>_<condition>_<expected>`. Where the skill and this file differ, this file wins: the only marker is `live` (no `slow`, `eval` or `paid`), and shared helpers live in `tests/helpers.py`.
 - Arrange, Act and Assert, separated by blank lines. One behaviour per test. Short tests with descriptive names (`test_scoring_ignores_unverified_violation_facts`).
 - Each module is tested on its own. Fixtures come from small explicit helpers in `tests/helpers.py`.
 - One marker (`--strict-markers`): `live`, for tests that call Foundry; they are opt-in only. The test's folder says what kind of test it is.
