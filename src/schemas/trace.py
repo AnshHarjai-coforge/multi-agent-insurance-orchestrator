@@ -34,3 +34,22 @@ class CaseEvent(BaseModel):
     # What the event carries, for example what an agent received or produced, and
     # the LLM call's deployment, tokens and cost.
     payload: dict[str, JsonValue]
+
+
+class TraceRow(BaseModel):
+    """One agent attempt as the trace table shows it: a start and its finish joined."""
+
+    agent: AgentName
+    attempt: int
+    # "succeeded", "failed", or "unfinished" when the run stopped mid-attempt.
+    status: str
+    started_at: datetime
+    # None while unfinished.
+    duration_ms: int | None
+    # None when the attempt made no LLM call, or its tokens are unknown.
+    deployment: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    cost_usd: float | None
+    # Set only on a failed attempt.
+    error_type: str | None

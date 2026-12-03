@@ -18,7 +18,7 @@ from src.observability.recorder import TraceRecorder
 from src.orchestration.context import RunContext
 from src.orchestration.graph import build_graph
 from src.schemas.case import CaseRecord
-from src.schemas.trace import CaseEvent
+from src.schemas.trace import CaseEvent, TraceRow
 from src.service.build import Components
 from src.storage.case_store import CaseStore
 
@@ -185,3 +185,8 @@ def get_case(store: CaseStore, case_id: str) -> CaseRecord:
 def get_case_events(store: CaseStore, case_id: str) -> list[CaseEvent]:
     """Return a case's timeline in order, for the trace view and the UI."""
     return store.load_events(case_id)
+
+
+def trace_rows(events: list[CaseEvent]) -> list[TraceRow]:
+    """Skeleton."""
+    raise NotImplementedError
