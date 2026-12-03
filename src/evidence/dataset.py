@@ -1,13 +1,14 @@
-"""Check the synthetic dataset: every file loads and the files agree with each other.
+"""Check the synthetic dataset, and read one scenario's application for a run.
 
-Each check returns a list of problems as plain text, so a caller can print them all
-at once instead of stopping at the first one.
+The checks make sure every file loads and the files agree with each other. Each
+check returns a list of problems as plain text, so a caller can print them all at
+once instead of stopping at the first one.
 """
 
 import json
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, JsonValue, ValidationError
 
 from src.schemas.application import RawApplication
 from src.schemas.scenario import ScenarioCatalogue
@@ -150,3 +151,23 @@ def check_dataset(data_dir: Path) -> list[str]:
         + check_scenarios(data_dir / "scenarios.json", applications_dir)
         + check_invalid_fixtures(data_dir / "invalid")
     )
+
+
+def load_scenario_application(
+    synthetic_data_dir: Path, scenario_id: str
+) -> dict[str, JsonValue]:
+    """Return the application a scenario runs, as the plain dict a case receives.
+
+    Raises:
+        ValueError: no scenario has this ID.
+    """
+    path = synthetic_data_dir / "scenarios.json"
+    catalogue = ScenarioCatalogue.model_validate_json(path.read_text())
+    for scenario in catalogue.scenarios:
+        if scenario.scenario_id == scenario_id:
+            application_path = (
+                synthetic_data_dir / "applications" / scenario.application_file
+            )
+            application: dict[str, JsonValue] = json.loads(application_path.read_text())
+            return application
+    raise ValueError(f"unknown scenario {scenario_id}")
