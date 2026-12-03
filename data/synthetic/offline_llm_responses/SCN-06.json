@@ -1,0 +1,55 @@
+{
+  "intake": {
+    "facts": [],
+    "issues": [],
+    "clarification_questions": [],
+    "summary": "The applicant has a long daily highway commute of about 90 miles round trip and mentions two tickets in the last few years, which the statement says are listed."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The driving record shows two minor violations: speeding in 2024 and failing to obey a stop sign in 2026.",
+        "direction": "INCREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-RK563018",
+            "field_path": "/violations/0/acd_code",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-RK563018",
+            "field_path": "/violations/1/acd_code",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The claims history has no claims.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "CLM-40551",
+            "field_path": "/claims",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The vehicle has a high theft index.",
+        "direction": "INCREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "VEH-3KPFL4A73JE198330",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [],
+    "gap_notes": []
+  }
+}

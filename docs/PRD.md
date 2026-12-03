@@ -1,6 +1,6 @@
 # PRD & Implementation Plan: Evidence-Based Multi-Agent Underwriting Pipeline
 
-> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5); the Phase 2 and Phase 3 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
+> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5). Phase 4 is in progress: 4a intake is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4b enrichment is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03. No personal data reaches the model (ADR-0006). The Phase 2, 3 and 4 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
 > **Line of business:** personal auto (your choice). **Models:** Claude Sonnet 5 (intake, enrichment, risk scoring) and Claude Opus 5 (recommendation) via Microsoft Foundry, each the other's fallback (ADR-0005).
 > All scoring rules, thresholds and data are **illustrative and synthetic**. They are not insurance-industry standards.
 
@@ -35,6 +35,7 @@
 | Cost | Our own pricing table (verified Opus 5 rates). Costs are pushed into LangSmith runs. A **$350 project spending cap** is enforced against the running total of measured live spend in SQLite (M.5). | One source of truth. Measured and estimated figures are labelled separately. The cap stops runaway spend, which Azure budget alerts only warn about. |
 | Repo layout | `scripts/` (thin runnable entry points) + `src/` (all code, as sub-packages) + `src/config.py` (`Settings` class) | Your requested layout. Scripts contain no business logic: they read flags, call `src`, and print results. |
 | Configuration | `Settings` class with defaults in `src/config.py`. `.env` overrides the defaults, and real environment variables override `.env` (used for CI secrets). | One place to change any parameter quickly. Secrets never have defaults in code. |
+| Personal data | **Stand-in labels at the LLM boundary** (ADR-0006): every personal value in a prompt becomes a label such as `[NAME_1]` before the call and is swapped back after it; a prompt that still holds one is not sent | The models never see names, license numbers, VINs, dates of birth, addresses, ZIPs or cities, even inside record IDs or Python's own text. |
 | Design principles | **KISS first.** Decouple at a few named seams (P.3). Add an interface only where two real implementations exist today. | Every line stays explainable, and components can still be swapped. |
 | Tooling | Python 3.12 (pinned through uv; your machine has 3.15), `uv`, `ruff` (lint + format), `mypy`, `pytest`, GitHub Actions | Fast, lockfile-based and standard. Ruff is configured so it does not push idiomatic rewrites. |
 
@@ -221,6 +222,9 @@ flowchart LR
 **Shared conventions**
 
 - Each agent is a plain function in `src/agents/` that takes only what it uses and returns a Pydantic model. Agents never import LangGraph, Streamlit, SQLite or the Foundry client; they only see the `LLMClient` interface.
+- Each agent also takes the `deployment` and `effort` for its LLM call. The caller picks them, because the last retry attempt uses the other model (ADR-0005), so an agent cannot choose its own model.
+- Each agent's system prompt is one variable in `src/agents/prompts.py` (for example `INTAKE_SYSTEM_PROMPT`). The user message, which carries one case's data, is built by a function in the agent's own file.
+- Each agent makes its call through `ask_privately` (`src/agents/privacy.py`), so no personal value reaches the model (ADR-0006).
 - Each agent makes exactly **one** structured LLM call per attempt: adaptive thinking (the default on both models), per-agent `effort`, `max_tokens=16000`, non-streaming.
 - **Model per agent (ADR-0005):** Sonnet 5 for intake, enrichment and risk scoring, and Opus 5 for recommendation, set by `model_<agent>`. The last retry attempt uses the other model, so every prompt must work on both.
 - LLM-facing output models (*proposals*) are separate from agent result models (*accepted outputs*). LLM-facing models are kept simple (strings, enums, lists, nested objects, no regex or bound constraints), which suits structured outputs. Constraints are enforced afterwards in Python.
@@ -230,13 +234,13 @@ flowchart LR
 
 | Item | Specification |
 |---|---|
-| Signature | `intake_agent(raw_application: dict, llm: LLMClient, policy: UnderwritingPolicy) -> IntakeResult` |
+| Signature | `intake_agent(raw_application: dict, policy: UnderwritingPolicy, llm: LLMClient, deployment: str, effort: Effort) -> IntakeResult` |
 | Purpose | Turn an untrusted payload into a validated, normalized application, a set of evidence-backed facts, and an explicit list of what is missing, invalid, ambiguous or inconsistent |
 | Deterministic | (1) Lenient parse into `RawApplication`, then field-level validation: required fields (the critical list comes from the policy; every other field Intake checks is optional, so a problem with it is a MEDIUM issue), types, formats (VIN 17 characters without I/O/Q, 5-digit ZIP, US state code, real ISO dates, age 16–100, mileage 0–150,000). (2) Normalization: trim, upper-case VIN and state, canonical dates. (3) Derived facts: `driver_age` at submission and `years_licensed`. (4) A deterministic fact for each application value that scoring, the conflict checks or the gates use (13 per application), with an `application` evidence reference. `has_prior_insurance` is false when the applicant is not insured now, or the gap in cover is longer than the policy allows. (5) Prompt-injection pattern scan of the statement, which raises a `SUSPICIOUS_CONTENT` issue. (6) `processability`: NONE (the structure is broken, or a field in the policy's `unprocessable_without` list is missing or invalid: the driver's first or last name, or the VIN), PARTIAL (some critical fields missing or invalid), or FULL |
-| LLM (`IntakeInterpretation`) | From `applicant_statement`, which is wrapped in `<applicant_statement>` tags and labelled as untrusted data, plus the normalized fields: interpreted facts (closed enum names such as `commercial_use_indicated`, `undisclosed_incident_mentioned`, `additional_driver_mentioned`, `vehicle_modification_mentioned`), each with a **verbatim quote** and a confidence; ambiguities; inconsistencies between the statement and the structured fields; clarification questions; a one-paragraph summary |
+| LLM (`IntakeInterpretation`) | From `applicant_statement`, which is wrapped in `<applicant_statement>` tags and labelled as untrusted data, plus the normalized fields: interpreted facts (closed enum names such as `commercial_use_indicated`, `undisclosed_incident_mentioned`, `additional_driver_mentioned`, `vehicle_modification_mentioned`), each with a **verbatim quote**; ambiguities; inconsistencies between the statement and the structured fields; clarification questions; a one-paragraph summary |
 | Post-LLM deterministic | Quote verification (a whitespace- and case-normalized substring of the statement). Unknown or unsupported items move to `rejected_llm_items` with a reason. Deterministic facts win over interpreted ones, and disagreements become `INCONSISTENT` issues. Stable fact IDs (`F-001`…) are assigned |
-| LLM skipped when | `processability == NONE` or the statement is empty. Recorded as `llm_status=SKIPPED(reason)`, at zero cost |
-| Output `IntakeResult` | `application: NormalizedApplication \| None`, `processability`, `facts[]`, `issues[]`, `clarification_questions[]`, `rejected_llm_items[]`, `llm_status`, `summary` |
+| LLM skipped when | `processability == NONE` or the statement is empty. Recorded in `llm_skipped_reason`, at zero cost |
+| Output `IntakeResult` | `application: NormalizedApplication \| None`, `processability`, `facts[]`, `issues[]`, `clarification_questions[]`, `rejected_llm_items[]`, `summary`, `llm_skipped_reason` (None when the LLM ran) |
 | Tools / data | None external. Raw payload and policy only |
 | State | Reads `application_raw`. Writes `intake` (via the node adapter) |
 | Errors | `RetryableError` and `NonRetryableError` from the LLM call (section N); `LLMRefusalError` |
@@ -247,12 +251,12 @@ flowchart LR
 
 | Item | Specification |
 |---|---|
-| Signature | `enrichment_agent(intake: IntakeResult, sources: SourceStore, llm: LLMClient) -> EnrichmentResult` |
+| Signature | `enrichment_agent(raw_application: dict, intake: IntakeResult, sources: SourceStore, policy: UnderwritingPolicy, llm: LLMClient, deployment: str, effort: Effort) -> EnrichmentResult`. It raises `ValueError` when Intake gave no application, because the graph never sends such a case here |
 | Purpose | Gather external context, snapshot it as evidence, and determine how it affects the case |
 | Deterministic | (1) **Lookup plan** from available identifiers: MVR by `(license_number, license_state)`, claims by `(license_number, date_of_birth)`, vehicle by `VIN`, territory by `garaging_zip`. (2) Run each lookup, giving `HIT` or `NO_HIT`. A lookup whose identifiers are missing is not run, and a data gap says why. (3) **Snapshot** each retrieved record into `source_snapshots{source_id: record}`, because audit requires the evidence as seen at decision time. (4) Derive **record facts** with evidence references: minor violations in 36 months and major violations in 60 months (a violation's AAMVA ACD code decides minor or major, using the policy's list of major codes; windows are measured from the violation date), at-fault accidents in 36 months (claims with fault code AF or PF and more than $1,000 paid), other paid claims in 36 months (every other claim with more than $1,000 paid, so an accident's own claim is never counted twice), license status and suspension type (driving or administrative), DUI convictions in 60 months, vehicle horsepower, safety rating (an unrated vehicle gives a fact with no value, which matches no rule and is not a missing input) and theft index, territory risk tier. When the registry ZIP differs from the garaging ZIP, the registry ZIP's territory is the one scored, because the record value wins. If the registry ZIP has no territory record, no territory is scored (it becomes a missing input); the garaging ZIP is never used instead. Every territory record found is snapshotted. (5) **Conflict detection:** disclosed accidents vs claims and MVR; disclosed violations vs MVR; license-suspension disclosure vs MVR status; DUI disclosure vs MVR; garaging ZIP vs registry ZIP; stated year, make and model vs VIN decode. Each conflict has evidence on both sides and a severity from the policy's `[conflict_severity]` table: HIGH for an undisclosed accident, suspension or DUI and for a garaging ZIP mismatch; MEDIUM for a violation count or a vehicle description mismatch. (6) **Data gaps**: every source with no record for this case (a `NO_HIT`, or a lookup not run) is a gap with its reason. It is HIGH for a required source (MVR, claims) and MEDIUM otherwise; only HIGH gaps fire G4 |
-| LLM (`EnrichmentInterpretation`) | Findings (category, summary, direction: increases, decreases, neutral or conflict; materiality; `evidence[]`), a narrative per deterministic conflict (plausible explanations and what a human should verify; the model **cannot resolve** a conflict), and the impact of each data gap |
-| Post-LLM deterministic | Every `EvidenceRef` is validated (section H). A finding with any invalid reference becomes `UNVERIFIED` and is shown flagged, but never feeds scoring. Conflict IDs must exist |
-| Output `EnrichmentResult` | `lookups[]`, `source_snapshots{}`, `record_facts[]`, `conflicts[]`, `data_gaps[]`, `findings[]`, `rejected_evidence[]` (one text line per reference that failed its check) |
+| LLM (`EnrichmentInterpretation`) | Findings (summary; direction: increases, decreases or neutral; materiality; `evidence[]`), a narrative per deterministic conflict (plausible explanations and what a human should verify; the model **cannot resolve** a conflict), and the impact of each data gap |
+| Post-LLM deterministic | Every `EvidenceRef` is validated (section H). A finding with any invalid reference becomes `UNVERIFIED` and is shown flagged; no finding feeds scoring. A note must name a conflict or data gap that Python found, one note each |
+| Output `EnrichmentResult` | `lookups[]`, `source_snapshots{}`, `record_facts[]`, `conflicts[]`, `data_gaps[]`, `findings[]`, `conflict_notes[]`, `gap_notes[]`, `rejected_llm_items[]` (one text line per reference or note that failed its check) |
 | Tools / data | `SourceStore`: a read-only loader over `data/synthetic/sources/*.json` with keyed lookup functions |
 | State | Reads `intake`. Writes `enrichment` |
 | Errors | `RetryableError` and `NonRetryableError` from the LLM call (section N) |
@@ -412,7 +416,7 @@ data/synthetic/
     vehicle_registry.json    # keyed by VIN
     territory_factors.json   # keyed by ZIP (shared reference data)
   scenarios.json             # scenario → application file, fault plan, expected outcome, demo notes
-  offline_llm_responses/<scenario_id>/<agent>.json   # fake/replay LLM outputs (CI + offline demo)
+  offline_llm_responses/<scenario_id>.json   # fake/replay LLM outputs, one key per agent (CI + offline demo)
 data/policy/
   underwriting_policy.toml   # illustrative rules, bands, gates, required fields, policy_version (path set in Settings)
 ```
@@ -749,6 +753,8 @@ The gateway maps SDK exceptions most-specific first:
 
 Any other 4xx status becomes `NonRetryableError("request")`, and any other SDK error `NonRetryableError("unexpected")`. When a failed call was still billed (a refusal, or output that cannot be used), the error carries its input and output token counts; they are None when unknown (a timeout).
 
+A personal value that could not be hidden from the model stops the call before it is made: `NonRetryableError("privacy")`, which escalates (ADR-0006).
+
 A Pydantic `ValidationError` in our own code becomes `NonRetryableError("contract")`. Agents never construct SDK exceptions, and only `tests/unit/llm/test_foundry_client.py` builds them, to test the mapping.
 
 | Failure | Detection | Retry | Final behaviour |
@@ -812,13 +818,13 @@ sequenceDiagram
 |---|---|---|
 | Unit: deterministic core | `tests/unit/rules/test_validation.py`, `test_normalization.py`, `test_intake_rules.py`, `test_record_facts.py`, `test_conflicts.py`, `test_enrichment_rules.py`, `test_scoring.py`, `test_decision_gates.py`, `test_policy_loading.py`, `test_deterministic_scenarios.py` | Every rule, gate, band edge, knockout and conflict type; every scenario's hand-computed result; every pointer Python builds passes the validator |
 | Unit: evidence | `tests/evidence/test_validator.py` (the JSON Pointer reader is tested here too), `test_source_store.py` | Valid ref; unknown source ID; unknown field path; value mismatch; quote not found; **record from another applicant**; **another application's ID**; one bad ref makes the claim UNVERIFIED |
-| Unit: agents (lab Part 2) | `tests/unit/agents/test_intake_agent.py`, `test_enrichment_agent.py`, `test_risk_scoring_agent.py`, `test_recommendation_agent.py` | Hard-coded known inputs (`tests/fixtures/agent_io/…`) + `FakeLLMClient` scripted outputs; assertions on accepted, rejected and overridden behaviour |
-| Unit: LLM gateway | `tests/unit/llm/test_errors.py` (with `is_retryable`), `test_foundry_client.py` (with the error mapping), `test_fake_client.py`, `test_fault_injection.py` | Mapping, retryable classification, fault plans |
+| Unit: agents (lab Part 2) | `tests/unit/agents/test_intake_agent.py`, `test_enrichment_agent.py`, `test_risk_scoring_agent.py`, `test_recommendation_agent.py`, `test_privacy.py`, `test_no_personal_data.py` | Hard-coded known inputs (`tests/fixtures/agent_io/…`) + `FakeLLMClient` scripted outputs; assertions on accepted, rejected and overridden behaviour; no prompt any agent sends, for any scenario, holds a personal value of its case |
+| Unit: LLM gateway | `tests/unit/llm/test_errors.py` (with `is_retryable`), `test_foundry_client.py` (with the error mapping), `test_fake_client.py` (with the offline answer loader), `test_fault_injection.py`, `test_recording_client.py` | Mapping, retryable classification, fault plans |
 | Unit: observability | `tests/unit/observability/test_recorder.py`, `test_cost.py`, `test_redaction.py` | Event ordering, cost math against hand-computed values, masking |
 | Integration | `tests/integration/test_handoffs.py`, `test_state_ownership.py`, `test_routing.py`, `test_case_isolation.py` | Two-agent handoff, then full chain; each node writes only its own slot; write-once violations raise; routes for NONE, REFER and APPROVE; concurrent cases don't mix |
 | Failure | `tests/failure/test_retry_then_escalate.py` | Transient timeout recovers (`attempts == 3`, outcome unchanged, attempt 3 called the fallback deployment); refusal does not trigger the fallback; persistent timeout escalates (REFER, recommendation never called, no exception); refusal escalates after 1 attempt; malformed output retried; SDK retries disabled; **no path yields APPROVE or DENY with a missing upstream slot** |
 | E2E | `tests/e2e/test_scenarios.py` | All 13 scenarios through the compiled graph with the fake LLM loaded with outputs recorded from live runs: expected outcome, reason codes, evidence statuses, trace completeness (every agent attempt has received, produced, duration and tokens) |
-| Data | `tests/data/test_fixtures_valid.py`, `test_dataset_check.py` | Every application, source, scenario and policy file loads and validates (except intentionally invalid fixtures, which fail as expected) |
+| Data | `tests/data/test_fixtures_valid.py`, `test_dataset_check.py`, `test_dataset_loading.py`, `test_offline_responses.py` | Every application, source, scenario and policy file loads and validates (except intentionally invalid fixtures, which fail as expected); every offline LLM answer is accepted by its agent with nothing rejected |
 | UI smoke | `tests/ui/test_streamlit_smoke.py` | `streamlit.testing.v1.AppTest`: app loads, scenario runs in offline mode, outcome banner renders |
 | Live (opt-in) | `tests/live/test_foundry_live.py` | One structured call per agent against your deployment; usage present; schema parses |
 
@@ -860,9 +866,9 @@ multi-agent-insurance-orchestrator/
 │   │                             #   policy · validation · normalization · facts · intake_rules · record_facts
 │   │                             #   · conflicts · enrichment_rules · scoring · decision_gates
 │   ├── evidence/                 # dataset (checks the synthetic data) · source_store · validator (with its JSON Pointer reader)
-│   ├── llm/                      # client (LLMClient interface + Foundry client) · fake · faults · errors
-│   ├── agents/                   # intake · enrichment · risk_scoring · recommendation
-│   │   └── prompts/              # one .md system prompt per agent (versioned)
+│   ├── llm/                      # client (LLMClient interface + Foundry client) · fake · faults · recording · errors
+│   ├── agents/                   # intake · enrichment · risk_scoring · recommendation · privacy
+│   │                             #   · prompts (one system prompt variable per agent)
 │   ├── orchestration/            # state · context · nodes · failure · graph   (the ONLY LangGraph code)
 │   ├── observability/            # recorder · logging_setup · cost · redaction · langsmith_setup
 │   ├── storage/                  # case_store (SQLite: cases + case_events)
@@ -903,7 +909,7 @@ A small test (`tests/test_import_rules.py`) reads each file's import lines and f
 
 | Component | Seam | Today | Example swap |
 |---|---|---|---|
-| LLM provider | `LLMClient` interface: one method, `complete(...)` | Foundry client, fake client (CI and offline), fault-injecting wrapper | Direct Claude API, a different deployment |
+| LLM provider | `LLMClient` interface: one method, `complete(...)` | Foundry client, fake client (CI and offline), fault-injecting wrapper, recording wrapper | Direct Claude API, a different deployment |
 | Model, effort, timeouts, retries | `Settings` fields | Sonnet 5 for three agents and Opus 5 for recommendation, each the other's fallback; per-agent effort; 3 attempts | Move an agent to the other model with `MODEL_<AGENT>` in `.env` |
 | External data sources | `SourceStore` class (lookup methods) | JSON files | A database or HTTP API: write a class with the same methods |
 | Underwriting rules | Policy TOML file (`Settings.policy_path`) | `2026.12-illustrative` | Another policy file |
@@ -988,6 +994,33 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 - **Live tests read the real env file:** `tests/live/` is the one exception to the rule, because it needs the owner's credentials; without them its tests are skipped.
 - **Tests follow the AAA skill** (`.claude/skills/aaa-unit-testing/`): one assert per test for new tests. Where it differs from `CLAUDE.md`, `CLAUDE.md` wins (one `live` marker; helpers in `tests/helpers.py`).
 
+**Phase 4 decisions (2026-12-03):**
+
+- **Agents take `deployment` and `effort`** as well as the inputs the F tables list, because the node picks the model per attempt (ADR-0005). `scripts/run_agent.py` passes the agent's primary model, read with `deployment_for` in `src/config.py`.
+- **`RecordingLLMClient`** (`src/llm/recording.py`) wraps any client and keeps the result of every successful call (deployment, tokens, duration), so `run_agent.py` can print token counts while agents still return only their own result. A failed call already carries its tokens on its error.
+- **System prompts are Python variables** in `src/agents/prompts.py`, one per agent, not `.md` files.
+- **Intake's LLM facts have no confidence:** no code read it, `Fact` has no field for it, and the verified quote is the real control. An interpreted fact has no value field either; a reported fact is true.
+- **`llm_skipped_reason` replaces `llm_status`:** one optional text field, None when the LLM ran, because the status can be worked out from the reason.
+- **Intake's post-LLM checks:** a quote must appear in the statement, ignoring case and spacing, and an empty quote is rejected; a field path the LLM names must exist in the application; one fact per name. Accepted facts continue the `F-` numbering and accepted issues the `I-` numbering. Python sets the severity of LLM issues: MEDIUM for INCONSISTENT, LOW for AMBIGUOUS; neither fires a gate. An issue that names no field points at `/applicant_statement`.
+- **"Deterministic facts win"** holds by construction: the four interpreted fact names never overlap the rule facts, so the LLM can only add facts, and a disagreement it sees becomes an INCONSISTENT issue while the form's fact keeps its value.
+- **The intake prompt leaves out the fields it does not need** (names, date of birth, license number, street, VIN). Since ADR-0006, every personal value still in a prompt is also swapped for a label.
+- **`undisclosed_incident_mentioned` means an accident or a traffic violation** the disclosures do not show; damage the driver did not cause (hail, theft) is not an incident.
+- **Offline answers:** one file per scenario, `data/synthetic/offline_llm_responses/<scenario_id>.json`, with one key per agent, read by `load_offline_answers` in `src/llm/fake.py`. They are hand-written until Phase 7 replaces them with recorded live outputs. SCN-09's file is `{}`, because Intake skips its LLM call. `load_scenario_application` in `src/evidence/dataset.py` reads a scenario's application for scripts.
+- **Enrichment takes `raw_application` and `policy`** as well: citations of the application are checked against the submitted application (H.3), and the rules need the policy.
+- **Enrichment findings have no `category`** (it can be worked out from the cited record) and **no `conflict` direction** (conflicts have their own notes). Notes are `ConflictNote(conflict_id, possible_explanations, what_to_verify)` and `GapNote(gap_id, impact)`; there is no field to resolve a conflict.
+- **`rejected_llm_items` in every agent** replaces `rejected_evidence`: one list of text lines for bad pointers, unknown or repeated note IDs, and rejected intake items.
+- **The enrichment prompt explains the claims codes** (`CO`, `AF`, `C` and so on) **and the record scales** (theft index 100 = average, territory relativity 1.00 = state average, safety rating 1–5 stars), so both models read them the same way. The scales were added after the first 4b live run read a theft index of 85 as high.
+- **`run_agent.py` runs the agents before the chosen one on their offline answers**, so a live run is one paid call and the token line belongs to the chosen agent.
+- **No personal data reaches the model (ADR-0006):** stand-in labels before each call, real values after it, and a check that refuses to send a prompt that still holds a personal value. Scope: direct identifiers plus ZIP codes and city; event dates stay. Accepted limit: personal details in the applicant's own words that no field lists and no pattern finds.
+- **Code review fixes (2026-12-03):** the privacy layer replaces values in one pass (a label is never searched again), gives each exact spelling its own label so restored record IDs and field paths are exact, handles letters in any language (prompts are written with `ensure_ascii=False`), and hides phone numbers and SSNs typed against a word instead of refusing the call. An intake issue may not point at a whole section such as `/disclosures`. The enrichment helpers take only the lists they read. `run_agent.py` gives clear messages for an unknown scenario, a settings problem or a missing offline file, and reads the offline answers only when they are needed.
+- **4a live run (2026-12-03, Sonnet 5, effort low):** SCN-01 used 2,481 input and 83 output tokens (2.3 s), with no facts, issues or rejections. SCN-04 used 2,477 input and 218 output tokens (2.2 s): one INCONSISTENT issue on `/disclosures/accidents_5y` with a verified quote, and no rejections. It did not report the `undisclosed_incident_mentioned` fact; no gate or rule reads that fact, and the conflict itself is found by Python in Enrichment.
+- **Live runs with privacy labels (2026-12-03, Sonnet 5, effort low).** The model saw only labels (for example `MVR-OH-[LICENSE_1]`, `TER-[ZIP_1]`), copied them exactly in its citations, and every restored citation passed the evidence validator; no labels were left in any answer.
+  - Intake SCN-01: 2,600 input and 93 output tokens (2.0 s); no facts, issues or rejections.
+  - Intake SCN-04: 2,596 input and 274 output tokens (2.7 s); the `undisclosed_incident_mentioned` fact and an INCONSISTENT issue on `/disclosures/accidents_5y`, both with verified quotes; no rejections.
+  - Enrichment SCN-01: 3,763 input and 762 output tokens (7.2 s); 6 verified findings, one of which read a theft index of 85 as high. After the scale line was added: 3,896 input and 761 output tokens (6.2 s); 6 verified findings, the theft index read correctly as below average; no rejections.
+  - Enrichment SCN-04: 3,953 input and 954 output tokens (8.2 s); 5 verified findings, including the undisclosed at-fault collision and a verified quote from the statement; a CF-01 note with innocent and deliberate explanations and what to verify; the conflict was not resolved; no rejections.
+  - Estimated cost of the five calls, from the Settings prices: about $0.06.
+
 **Optional add-ons (only after the project is complete; each is standalone):**
 
 - **A1 Human review loop.**
@@ -1029,6 +1062,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | R14 | Your machine has Python 3.15, and some libraries may not publish 3.15 builds yet | Pin 3.12 in `.python-version`; uv downloads it automatically; CI uses the same version |
 | R15 | KISS vs. framework concepts: LangGraph, Pydantic and LangSmith bring patterns you will need to explain | Kept to the minimum set listed in `CLAUDE.md` (framework patterns we can't avoid), each commented where it is used, and covered in the end-of-phase walkthroughs |
 | R16 | The spending cap (M.5) relies on the case store, which arrives in Phase 5. Live calls in Phases 3–4 (smoke test, `run_agent.py`) happen before it exists, and timed-out attempts have no usage to count (R7) | **Decided in Phase 3:** no extra code. Until the case store exists, live calls run only with the owner's approval each time; each live call prints its token counts; an Azure budget alert is the backstop, and cost is read from Azure Cost Management. The live smoke test is two small calls. The cap is enforced from Phase 5 |
+| R17 | Personal details the applicant writes in free text that no field lists (another person's name, an address in words) can reach the model (ADR-0006) | Accepted: the dataset is synthetic and its statements hold none. If real data is ever used, add a local name-finding library (Presidio) to `privacy.py` |
 
 ---
 

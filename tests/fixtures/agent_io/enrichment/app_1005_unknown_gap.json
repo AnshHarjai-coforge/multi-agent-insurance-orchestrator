@@ -1,0 +1,10 @@
+{
+  "findings": [],
+  "conflict_notes": [],
+  "gap_notes": [
+    {
+      "gap_id": "DG-07",
+      "impact": "Without an Arizona driving record, violations and license status are unknown."
+    }
+  ]
+}

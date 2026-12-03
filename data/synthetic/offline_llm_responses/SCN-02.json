@@ -1,0 +1,82 @@
+{
+  "intake": {
+    "facts": [],
+    "issues": [],
+    "clarification_questions": [],
+    "summary": "The applicant is a college student who drives to campus daily. The statement mentions a few tickets and one accident last year, and says they are listed on the form."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The driving record shows three violations since 2024, including reckless operation (M84), a major violation.",
+        "direction": "INCREASES_RISK",
+        "materiality": "HIGH",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-TB774520",
+            "field_path": "/violations/0/acd_code",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-TB774520",
+            "field_path": "/violations/1/acd_code",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-TB774520",
+            "field_path": "/violations/2/acd_code",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The claims history shows an at-fault collision on 2025-06-28 that paid $9,200.",
+        "direction": "INCREASES_RISK",
+        "materiality": "HIGH",
+        "evidence": [
+          {
+            "source_id": "CLM-20417",
+            "field_path": "/claims/0/fault",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-20417",
+            "field_path": "/claims/0/amount_paid",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The vehicle has a 455 hp engine and a very high theft index.",
+        "direction": "INCREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "VEH-1G1FH1R75K0118842",
+            "field_path": "/engine_hp",
+            "quote": null
+          },
+          {
+            "source_id": "VEH-1G1FH1R75K0118842",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The car is garaged in a high-risk territory.",
+        "direction": "INCREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "TER-44105",
+            "field_path": "/risk_tier",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [],
+    "gap_notes": []
+  }
+}

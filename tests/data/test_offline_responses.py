@@ -1,0 +1,124 @@
+"""The offline LLM answers that `--llm fake` replays: one file per scenario, each
+answer accepted by its agent with nothing rejected."""
+
+import pytest
+
+from src.agents.enrichment import enrichment_agent
+from src.agents.intake import intake_agent
+from src.llm.fake import FakeLLMClient, load_offline_answers
+from src.schemas.intake import Processability
+from tests.helpers import (
+    SYNTHETIC_DIR,
+    find_fact,
+    load_application_raw,
+    load_scenarios,
+    make_policy,
+    make_source_store,
+    scenario_ids,
+)
+
+
+def _offline_llm(scenario):
+    """Return a fake client loaded with a scenario's offline answers."""
+    return FakeLLMClient(load_offline_answers(SYNTHETIC_DIR, scenario.scenario_id))
+
+
+def _raw_application(scenario):
+    """Return the application a scenario runs."""
+    return load_application_raw(scenario.application_file.removesuffix(".json"))
+
+
+def _run_intake_offline(scenario):
+    """Run the intake agent on a scenario with its offline answers."""
+    raw = _raw_application(scenario)
+    llm = _offline_llm(scenario)
+    return intake_agent(raw, make_policy(), llm, "claude-sonnet-5", "low")
+
+
+def _run_enrichment_offline(scenario):
+    """Run intake, then enrichment, on a scenario with its offline answers."""
+    raw = _raw_application(scenario)
+    intake = _run_intake_offline(scenario)
+    llm = _offline_llm(scenario)
+    return enrichment_agent(
+        raw, intake, make_source_store(), make_policy(), llm, "claude-sonnet-5", "low"
+    )
+
+
+def _processable_scenarios():
+    """Return the scenarios whose case goes on past Intake."""
+    scenarios = []
+    for scenario in load_scenarios():
+        if scenario.expected.processability != Processability.NONE:
+            scenarios.append(scenario)
+    return scenarios
+
+
+def _processable_ids():
+    """Return the IDs of the scenarios that go on past Intake."""
+    ids = []
+    for scenario in _processable_scenarios():
+        ids.append(scenario.scenario_id)
+    return ids
+
+
+def _ids(items, field):
+    """Return the value of one ID field from each item, in order."""
+    ids = []
+    for item in items:
+        ids.append(getattr(item, field))
+    return ids
+
+
+# ---------- intake ----------
+
+
+@pytest.mark.parametrize("scenario", load_scenarios(), ids=scenario_ids())
+def test_offline_intake_answer_is_accepted_without_rejections(scenario):
+    result = _run_intake_offline(scenario)
+
+    rejected = result.rejected_llm_items
+
+    assert rejected == []
+
+
+def test_offline_intake_answer_for_scn_11_reports_commercial_use():
+    # SCN-11 is referred by gate G7, which needs this fact from the statement.
+    scenario = None
+    for candidate in load_scenarios():
+        if candidate.scenario_id == "SCN-11":
+            scenario = candidate
+
+    result = _run_intake_offline(scenario)
+
+    assert find_fact(result.facts, "commercial_use_indicated").value is True
+
+
+# ---------- enrichment ----------
+
+
+@pytest.mark.parametrize("scenario", _processable_scenarios(), ids=_processable_ids())
+def test_offline_enrichment_answer_is_accepted_without_rejections(scenario):
+    result = _run_enrichment_offline(scenario)
+
+    rejected = result.rejected_llm_items
+
+    assert rejected == []
+
+
+@pytest.mark.parametrize("scenario", _processable_scenarios(), ids=_processable_ids())
+def test_offline_enrichment_answer_notes_every_conflict(scenario):
+    result = _run_enrichment_offline(scenario)
+
+    note_ids = _ids(result.conflict_notes, "conflict_id")
+
+    assert note_ids == _ids(result.conflicts, "conflict_id")
+
+
+@pytest.mark.parametrize("scenario", _processable_scenarios(), ids=_processable_ids())
+def test_offline_enrichment_answer_notes_every_data_gap(scenario):
+    result = _run_enrichment_offline(scenario)
+
+    note_ids = _ids(result.gap_notes, "gap_id")
+
+    assert note_ids == _ids(result.data_gaps, "gap_id")

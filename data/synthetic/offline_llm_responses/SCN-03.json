@@ -1,0 +1,49 @@
+{
+  "intake": {
+    "facts": [],
+    "issues": [
+      {
+        "issue_type": "AMBIGUOUS",
+        "message": "The applicant will send the license number later but gives no date.",
+        "quote": "I'll send the number later",
+        "field_path": "/applicant/license_number"
+      }
+    ],
+    "clarification_questions": [
+      "When will you send your driver's license number?"
+    ],
+    "summary": "The applicant recently moved to Columbus for a new job and could not find their license while filling in the application."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The vehicle has a 4-star safety rating and an average theft index.",
+        "direction": "NEUTRAL",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "VEH-3N1AB7APXGY254871",
+            "field_path": "/ncap_overall_rating",
+            "quote": null
+          },
+          {
+            "source_id": "VEH-3N1AB7APXGY254871",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [],
+    "gap_notes": [
+      {
+        "gap_id": "DG-01",
+        "impact": "Without the license number the driving record could not be checked, so violations and license status are unknown."
+      },
+      {
+        "gap_id": "DG-02",
+        "impact": "Without the license number and date of birth the claims history could not be checked, so past accidents and claims are unknown."
+      }
+    ]
+  }
+}

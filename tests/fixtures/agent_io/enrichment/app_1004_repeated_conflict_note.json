@@ -1,0 +1,16 @@
+{
+  "findings": [],
+  "conflict_notes": [
+    {
+      "conflict_id": "CF-01",
+      "possible_explanations": "The applicant may not count a parking lot scrape as an accident, which the statement suggests.",
+      "what_to_verify": "Confirm with the applicant and the prior carrier whether claim C-5521 is the parking lot scrape."
+    },
+    {
+      "conflict_id": "CF-01",
+      "possible_explanations": "The claim may belong to another driver.",
+      "what_to_verify": "Confirm with the applicant and the prior carrier whether claim C-5521 is the parking lot scrape."
+    }
+  ],
+  "gap_notes": []
+}

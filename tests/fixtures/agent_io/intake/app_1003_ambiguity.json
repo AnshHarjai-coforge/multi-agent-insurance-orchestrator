@@ -1,0 +1,15 @@
+{
+  "facts": [],
+  "issues": [
+    {
+      "issue_type": "AMBIGUOUS",
+      "message": "The applicant will send the license number later but gives no date.",
+      "quote": "I'll send the number later",
+      "field_path": "/applicant/license_number"
+    }
+  ],
+  "clarification_questions": [
+    "When will you send your license number?"
+  ],
+  "summary": "The applicant recently moved to Columbus and could not find their license."
+}

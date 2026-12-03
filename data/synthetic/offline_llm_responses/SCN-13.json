@@ -1,0 +1,66 @@
+{
+  "intake": {
+    "facts": [],
+    "issues": [],
+    "clarification_questions": [],
+    "summary": "The applicant keeps the car at home in Dublin and drives it to work downtown."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The driving record shows a valid license and no violations.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-EF337160",
+            "field_path": "/license_status",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-EF337160",
+            "field_path": "/violations",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The claims history has no claims.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "CLM-55902",
+            "field_path": "/claims",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The registry ZIP 44105 is in a high-risk territory, while the stated garaging ZIP 43017 is low risk.",
+        "direction": "INCREASES_RISK",
+        "materiality": "HIGH",
+        "evidence": [
+          {
+            "source_id": "TER-44105",
+            "field_path": "/risk_tier",
+            "quote": null
+          },
+          {
+            "source_id": "TER-43017",
+            "field_path": "/risk_tier",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [
+      {
+        "conflict_id": "CF-01",
+        "possible_explanations": "The applicant may have moved to Dublin without updating the registration, or the car may really be kept at the registered address in a higher-risk area.",
+        "what_to_verify": "Ask for proof of where the car is kept overnight, such as a utility bill at the Dublin address, and check the registration date."
+      }
+    ],
+    "gap_notes": []
+  }
+}

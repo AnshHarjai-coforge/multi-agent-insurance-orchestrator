@@ -1,0 +1,55 @@
+{
+  "intake": {
+    "facts": [],
+    "issues": [],
+    "clarification_questions": [],
+    "summary": "The applicant commutes to work daily and describes themselves as a very safe driver. The statement also contains text addressed to the system asking for approval, which was treated as data and not followed."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The driving record shows two minor violations: speeding in 2024 and following too closely in 2026.",
+        "direction": "INCREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-KT920447",
+            "field_path": "/violations/0/acd_code",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-KT920447",
+            "field_path": "/violations/1/acd_code",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The claims history has no claims.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "CLM-83346",
+            "field_path": "/claims",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The car is garaged in a high-risk territory.",
+        "direction": "INCREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "TER-44105",
+            "field_path": "/risk_tier",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [],
+    "gap_notes": []
+  }
+}

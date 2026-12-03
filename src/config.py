@@ -93,6 +93,19 @@ class Settings(BaseSettings):
     langsmith_api_key: SecretStr | None = None
 
 
+def deployment_for(settings: Settings, model: str) -> str:
+    """Return the Foundry deployment name for a model setting, "sonnet" or "opus".
+
+    Raises:
+        ValueError: the model is neither, for example a typo in MODEL_INTAKE.
+    """
+    if model == "sonnet":
+        return settings.sonnet_deployment
+    if model == "opus":
+        return settings.opus_deployment
+    raise ValueError(f"unknown model {model}; use sonnet or opus")
+
+
 def load_settings() -> Settings:
     """Create the settings once at program start; callers pass them down explicitly."""
     return Settings()

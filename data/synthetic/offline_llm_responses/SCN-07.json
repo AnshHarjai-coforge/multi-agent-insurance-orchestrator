@@ -1,0 +1,70 @@
+{
+  "intake": {
+    "facts": [],
+    "issues": [],
+    "clarification_questions": [],
+    "summary": "The applicant is a retired teacher who drives to the gym and to visit family. The car had hail damage last year, which insurance paid for."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The driving record shows one speeding ticket from 2022, which the applicant disclosed.",
+        "direction": "NEUTRAL",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-RW118306",
+            "field_path": "/violations/0/acd_code",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1007",
+            "field_path": "/disclosures/violations_5y",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The only claim is a comprehensive claim the driver was not at fault for, paying $2,300, which matches the hail damage in the statement.",
+        "direction": "NEUTRAL",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "CLM-31175",
+            "field_path": "/claims/0/claim_type",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-31175",
+            "field_path": "/claims/0/fault",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-31175",
+            "field_path": "/claims/0/amount_paid",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The vehicle has a 5-star safety rating and a low theft index.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "VEH-4S4BTANC4M3152209",
+            "field_path": "/ncap_overall_rating",
+            "quote": null
+          },
+          {
+            "source_id": "VEH-4S4BTANC4M3152209",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [],
+    "gap_notes": []
+  }
+}

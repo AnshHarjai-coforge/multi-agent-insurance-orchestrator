@@ -1,0 +1,13 @@
+{
+  "facts": [],
+  "issues": [
+    {
+      "issue_type": "AMBIGUOUS",
+      "message": "It is unclear whether the scrape damaged another car or led to a claim.",
+      "quote": "it was nothing",
+      "field_path": null
+    }
+  ],
+  "clarification_questions": [],
+  "summary": "The applicant mentions a minor parking lot scrape last year."
+}

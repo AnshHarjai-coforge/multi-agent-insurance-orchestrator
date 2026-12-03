@@ -35,6 +35,7 @@ from src.schemas.sources import SourceType
 # Fixed paths into the repo, so tests never depend on a local .env file.
 POLICY_PATH = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
 SYNTHETIC_DIR = PROJECT_ROOT / "data/synthetic"
+AGENT_IO_DIR = PROJECT_ROOT / "tests/fixtures/agent_io"
 
 
 def minimal_raw_application() -> dict:
@@ -159,6 +160,12 @@ def load_application_raw(application_id: str) -> dict:
     return json.loads(path.read_text())
 
 
+def load_agent_io(agent: str, name: str) -> dict:
+    """Return one scripted LLM answer from tests/fixtures/agent_io/<agent>/."""
+    path = AGENT_IO_DIR / agent / f"{name}.json"
+    return json.loads(path.read_text())
+
+
 def make_app_1004_snapshots() -> dict:
     """Return APP-1004's claims record as it would be snapshotted into the case."""
     claims = make_source_store().find_claims("RE447192", date(1991, 6, 3))
@@ -214,6 +221,18 @@ def scenario_ids() -> list[str]:
     for scenario in load_scenarios():
         ids.append(scenario.scenario_id)
     return ids
+
+
+class PromptCapturingClient:
+    """Passes each call on to another client and keeps the user prompt it was sent."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.user_prompts = []
+
+    def complete(self, agent, deployment, effort, system, user, output_type):
+        self.user_prompts.append(user)
+        return self.inner.complete(agent, deployment, effort, system, user, output_type)
 
 
 class SampleOutput(BaseModel):

@@ -1,0 +1,52 @@
+{
+  "intake": {
+    "facts": [],
+    "issues": [],
+    "clarification_questions": [],
+    "summary": "The applicant moved from Oregon to Arizona three months ago, recently got an Arizona license, and mostly makes short trips around Tempe."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The vehicle has a 5-star safety rating and a low theft index.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "VEH-JM3KFBCM9M0377120",
+            "field_path": "/ncap_overall_rating",
+            "quote": null
+          },
+          {
+            "source_id": "VEH-JM3KFBCM9M0377120",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The car is garaged in a low-risk territory.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "TER-85281",
+            "field_path": "/risk_tier",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [],
+    "gap_notes": [
+      {
+        "gap_id": "DG-01",
+        "impact": "The new Arizona license has no driving record yet, so violations and license status are unknown; the Oregon record was not checked."
+      },
+      {
+        "gap_id": "DG-02",
+        "impact": "No claims history was found, so past accidents and paid claims are unknown."
+      }
+    ]
+  }
+}

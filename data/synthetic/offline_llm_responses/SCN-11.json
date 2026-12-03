@@ -1,0 +1,69 @@
+{
+  "intake": {
+    "facts": [
+      {
+        "name": "commercial_use_indicated",
+        "quote": "at weekends I drive for a rideshare app"
+      }
+    ],
+    "issues": [
+      {
+        "issue_type": "INCONSISTENT",
+        "message": "The form gives commute as the primary use, but the statement says the car is also used for rideshare driving.",
+        "quote": "at weekends I drive for a rideshare app to earn some extra money",
+        "field_path": "/vehicle/primary_use"
+      }
+    ],
+    "clarification_questions": [
+      "How many hours a week do you drive for the rideshare app?"
+    ],
+    "summary": "The applicant commutes during the week and drives for a rideshare app at weekends to earn extra money."
+  },
+  "enrichment": {
+    "findings": [
+      {
+        "summary": "The driving record shows a valid license and no violations.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-SA884213",
+            "field_path": "/license_status",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-SA884213",
+            "field_path": "/violations",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The claims history has no claims.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "CLM-72290",
+            "field_path": "/claims",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The car is garaged in a medium-risk territory.",
+        "direction": "INCREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "TER-43215",
+            "field_path": "/risk_tier",
+            "quote": null
+          }
+        ]
+      }
+    ],
+    "conflict_notes": [],
+    "gap_notes": []
+  }
+}

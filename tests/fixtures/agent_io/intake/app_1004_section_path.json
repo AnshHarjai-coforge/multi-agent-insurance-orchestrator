@@ -1,0 +1,13 @@
+{
+  "facts": [],
+  "issues": [
+    {
+      "issue_type": "INCONSISTENT",
+      "message": "Scrape not disclosed.",
+      "quote": "minor scrape in a parking lot last year",
+      "field_path": "/disclosures"
+    }
+  ],
+  "clarification_questions": [],
+  "summary": "The applicant mentions a minor parking lot scrape last year."
+}
