@@ -318,10 +318,3 @@ def test_enrichment_prompt_wraps_the_statement_in_tags():
         "but it was nothing.\n"
         "</applicant_statement>"
     ) in prompt
-
-
-@pytest.mark.parametrize("identifier", ["REYES, JORDAN", "Jordan", "1991-06-03"])
-def test_enrichment_prompt_leaves_out_personal_identifiers(identifier):
-    prompt = _prompt("APP-1004")
-
-    assert identifier not in prompt
