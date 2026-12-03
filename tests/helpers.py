@@ -1,15 +1,23 @@
 """Small, explicit builders for test data. Each returns a fresh object every call."""
 
 import json
-from datetime import date
+import threading
+from datetime import UTC, date, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from pydantic import BaseModel, JsonValue
 
-from src.config import PROJECT_ROOT
+from src.config import PROJECT_ROOT, Settings
+from src.evidence.dataset import load_scenario_application
 from src.evidence.source_store import SourceStore
+from src.llm.client import LLMResult
+from src.llm.fake import FakeLLMClient, load_offline_answers
+from src.observability.recorder import TraceRecorder
+from src.orchestration.context import RunContext
 from src.rules.intake_rules import run_intake_rules
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.schemas.application import NormalizedApplication
+from src.schemas.case import CaseRecord
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -31,6 +39,9 @@ from src.schemas.recommendation import (
 from src.schemas.risk import RiskAssessment, RiskBand, RiskFactor
 from src.schemas.scenario import Scenario, ScenarioCatalogue
 from src.schemas.sources import SourceType
+from src.schemas.trace import CaseEvent, EventType
+from src.service.build import Components
+from src.storage.case_store import CaseStore
 
 # Fixed paths into the repo, so tests never depend on a local .env file.
 POLICY_PATH = PROJECT_ROOT / "data/policy/underwriting_policy.toml"
@@ -250,3 +261,182 @@ class SampleOutput(BaseModel):
 
     summary: str
     flagged: bool
+
+
+# A fixed moment, so tests never depend on the real clock.
+FIXED_TIME = datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
+
+
+def make_case_record(case_id: str = "C-1", llm_mode: str = "fake") -> CaseRecord:
+    """Return a new, unfinished case for SCN-01's application."""
+    return CaseRecord(
+        case_id=case_id,
+        application_id="APP-1001",
+        scenario_id="SCN-01",
+        llm_mode=llm_mode,
+        submitted_at=FIXED_TIME,
+        final_state=None,
+        langsmith_run_id=None,
+    )
+
+
+def make_succeeded_event(
+    case_id: str = "C-1", seq: int = 1, cost_usd: float | None = 0.01
+) -> CaseEvent:
+    """Return a successful intake attempt event whose LLM call cost cost_usd."""
+    return CaseEvent(
+        case_id=case_id,
+        seq=seq,
+        type=EventType.ATTEMPT_SUCCEEDED,
+        agent=AgentName.INTAKE,
+        attempt=1,
+        ts=FIXED_TIME,
+        payload={"deployment": "claude-sonnet-5", "cost_usd": cost_usd},
+    )
+
+
+def make_settings(**changes) -> Settings:
+    """Return settings with fixed values that no env file or variable can change.
+
+    Arguments replace the fixed values, for example make_settings(us_data_zone=True).
+    """
+    # Passed in directly, these win over environment variables, so a developer's
+    # own LLM_MODE or prices can never change a test's result.
+    values = {
+        "llm_mode": "fake",
+        "opus_deployment": "claude-opus-5",
+        "sonnet_deployment": "claude-sonnet-5",
+        "model_intake": "sonnet",
+        "model_enrichment": "sonnet",
+        "effort_intake": "low",
+        "effort_enrichment": "low",
+        "opus_price_input_per_mtok": 5.0,
+        "opus_price_output_per_mtok": 25.0,
+        "sonnet_price_input_per_mtok": 2.0,
+        "sonnet_price_output_per_mtok": 10.0,
+        "us_data_zone": False,
+        "us_data_zone_price_multiplier": 1.1,
+        "max_budget_usd": 350.0,
+        "policy_path": POLICY_PATH,
+        "synthetic_data_dir": SYNTHETIC_DIR,
+        "langsmith_tracing": False,
+    }
+    for name in changes:
+        values[name] = changes[name]
+    return Settings(_env_file=None, **values)
+
+
+def make_llm_result(
+    deployment: str = "claude-opus-5",
+    input_tokens: int = 1_000,
+    output_tokens: int = 200,
+) -> LLMResult:
+    """Return a successful LLM call's details, with a tiny sample answer."""
+    return LLMResult[SampleOutput](
+        output=SampleOutput(summary="Clean record.", flagged=False),
+        deployment=deployment,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        duration_ms=1_500,
+        stop_reason="end_turn",
+        request_id="req_1",
+    )
+
+
+class FixedClock:
+    """A clock for tests: each call returns the next of the given times."""
+
+    def __init__(self, times):
+        self.times = list(times)
+
+    def __call__(self):
+        return self.times.pop(0)
+
+
+def make_run_context(tmp_path, scenario_id: str = "SCN-01", llm=None) -> RunContext:
+    """Return a run context for case C-1 with the scenario's offline LLM answers.
+
+    The case store is a fresh file in the test's folder, and the case row exists;
+    stored_events(tmp_path) reads back what the run recorded.
+    Pass llm to use another client instead of the offline answers.
+    """
+    if llm is None:
+        llm = FakeLLMClient(load_offline_answers(SYNTHETIC_DIR, scenario_id))
+    store = CaseStore(tmp_path / "underwriting.sqlite")
+    store.create_case(make_case_record("C-1"))
+    settings = make_settings()
+    clock = FixedClock([FIXED_TIME] * 50)
+    recorder = TraceRecorder(store.append_event, "C-1", settings, clock)
+    return RunContext(llm, make_source_store(), make_policy(), recorder, settings)
+
+
+def load_scenario_raw(scenario_id: str) -> dict:
+    """Return the submitted application of a scenario, as plain JSON data."""
+    return load_scenario_application(SYNTHETIC_DIR, scenario_id)
+
+
+def make_components(tmp_path) -> Components:
+    """Return the run parts with a fresh case store in the test's folder."""
+    store = CaseStore(tmp_path / "underwriting.sqlite")
+    return Components(store, make_source_store(), make_policy(), None)
+
+
+def offline_llm(scenario_id: str = "SCN-01") -> FakeLLMClient:
+    """Return a fake client with a scenario's offline answers."""
+    return FakeLLMClient(load_offline_answers(SYNTHETIC_DIR, scenario_id))
+
+
+class ExplodingLLMClient:
+    """An LLM client that must never be called."""
+
+    def complete(self, agent, deployment, effort, system, user, output_type):
+        raise AssertionError("no LLM call was expected")
+
+
+class LangSmithStandInHandler(BaseHTTPRequestHandler):
+    """Answers LangSmith's requests with {} and keeps each request body.
+
+    It inherits from the standard library's handler because that is how
+    http.server is used. Answering /info with {} also keeps the client from
+    compressing, so the bodies can be searched as text.
+    """
+
+    def reply(self):
+        length = int(self.headers.get("Content-Length", 0))
+        self.server.bodies.append(self.rfile.read(length))
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(b"{}")
+
+    def do_GET(self):
+        self.reply()
+
+    def do_POST(self):
+        self.reply()
+
+    def do_PATCH(self):
+        self.reply()
+
+    def log_message(self, *args):
+        """Keep the test output quiet."""
+
+
+def start_langsmith_stand_in() -> ThreadingHTTPServer:
+    """Start a local LangSmith stand-in on a free port; nothing leaves the machine."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), LangSmithStandInHandler)
+    server.bodies = []
+    # A short poll interval makes shutdown() return quickly at the end of a test.
+    thread = threading.Thread(target=server.serve_forever, args=[0.05], daemon=True)
+    thread.start()
+    return server
+
+
+def stand_in_url(server: ThreadingHTTPServer) -> str:
+    """Return the address of a running stand-in server."""
+    return f"http://127.0.0.1:{server.server_address[1]}"
+
+
+def stored_events(tmp_path) -> list[CaseEvent]:
+    """Return the events a make_run_context run stored for case C-1."""
+    return CaseStore(tmp_path / "underwriting.sqlite").load_events("C-1")

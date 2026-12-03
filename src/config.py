@@ -14,6 +14,16 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # other word when the settings load, so a typo fails at startup, not mid-case.
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
+# The log levels this project uses; any other word fails when the settings load.
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+
+# "fake" answers offline at no cost; "foundry" calls Claude. As a Literal, a typo
+# such as "Fake" fails at startup instead of making paid calls outside the cap.
+LlmMode = Literal["foundry", "fake"]
+
+# An agent's primary model. A typo fails at startup, not halfway through a case.
+AgentModel = Literal["sonnet", "opus"]
+
 
 class Settings(BaseSettings):
     """All tunable parameters.
@@ -30,17 +40,17 @@ class Settings(BaseSettings):
 
     # LLM
     # "foundry" or "fake" (fake = no network, used by CI)
-    llm_mode: str = "foundry"
+    llm_mode: LlmMode = "foundry"
     # The two Foundry deployment names, passed to the SDK as `model`.
     opus_deployment: str = "claude-opus-5"
     sonnet_deployment: str = "claude-sonnet-5"
     # Each agent's primary model: "sonnet" or "opus". The last retry attempt uses
     # the other model, so one slow or overloaded deployment does not fail a case
     # (ADR-0005).
-    model_intake: str = "sonnet"
-    model_enrichment: str = "sonnet"
-    model_risk_scoring: str = "sonnet"
-    model_recommendation: str = "opus"
+    model_intake: AgentModel = "sonnet"
+    model_enrichment: AgentModel = "sonnet"
+    model_risk_scoring: AgentModel = "sonnet"
+    model_recommendation: AgentModel = "opus"
     # "api_key" or "entra_id"
     auth_mode: str = "api_key"
     # These two names match the variables the Anthropic SDK documents for Foundry.
@@ -86,9 +96,14 @@ class Settings(BaseSettings):
     database_path: Path = PROJECT_ROOT / "data/runtime/underwriting.sqlite"
     log_path: Path = PROJECT_ROOT / "data/runtime/app.log"
 
+    # Logging: messages below this level are not written.
+    log_level: LogLevel = "INFO"
+
     # Tracing
     langsmith_tracing: bool = False
     langsmith_project: str = "underwriting-pipeline"
+    # Where traces are sent; EU accounts use https://eu.api.smith.langchain.com.
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
     # Secret: set it in the env file, never here.
     langsmith_api_key: SecretStr | None = None
 

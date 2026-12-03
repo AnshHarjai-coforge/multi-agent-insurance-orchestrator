@@ -119,3 +119,36 @@ def test_deployment_for_unknown_model_raises_value_error(monkeypatch):
 
     with pytest.raises(ValueError):
         deployment_for(settings, "haiku")
+
+
+def test_default_log_level_is_info(monkeypatch):
+    clear_settings_env(monkeypatch)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.log_level == "INFO"
+
+
+def test_unknown_log_level_fails_when_settings_load(monkeypatch):
+    clear_settings_env(monkeypatch)
+    monkeypatch.setenv("LOG_LEVEL", "LOUD")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_unknown_llm_mode_fails_when_settings_load(monkeypatch):
+    # A typo such as "Fake" would otherwise make paid calls outside the cap.
+    clear_settings_env(monkeypatch)
+    monkeypatch.setenv("LLM_MODE", "Fake")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_unknown_agent_model_fails_when_settings_load(monkeypatch):
+    clear_settings_env(monkeypatch)
+    monkeypatch.setenv("MODEL_ENRICHMENT", "sonet")
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
