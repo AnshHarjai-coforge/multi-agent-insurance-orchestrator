@@ -18,7 +18,8 @@ from src.observability.recorder import TraceRecorder
 from src.orchestration.context import RunContext
 from src.orchestration.graph import build_graph
 from src.schemas.case import CaseRecord
-from src.schemas.trace import CaseEvent, TraceRow
+from src.schemas.common import AgentName
+from src.schemas.trace import CaseEvent, EventType, TraceRow
 from src.service.build import Components
 from src.storage.case_store import CaseStore
 
@@ -187,6 +188,69 @@ def get_case_events(store: CaseStore, case_id: str) -> list[CaseEvent]:
     return store.load_events(case_id)
 
 
+# The payload fields a finished attempt copies onto its row, when present.
+ROW_FIELDS = ["deployment", "input_tokens", "output_tokens", "cost_usd", "error_type"]
+
+
 def trace_rows(events: list[CaseEvent]) -> list[TraceRow]:
-    """Skeleton."""
-    raise NotImplementedError
+    """Turn a case's events into one row per agent attempt, in the order they ran.
+
+    Each attempt_started event opens a row; its succeeded or failed event finishes
+    it. A row that never finishes stays "unfinished" (the run crashed or is still
+    going). Case events (submitted, escalated, decided) give no row.
+    """
+    rows: list[TraceRow] = []
+    for event in events:
+        if event.agent is None or event.attempt is None:
+            continue
+        if event.type == EventType.ATTEMPT_STARTED:
+            rows.append(started_row(event.agent, event.attempt, event.ts))
+        else:
+            index = open_row_index(rows, event.agent, event.attempt)
+            rows[index] = finished_row(rows[index], event)
+    return rows
+
+
+def started_row(agent: AgentName, attempt: int, started_at: datetime) -> TraceRow:
+    """Return the row of an attempt that has started and not yet finished."""
+    return TraceRow(
+        agent=agent,
+        attempt=attempt,
+        status="unfinished",
+        started_at=started_at,
+        duration_ms=None,
+        deployment=None,
+        input_tokens=None,
+        output_tokens=None,
+        cost_usd=None,
+        error_type=None,
+    )
+
+
+def open_row_index(rows: list[TraceRow], agent: AgentName, attempt: int) -> int:
+    """Return the position of the unfinished row for this agent and attempt.
+
+    Raises:
+        ValueError: no such row, so a finish event came without its start.
+    """
+    for index in range(len(rows)):
+        row = rows[index]
+        same_attempt = row.agent == agent and row.attempt == attempt
+        if same_attempt and row.status == "unfinished":
+            return index
+    raise ValueError(f"{agent} attempt {attempt} finished without starting")
+
+
+def finished_row(row: TraceRow, event: CaseEvent) -> TraceRow:
+    """Return the row finished by a succeeded or failed event: status, time, tokens."""
+    values = row.model_dump()
+    values["status"] = "failed"
+    if event.type == EventType.ATTEMPT_SUCCEEDED:
+        values["status"] = "succeeded"
+    gap = event.ts - row.started_at
+    values["duration_ms"] = round(gap.total_seconds() * 1000)
+    for field in ROW_FIELDS:
+        if field in event.payload:
+            values[field] = event.payload[field]
+    # model_validate checks each copied payload value has the row's type.
+    return TraceRow.model_validate(values)
