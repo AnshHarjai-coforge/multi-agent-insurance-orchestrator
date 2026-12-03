@@ -1,5 +1,7 @@
 """The tools one graph run uses, handed to every node and never kept in the state."""
 
+from dataclasses import dataclass
+
 from src.config import Settings
 from src.evidence.source_store import SourceStore
 from src.llm.client import LLMClient
@@ -7,6 +9,10 @@ from src.observability.recorder import TraceRecorder
 from src.rules.policy import UnderwritingPolicy
 
 
+# @dataclass writes the __init__ that keeps each field below. It is here because
+# LangGraph accepts only a dataclass, a TypedDict or a Pydantic model as the
+# context type.
+@dataclass
 class RunContext:
     """What the nodes of one case's run need besides the case state (PRD G.1).
 
@@ -15,17 +21,8 @@ class RunContext:
     each node as runtime.context and never saves it, unlike the state.
     """
 
-    def __init__(
-        self,
-        llm: LLMClient,
-        sources: SourceStore,
-        policy: UnderwritingPolicy,
-        recorder: TraceRecorder,
-        settings: Settings,
-    ) -> None:
-        """Keep the case's LLM client, records, policy, recorder and settings."""
-        self.llm = llm
-        self.sources = sources
-        self.policy = policy
-        self.recorder = recorder
-        self.settings = settings
+    llm: LLMClient
+    sources: SourceStore
+    policy: UnderwritingPolicy
+    recorder: TraceRecorder
+    settings: Settings

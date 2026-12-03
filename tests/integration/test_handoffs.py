@@ -91,12 +91,12 @@ def _enrichment_only_graph():
 # ---------- the hand-off ----------
 
 
-def test_two_agent_graph_fills_the_intake_and_enrichment_slots(tmp_path):
+def test_two_agent_graph_fills_the_enrichment_slot(tmp_path):
     context = make_run_context(tmp_path)
 
     final = _run(context)
 
-    assert sorted(final) == ["application_raw", "enrichment", "intake"]
+    assert final["enrichment"] != {}
 
 
 def test_two_agent_graph_intake_slot_matches_a_standalone_intake_run(tmp_path):
@@ -160,12 +160,15 @@ def test_enrichment_node_with_a_malformed_intake_slot_raises_contract_error(
     assert caught.value.error_type == "contract"
 
 
-def test_two_agent_graph_unprocessable_application_stops_after_intake(tmp_path):
+def test_two_agent_graph_unprocessable_application_leaves_enrichment_empty(
+    tmp_path,
+):
     context = make_run_context(tmp_path, "SCN-09")
 
     final = _run(context, "SCN-09")
 
-    assert "enrichment" not in final
+    # LangGraph starts every slot as {}, so an empty slot is one no step filled.
+    assert final["enrichment"] == {}
 
 
 # ---------- the trace ----------

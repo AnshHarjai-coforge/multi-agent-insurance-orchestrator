@@ -12,14 +12,18 @@ class StateOwnershipError(Exception):
 def write_once(
     current: dict[str, JsonValue], new: dict[str, JsonValue]
 ) -> dict[str, JsonValue]:
-    """Keep a slot's value, and refuse any write that would change it.
+    """Fill an empty slot, and refuse any later write that would change it.
 
-    LangGraph calls this only when the slot already holds a value: it stores the
-    first value itself. Writing the same value again is harmless, so it is allowed.
+    Writing the same value again is harmless, so it is allowed.
 
     Raises:
         StateOwnershipError: the new value differs from the one already stored.
     """
+    # LangGraph starts every dict slot as an empty dict and calls this on the
+    # first write too, so an empty slot means "not filled yet". No agent result
+    # is ever an empty dict.
+    if not current:
+        return new
     if new == current:
         return current
     raise StateOwnershipError("a filled case state slot cannot be given a new value")
@@ -31,7 +35,8 @@ class CaseState(TypedDict, total=False):
     Every slot holds plain JSON data (a Pydantic model dumped with mode="json"),
     so each step re-validates what it reads. The case's identifiers are not here:
     no step reads them, and the cases table and the recorder already hold them.
-    total=False, because each step returns only the slot it fills.
+    LangGraph starts every slot as an empty dict, so an empty slot is one that no
+    step has filled. total=False, because each step returns only its own slot.
     """
 
     # Annotated[type, write_once] is how LangGraph is told which function merges
