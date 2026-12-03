@@ -1,6 +1,6 @@
 # PRD & Implementation Plan: Evidence-Based Multi-Agent Underwriting Pipeline
 
-> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5); the Phase 2 and Phase 3 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
+> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5). Phase 4 is in progress: 4a intake is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03. The Phase 2, 3 and 4 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
 > **Line of business:** personal auto (your choice). **Models:** Claude Sonnet 5 (intake, enrichment, risk scoring) and Claude Opus 5 (recommendation) via Microsoft Foundry, each the other's fallback (ADR-0005).
 > All scoring rules, thresholds and data are **illustrative and synthetic**. They are not insurance-industry standards.
 
@@ -221,6 +221,8 @@ flowchart LR
 **Shared conventions**
 
 - Each agent is a plain function in `src/agents/` that takes only what it uses and returns a Pydantic model. Agents never import LangGraph, Streamlit, SQLite or the Foundry client; they only see the `LLMClient` interface.
+- Each agent also takes the `deployment` and `effort` for its LLM call. The caller picks them, because the last retry attempt uses the other model (ADR-0005), so an agent cannot choose its own model.
+- Each agent's system prompt is one variable in `src/agents/prompts.py` (for example `INTAKE_SYSTEM_PROMPT`). The user message, which carries one case's data, is built by a function in the agent's own file.
 - Each agent makes exactly **one** structured LLM call per attempt: adaptive thinking (the default on both models), per-agent `effort`, `max_tokens=16000`, non-streaming.
 - **Model per agent (ADR-0005):** Sonnet 5 for intake, enrichment and risk scoring, and Opus 5 for recommendation, set by `model_<agent>`. The last retry attempt uses the other model, so every prompt must work on both.
 - LLM-facing output models (*proposals*) are separate from agent result models (*accepted outputs*). LLM-facing models are kept simple (strings, enums, lists, nested objects, no regex or bound constraints), which suits structured outputs. Constraints are enforced afterwards in Python.
@@ -230,13 +232,13 @@ flowchart LR
 
 | Item | Specification |
 |---|---|
-| Signature | `intake_agent(raw_application: dict, llm: LLMClient, policy: UnderwritingPolicy) -> IntakeResult` |
+| Signature | `intake_agent(raw_application: dict, policy: UnderwritingPolicy, llm: LLMClient, deployment: str, effort: Effort) -> IntakeResult` |
 | Purpose | Turn an untrusted payload into a validated, normalized application, a set of evidence-backed facts, and an explicit list of what is missing, invalid, ambiguous or inconsistent |
 | Deterministic | (1) Lenient parse into `RawApplication`, then field-level validation: required fields (the critical list comes from the policy; every other field Intake checks is optional, so a problem with it is a MEDIUM issue), types, formats (VIN 17 characters without I/O/Q, 5-digit ZIP, US state code, real ISO dates, age 16–100, mileage 0–150,000). (2) Normalization: trim, upper-case VIN and state, canonical dates. (3) Derived facts: `driver_age` at submission and `years_licensed`. (4) A deterministic fact for each application value that scoring, the conflict checks or the gates use (13 per application), with an `application` evidence reference. `has_prior_insurance` is false when the applicant is not insured now, or the gap in cover is longer than the policy allows. (5) Prompt-injection pattern scan of the statement, which raises a `SUSPICIOUS_CONTENT` issue. (6) `processability`: NONE (the structure is broken, or a field in the policy's `unprocessable_without` list is missing or invalid: the driver's first or last name, or the VIN), PARTIAL (some critical fields missing or invalid), or FULL |
-| LLM (`IntakeInterpretation`) | From `applicant_statement`, which is wrapped in `<applicant_statement>` tags and labelled as untrusted data, plus the normalized fields: interpreted facts (closed enum names such as `commercial_use_indicated`, `undisclosed_incident_mentioned`, `additional_driver_mentioned`, `vehicle_modification_mentioned`), each with a **verbatim quote** and a confidence; ambiguities; inconsistencies between the statement and the structured fields; clarification questions; a one-paragraph summary |
+| LLM (`IntakeInterpretation`) | From `applicant_statement`, which is wrapped in `<applicant_statement>` tags and labelled as untrusted data, plus the normalized fields: interpreted facts (closed enum names such as `commercial_use_indicated`, `undisclosed_incident_mentioned`, `additional_driver_mentioned`, `vehicle_modification_mentioned`), each with a **verbatim quote**; ambiguities; inconsistencies between the statement and the structured fields; clarification questions; a one-paragraph summary |
 | Post-LLM deterministic | Quote verification (a whitespace- and case-normalized substring of the statement). Unknown or unsupported items move to `rejected_llm_items` with a reason. Deterministic facts win over interpreted ones, and disagreements become `INCONSISTENT` issues. Stable fact IDs (`F-001`…) are assigned |
-| LLM skipped when | `processability == NONE` or the statement is empty. Recorded as `llm_status=SKIPPED(reason)`, at zero cost |
-| Output `IntakeResult` | `application: NormalizedApplication \| None`, `processability`, `facts[]`, `issues[]`, `clarification_questions[]`, `rejected_llm_items[]`, `llm_status`, `summary` |
+| LLM skipped when | `processability == NONE` or the statement is empty. Recorded in `llm_skipped_reason`, at zero cost |
+| Output `IntakeResult` | `application: NormalizedApplication \| None`, `processability`, `facts[]`, `issues[]`, `clarification_questions[]`, `rejected_llm_items[]`, `summary`, `llm_skipped_reason` (None when the LLM ran) |
 | Tools / data | None external. Raw payload and policy only |
 | State | Reads `application_raw`. Writes `intake` (via the node adapter) |
 | Errors | `RetryableError` and `NonRetryableError` from the LLM call (section N); `LLMRefusalError` |
@@ -412,7 +414,7 @@ data/synthetic/
     vehicle_registry.json    # keyed by VIN
     territory_factors.json   # keyed by ZIP (shared reference data)
   scenarios.json             # scenario → application file, fault plan, expected outcome, demo notes
-  offline_llm_responses/<scenario_id>/<agent>.json   # fake/replay LLM outputs (CI + offline demo)
+  offline_llm_responses/<scenario_id>.json   # fake/replay LLM outputs, one key per agent (CI + offline demo)
 data/policy/
   underwriting_policy.toml   # illustrative rules, bands, gates, required fields, policy_version (path set in Settings)
 ```
@@ -813,12 +815,12 @@ sequenceDiagram
 | Unit: deterministic core | `tests/unit/rules/test_validation.py`, `test_normalization.py`, `test_intake_rules.py`, `test_record_facts.py`, `test_conflicts.py`, `test_enrichment_rules.py`, `test_scoring.py`, `test_decision_gates.py`, `test_policy_loading.py`, `test_deterministic_scenarios.py` | Every rule, gate, band edge, knockout and conflict type; every scenario's hand-computed result; every pointer Python builds passes the validator |
 | Unit: evidence | `tests/evidence/test_validator.py` (the JSON Pointer reader is tested here too), `test_source_store.py` | Valid ref; unknown source ID; unknown field path; value mismatch; quote not found; **record from another applicant**; **another application's ID**; one bad ref makes the claim UNVERIFIED |
 | Unit: agents (lab Part 2) | `tests/unit/agents/test_intake_agent.py`, `test_enrichment_agent.py`, `test_risk_scoring_agent.py`, `test_recommendation_agent.py` | Hard-coded known inputs (`tests/fixtures/agent_io/…`) + `FakeLLMClient` scripted outputs; assertions on accepted, rejected and overridden behaviour |
-| Unit: LLM gateway | `tests/unit/llm/test_errors.py` (with `is_retryable`), `test_foundry_client.py` (with the error mapping), `test_fake_client.py`, `test_fault_injection.py` | Mapping, retryable classification, fault plans |
+| Unit: LLM gateway | `tests/unit/llm/test_errors.py` (with `is_retryable`), `test_foundry_client.py` (with the error mapping), `test_fake_client.py` (with the offline answer loader), `test_fault_injection.py`, `test_recording_client.py` | Mapping, retryable classification, fault plans |
 | Unit: observability | `tests/unit/observability/test_recorder.py`, `test_cost.py`, `test_redaction.py` | Event ordering, cost math against hand-computed values, masking |
 | Integration | `tests/integration/test_handoffs.py`, `test_state_ownership.py`, `test_routing.py`, `test_case_isolation.py` | Two-agent handoff, then full chain; each node writes only its own slot; write-once violations raise; routes for NONE, REFER and APPROVE; concurrent cases don't mix |
 | Failure | `tests/failure/test_retry_then_escalate.py` | Transient timeout recovers (`attempts == 3`, outcome unchanged, attempt 3 called the fallback deployment); refusal does not trigger the fallback; persistent timeout escalates (REFER, recommendation never called, no exception); refusal escalates after 1 attempt; malformed output retried; SDK retries disabled; **no path yields APPROVE or DENY with a missing upstream slot** |
 | E2E | `tests/e2e/test_scenarios.py` | All 13 scenarios through the compiled graph with the fake LLM loaded with outputs recorded from live runs: expected outcome, reason codes, evidence statuses, trace completeness (every agent attempt has received, produced, duration and tokens) |
-| Data | `tests/data/test_fixtures_valid.py`, `test_dataset_check.py` | Every application, source, scenario and policy file loads and validates (except intentionally invalid fixtures, which fail as expected) |
+| Data | `tests/data/test_fixtures_valid.py`, `test_dataset_check.py`, `test_dataset_loading.py`, `test_offline_responses.py` | Every application, source, scenario and policy file loads and validates (except intentionally invalid fixtures, which fail as expected); every offline LLM answer is accepted by its agent with nothing rejected |
 | UI smoke | `tests/ui/test_streamlit_smoke.py` | `streamlit.testing.v1.AppTest`: app loads, scenario runs in offline mode, outcome banner renders |
 | Live (opt-in) | `tests/live/test_foundry_live.py` | One structured call per agent against your deployment; usage present; schema parses |
 
@@ -860,9 +862,9 @@ multi-agent-insurance-orchestrator/
 │   │                             #   policy · validation · normalization · facts · intake_rules · record_facts
 │   │                             #   · conflicts · enrichment_rules · scoring · decision_gates
 │   ├── evidence/                 # dataset (checks the synthetic data) · source_store · validator (with its JSON Pointer reader)
-│   ├── llm/                      # client (LLMClient interface + Foundry client) · fake · faults · errors
+│   ├── llm/                      # client (LLMClient interface + Foundry client) · fake · faults · recording · errors
 │   ├── agents/                   # intake · enrichment · risk_scoring · recommendation
-│   │   └── prompts/              # one .md system prompt per agent (versioned)
+│   │                             #   · prompts (one system prompt variable per agent)
 │   ├── orchestration/            # state · context · nodes · failure · graph   (the ONLY LangGraph code)
 │   ├── observability/            # recorder · logging_setup · cost · redaction · langsmith_setup
 │   ├── storage/                  # case_store (SQLite: cases + case_events)
@@ -903,7 +905,7 @@ A small test (`tests/test_import_rules.py`) reads each file's import lines and f
 
 | Component | Seam | Today | Example swap |
 |---|---|---|---|
-| LLM provider | `LLMClient` interface: one method, `complete(...)` | Foundry client, fake client (CI and offline), fault-injecting wrapper | Direct Claude API, a different deployment |
+| LLM provider | `LLMClient` interface: one method, `complete(...)` | Foundry client, fake client (CI and offline), fault-injecting wrapper, recording wrapper | Direct Claude API, a different deployment |
 | Model, effort, timeouts, retries | `Settings` fields | Sonnet 5 for three agents and Opus 5 for recommendation, each the other's fallback; per-agent effort; 3 attempts | Move an agent to the other model with `MODEL_<AGENT>` in `.env` |
 | External data sources | `SourceStore` class (lookup methods) | JSON files | A database or HTTP API: write a class with the same methods |
 | Underwriting rules | Policy TOML file (`Settings.policy_path`) | `2026.12-illustrative` | Another policy file |
@@ -987,6 +989,20 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 - **API-key auth only:** `AUTH_MODE=entra_id` stops with a clear "not built yet" error until it is needed (R12).
 - **Live tests read the real env file:** `tests/live/` is the one exception to the rule, because it needs the owner's credentials; without them its tests are skipped.
 - **Tests follow the AAA skill** (`.claude/skills/aaa-unit-testing/`): one assert per test for new tests. Where it differs from `CLAUDE.md`, `CLAUDE.md` wins (one `live` marker; helpers in `tests/helpers.py`).
+
+**Phase 4 decisions (2026-12-03):**
+
+- **Agents take `deployment` and `effort`** as well as the inputs the F tables list, because the node picks the model per attempt (ADR-0005). `scripts/run_agent.py` passes the agent's primary model, read with `deployment_for` in `src/config.py`.
+- **`RecordingLLMClient`** (`src/llm/recording.py`) wraps any client and keeps the result of every successful call (deployment, tokens, duration), so `run_agent.py` can print token counts while agents still return only their own result. A failed call already carries its tokens on its error.
+- **System prompts are Python variables** in `src/agents/prompts.py`, one per agent, not `.md` files.
+- **Intake's LLM facts have no confidence:** no code read it, `Fact` has no field for it, and the verified quote is the real control. An interpreted fact has no value field either; a reported fact is true.
+- **`llm_skipped_reason` replaces `llm_status`:** one optional text field, None when the LLM ran, because the status can be worked out from the reason.
+- **Intake's post-LLM checks:** a quote must appear in the statement, ignoring case and spacing, and an empty quote is rejected; a field path the LLM names must exist in the application; one fact per name. Accepted facts continue the `F-` numbering and accepted issues the `I-` numbering. Python sets the severity of LLM issues: MEDIUM for INCONSISTENT, LOW for AMBIGUOUS; neither fires a gate. An issue that names no field points at `/applicant_statement`.
+- **"Deterministic facts win"** holds by construction: the four interpreted fact names never overlap the rule facts, so the LLM can only add facts, and a disagreement it sees becomes an INCONSISTENT issue while the form's fact keeps its value.
+- **The intake prompt leaves out personal identifiers** (names, date of birth, license number, street, VIN); reading the statement does not need them.
+- **`undisclosed_incident_mentioned` means an accident or a traffic violation** the disclosures do not show; damage the driver did not cause (hail, theft) is not an incident.
+- **Offline answers:** one file per scenario, `data/synthetic/offline_llm_responses/<scenario_id>.json`, with one key per agent, read by `load_offline_answers` in `src/llm/fake.py`. They are hand-written until Phase 7 replaces them with recorded live outputs. SCN-09's file is `{}`, because Intake skips its LLM call. `load_scenario_application` in `src/evidence/dataset.py` reads a scenario's application for scripts.
+- **4a live run (2026-12-03, Sonnet 5, effort low):** SCN-01 used 2,481 input and 83 output tokens (2.3 s), with no facts, issues or rejections. SCN-04 used 2,477 input and 218 output tokens (2.2 s): one INCONSISTENT issue on `/disclosures/accidents_5y` with a verified quote, and no rejections. It did not report the `undisclosed_incident_mentioned` fact; no gate or rule reads that fact, and the conflict itself is found by Python in Enrichment.
 
 **Optional add-ons (only after the project is complete; each is standalone):**
 
