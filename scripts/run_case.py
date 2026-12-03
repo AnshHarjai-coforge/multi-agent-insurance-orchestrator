@@ -1,4 +1,4 @@
-"""Run the pipeline on one application: Intake, then Enrichment (Phase 5).
+"""Run the pipeline on one application and print each agent's result and the decision.
 
 Usage: uv run python scripts/run_case.py --scenario SCN-01 [--llm fake]
        uv run python scripts/run_case.py --file my_application.json --llm foundry
@@ -19,11 +19,17 @@ from src.config import Settings, load_settings
 from src.evidence.dataset import load_scenario_application
 from src.llm.errors import NonRetryableError, RetryableError
 from src.rules.policy import PolicyError
-from src.schemas.case import CaseRecord
+from src.schemas.case import CaseRecord, Escalation, SystemDecision
 from src.schemas.enrichment import EnrichmentResult
 from src.schemas.intake import IntakeResult
+from src.schemas.recommendation import Recommendation
+from src.schemas.risk import RiskAssessment
 from src.service.build import build_components, build_llm, start_logging, utc_now
-from src.service.case_service import SpendingCapError, submit_case
+from src.service.case_service import (
+    SpendingCapError,
+    submit_case,
+    validate_application_payload,
+)
 
 
 def fail(message: str) -> NoReturn:
@@ -56,29 +62,60 @@ def load_application(settings: Settings, args: argparse.Namespace) -> dict:
     except OSError as error:
         # Covers a missing file, a folder and a file we may not read.
         fail(f"cannot read {args.file}: {error.strerror}")
+    problems = validate_application_payload(application)
+    if problems:
+        fail(f"{args.file} is not a valid application:\n" + "\n".join(problems))
     return application
 
 
-def print_summary(record: CaseRecord) -> None:
-    """Print what each agent produced, in a few lines, and how to see the trace."""
-    print(f"case {record.case_id} ({record.scenario_id}, llm={record.llm_mode})")
-    if record.final_state is None:
-        fail("the case has no final state")
-    intake = IntakeResult.model_validate(record.final_state["intake"])
+def print_agents(final_state: dict) -> None:
+    """Print one line per agent: what it produced, or that it did not run."""
+    intake = IntakeResult.model_validate(final_state["intake"])
     print(
         f"intake: {intake.processability} facts={len(intake.facts)} "
         f"issues={len(intake.issues)}"
     )
-    if record.final_state["enrichment"] == {}:
-        print("enrichment: did not run (the application is unprocessable)")
-    else:
-        enrichment = EnrichmentResult.model_validate(record.final_state["enrichment"])
-        print(
-            f"enrichment: lookups={len(enrichment.lookups)} "
-            f"conflicts={len(enrichment.conflicts)} "
-            f"data_gaps={len(enrichment.data_gaps)} "
-            f"findings={len(enrichment.findings)}"
-        )
+    if final_state["enrichment"] == {}:
+        # Each later agent is skipped too, because the case escalated.
+        print("enrichment, risk_scoring, recommendation: skipped")
+        return
+    enrichment = EnrichmentResult.model_validate(final_state["enrichment"])
+    print(
+        f"enrichment: lookups={len(enrichment.lookups)} "
+        f"conflicts={len(enrichment.conflicts)} "
+        f"data_gaps={len(enrichment.data_gaps)} "
+        f"findings={len(enrichment.findings)}"
+    )
+    risk = RiskAssessment.model_validate(final_state["risk_scoring"])
+    print(
+        f"risk_scoring: score={risk.score} band={risk.band} "
+        f"factors={len(risk.factors)} knockouts={len(risk.knockouts)} "
+        f"considerations={len(risk.considerations)}"
+    )
+    recommendation = Recommendation.model_validate(final_state["recommendation"])
+    print(
+        f"recommendation: {recommendation.outcome} "
+        f"(model proposed {recommendation.llm_proposed_outcome}) "
+        f"allowed={'/'.join(recommendation.allowed_outcomes)} "
+        f"citations={len(recommendation.cited_evidence)} "
+        f"{recommendation.cited_evidence_status}"
+    )
+
+
+def print_summary(record: CaseRecord) -> None:
+    """Print what each agent produced, the decision, and how to see the trace."""
+    print(f"case {record.case_id} ({record.scenario_id}, llm={record.llm_mode})")
+    if record.final_state is None:
+        fail("the case has no final state")
+    print_agents(record.final_state)
+    if record.final_state["escalation"] != {}:
+        escalation = Escalation.model_validate(record.final_state["escalation"])
+        print(f"escalated: {escalation.reason_code}")
+    decision = SystemDecision.model_validate(record.final_state["system_decision"])
+    print(
+        f"decision: {decision.outcome} ({', '.join(decision.reason_codes)}) "
+        f"policy {decision.policy_version}"
+    )
     print(f"trace: uv run python scripts/show_trace.py {record.case_id}")
 
 
