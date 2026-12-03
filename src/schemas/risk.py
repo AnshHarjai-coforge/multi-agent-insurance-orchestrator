@@ -1,14 +1,15 @@
-"""What the Risk scoring agent produces (PRD F.3).
+"""What the Risk scoring agent produces (PRD F.3), and what its LLM is asked to return.
 
-Only the parts Python produces are here. The parts the LLM adds (the explanation
-of the score and the nuances the rules miss) come in Phase 4.
+RiskNarrative and its parts are the LLM's proposal. It has no score field, so the
+model is shown the score but has no way to give one. Python checks each item
+before any of it reaches RiskAssessment, the accepted output.
 """
 
 from enum import StrEnum
 
 from pydantic import BaseModel
 
-from src.schemas.evidence import EvidenceRef
+from src.schemas.evidence import EvidenceRef, EvidenceStatus
 
 
 class RiskBand(StrEnum):
@@ -47,8 +48,60 @@ class EligibilityHit(BaseModel):
     evidence: list[EvidenceRef]
 
 
+class FactorComment(BaseModel):
+    """The LLM's comment on one risk factor that Python applied."""
+
+    # Must be the ID of a factor Python applied, for example "RF-01".
+    factor_id: str
+    comment: str
+
+
+class ProposedConsideration(BaseModel):
+    """Something the rules do not score that the LLM thinks matters.
+
+    For example "the at-fault accident is 35 months old and about to age out of
+    the window", or rideshare use.
+    """
+
+    summary: str
+    # Pointers to the fields that support it; Python checks every one.
+    evidence: list[EvidenceRef]
+    # The LLM's view that a human should look at this before a decision.
+    warrants_human_review: bool
+
+
+class RiskNarrative(BaseModel):
+    """Everything the risk scoring LLM returns. There is deliberately no score."""
+
+    # Explains how the score was built, naming the factor IDs.
+    explanation: str
+    factor_commentary: list[FactorComment]
+    considerations: list[ProposedConsideration]
+
+
+class Consideration(BaseModel):
+    """A consideration from the LLM, after Python has checked its evidence.
+
+    It never changes the score, whatever its status. An unverified one is kept
+    and shown flagged.
+    """
+
+    # A stable ID such as "CN-01", so the Recommendation agent can cite it.
+    consideration_id: str
+    summary: str
+    evidence: list[EvidenceRef]
+    evidence_status: EvidenceStatus
+    warrants_human_review: bool
+
+
 class RiskAssessment(BaseModel):
-    """The score and exactly how it was built."""
+    """The score and exactly how it was built.
+
+    The last four fields come from the LLM step. They have defaults so that the
+    Python half (score_facts) can build a result before the LLM step runs; the
+    agent always sets them. Pydantic copies a [] default for every new object, so
+    results never share one list.
+    """
 
     score: int
     band: RiskBand
@@ -61,3 +114,9 @@ class RiskAssessment(BaseModel):
     # Scoring inputs we could not get. They are listed, never treated as zero risk.
     missing_inputs: list[str]
     policy_version: str
+    # None when the LLM step did not run.
+    explanation: str | None = None
+    factor_commentary: list[FactorComment] = []
+    considerations: list[Consideration] = []
+    # One line per LLM item that failed a check, saying which item and why.
+    rejected_llm_items: list[str] = []
