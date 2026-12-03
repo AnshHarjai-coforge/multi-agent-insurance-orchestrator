@@ -1086,6 +1086,38 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
   - **Kept, as an exception to "no function that only calls one other function":** `get_case`, `get_case_events` and `start_logging` exist because scripts and the UI may not import `src/storage/` or `src/observability/`, and `utc_now` names the clock real runs pass to the service. The import rule outranks the shape rule here; the owner may overrule.
 - **`RunContext` is a dataclass**, because LangGraph accepts only a dataclass, a TypedDict or a Pydantic model as the context type.
 
+**Phase 6 decisions (2026-12-03):**
+
+- **`SystemDecision` holds `outcome`, `reason_codes` and `policy_version`** (owner's decision). K also listed:
+  - *prompt versions*: dropped. The prompts are Python code, so the git commit pins them, and a hand-kept version number that is not updated would be worse than none.
+  - *model deployment*: dropped. Each attempt event already records the deployment that answered, with its tokens and cost. This replaces ADR-0005's "the system decision records which model produced each agent's output".
+  - The decision time is on the `cases` row, so it is not repeated in the decision. `policy_version` stays because an escalated case has no risk result to carry it.
+- **`Escalation` holds one field, `reason_code`, in Phase 6** (owner's decision). It is a single code, not a list, because each escalation has exactly one reason.
+  - `partial_outputs_present` is dropped: which slots are filled shows it.
+  - `failed_agent`, `error_type` and `attempts` arrive with the error handler in Phase 8, since only an agent failure fills them.
+  - In Phase 6 the code is always `INVALID_APPLICATION`. It is kept anyway, because an empty slot means "not filled yet", so the slot needs at least one field.
+- **The risk slot is named `risk_scoring`, not `risk`** (ADR-0001, F.3, F.4 and G.2 said `risk`). Every agent's slot is named after the agent (`AgentName`), and `run_attempt` and the trace's `received` and `produced` keys rely on that, so no lookup table is needed.
+- **The `cases` table adds `status` (`RUNNING` or `DECIDED`), `outcome` and `decided_at`** (owner's decision to keep all three, although the status could be worked out from the outcome). The columns are added at the end of the row. The Phase 5 file in `data/runtime/` (3 cases) was deleted once.
+- **`record_decision` does not write the `cases` row** (K said it persists to the case store). The node fills the `system_decision` slot and records `case.decided`. The service then saves the final state, the outcome and the decision time in one update (`finish_case`), so the service stays the only writer of the cases row. The decision time is the service's clock at that save, a few milliseconds after the `case.decided` event. `save_final_state` is gone, because every finished run now has a decision.
+- **Events:**
+  - `escalate` records an `agent.skipped` event for each of the three agents after Intake, then `case.escalated` with `{"escalation": …}`.
+  - `record_decision` records `case.decided` with `{"system_decision": …}`.
+  - A skipped event names its agent and has no attempt number. Phase 8 will skip only the agents after the one that failed.
+- **`validate_application_payload`** checks the payload against `RawApplication` and returns one line per bad field, by reusing `describe_validation_error` (Phase 1). The lines hold field paths and Pydantic's messages, never the submitted values; a test checks that a name in a wrong field does not appear.
+  - Bad values inside a good structure, such as SCN-09's impossible date, are not problems here; Intake reports them.
+  - `submit_case` uses this check in place of the old "no application_id" check, so a structurally wrong payload raises `ValueError` before any case is created.
+  - `run_case.py --file` prints the lines.
+- **`list_cases(store, status)`** only passes the call on to the store. It is the same exception as `get_case`: scripts and the UI may not import `src/storage/`.
+- **The trace table shows skipped agents.** `trace_rows` gives a skipped agent a "skipped" row with no attempt number, so the table always names all four agents. `show_trace.py` prints the status and decision time in the header and the decision under the table. `run_case.py` prints the score, band, recommendation and decision.
+- **Tests:**
+  - `tests/integration/test_routing.py`: the route after Intake, the nodes each kind of case visits (APPROVE, REFER, NONE), what the escalation path records, and no LLM call on that path.
+  - `tests/integration/test_case_isolation.py` runs SCN-01 and SCN-04 on two threads with one shared store. Each fake LLM waits at a shared barrier before every call, so the two cases certainly run at the same time, in step. The final state, the event timeline and the event payloads of each case must equal a run of that case on its own. These tests passed as soon as they were written: the graph already keeps cases apart, and the tests guard that.
+  - `tests/e2e/test_scenarios.py` runs all 13 scenarios through `submit_case` with the offline answers. It checks the outcome, the reason codes, the processability, the score, the gates, verified citations for APPROVE and DENY, and the trace: every agent run or skipped, the decision last, every attempt with what it received and produced and finished, and tokens on every LLM call.
+  - SCN-08's outcome, reason codes and score are `xfail(strict=True)` until Phase 8. Without fault plans it runs like SCN-07 and is approved. `xfail` is pytest's own marker, not a new one.
+  - SCN-07 runs without its fault plan and reaches APPROVE. Its three attempts are a Phase 8 test.
+- **Acceptance run, offline (2026-12-03):** all 13 scenarios ran through `run_case.py --llm fake`. Every one reached its expected outcome and reason codes except SCN-08 (APPROVE, pending Phase 8). SCN-09 shows Intake, the three skipped agents and REFER (`INVALID_APPLICATION`) in `show_trace.py`. No live calls were made in Phase 6.
+- **Known limit:** `escalate` and `record_decision` do not go through `run_attempt`, so a malformed `recommendation` or `escalation` slot would raise a plain Pydantic error, not a contract error. Both slots are written one step earlier by our own nodes from validated models, so this cannot happen without a bug.
+
 **Optional add-ons (only after the project is complete; each is standalone):**
 
 - **A1 Human review loop.**
