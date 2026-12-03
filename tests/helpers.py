@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 
 from pydantic import BaseModel, JsonValue
 
-from src.config import PROJECT_ROOT
+from src.config import PROJECT_ROOT, Settings
 from src.evidence.source_store import SourceStore
 from src.rules.intake_rules import run_intake_rules
 from src.rules.policy import UnderwritingPolicy, load_policy
@@ -284,3 +284,34 @@ def make_succeeded_event(
         ts=FIXED_TIME,
         payload={"deployment": "claude-sonnet-5", "cost_usd": cost_usd},
     )
+
+
+def make_settings(**changes) -> Settings:
+    """Return settings with fixed values that no env file or variable can change.
+
+    Arguments replace the fixed values, for example make_settings(us_data_zone=True).
+    """
+    # Passed in directly, these win over environment variables, so a developer's
+    # own LLM_MODE or prices can never change a test's result.
+    values = {
+        "llm_mode": "fake",
+        "opus_deployment": "claude-opus-5",
+        "sonnet_deployment": "claude-sonnet-5",
+        "model_intake": "sonnet",
+        "model_enrichment": "sonnet",
+        "effort_intake": "low",
+        "effort_enrichment": "low",
+        "opus_price_input_per_mtok": 5.0,
+        "opus_price_output_per_mtok": 25.0,
+        "sonnet_price_input_per_mtok": 2.0,
+        "sonnet_price_output_per_mtok": 10.0,
+        "us_data_zone": False,
+        "us_data_zone_price_multiplier": 1.1,
+        "max_budget_usd": 350.0,
+        "policy_path": POLICY_PATH,
+        "synthetic_data_dir": SYNTHETIC_DIR,
+        "langsmith_tracing": False,
+    }
+    for name in changes:
+        values[name] = changes[name]
+    return Settings(_env_file=None, **values)
