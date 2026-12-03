@@ -75,6 +75,9 @@ class CaseStore:
         """Run one statement that changes the file, and save the change."""
         # closing() closes the connection even when the statement fails.
         with closing(sqlite3.connect(self.database_path)) as connection:
+            # SQLite checks REFERENCES (an event's case must exist) only when
+            # each connection asks it to.
+            connection.execute("PRAGMA foreign_keys = ON")
             # "with connection" saves (commits) on success and undoes the
             # change (rolls back) on an error.
             with connection:

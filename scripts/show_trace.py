@@ -15,6 +15,7 @@ from rich.console import Console
 from rich.table import Table
 
 from src.config import load_settings
+from src.rules.policy import PolicyError
 from src.schemas.case import CaseRecord
 from src.schemas.trace import CaseEvent, TraceRow
 from src.service.build import build_components
@@ -104,8 +105,9 @@ def main() -> None:
     """Print the chosen case's trace."""
     args = parse_args()
     try:
+        # A typo in the env file fails in load_settings with a ValueError.
         components = build_components(load_settings())
-    except ValueError as error:
+    except (ValueError, OSError, PolicyError) as error:
         fail(f"settings problem: {error}")
     try:
         record = get_case(components.store, args.case_id)

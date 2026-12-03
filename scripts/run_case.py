@@ -18,6 +18,7 @@ from pydantic import JsonValue
 from src.config import Settings, load_settings
 from src.evidence.dataset import load_scenario_application
 from src.llm.errors import NonRetryableError, RetryableError
+from src.rules.policy import PolicyError
 from src.schemas.case import CaseRecord
 from src.schemas.enrichment import EnrichmentResult
 from src.schemas.intake import IntakeResult
@@ -50,8 +51,11 @@ def load_application(settings: Settings, args: argparse.Namespace) -> dict:
             fail(f"unknown scenario {args.scenario}; see data/synthetic/scenarios.json")
     try:
         application: dict[str, JsonValue] = json.loads(args.file.read_text())
-    except FileNotFoundError:
-        fail(f"no file {args.file}")
+    except json.JSONDecodeError as error:
+        fail(f"{args.file} is not valid JSON: {error}")
+    except OSError as error:
+        # Covers a missing file, a folder and a file we may not read.
+        fail(f"cannot read {args.file}: {error.strerror}")
     return application
 
 
@@ -80,7 +84,11 @@ def print_summary(record: CaseRecord) -> None:
 
 def main() -> None:
     """Run one case and print its summary."""
-    settings = load_settings()
+    try:
+        settings = load_settings()
+    except ValueError as error:
+        # A typo in the env file, for example LLM_MODE=Fake, stops here.
+        fail(f"settings problem: {error}")
     args = parse_args(settings.llm_mode)
     settings = settings.model_copy(update={"llm_mode": args.llm})
     start_logging(settings)
@@ -88,7 +96,7 @@ def main() -> None:
     try:
         components = build_components(settings)
         llm = build_llm(settings, args.scenario)
-    except (ValueError, FileNotFoundError) as error:
+    except (ValueError, OSError, PolicyError) as error:
         fail(f"settings problem: {error}")
     try:
         record = submit_case(

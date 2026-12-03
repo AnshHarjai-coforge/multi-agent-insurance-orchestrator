@@ -46,8 +46,10 @@ class TraceRow(BaseModel):
     started_at: datetime
     # None while unfinished.
     duration_ms: int | None
-    # None when the attempt made no LLM call, or its tokens are unknown.
+    # The model the attempt called, or was set to call when it failed before
+    # any call; None when it succeeded without an LLM call.
     deployment: str | None
+    # None when the attempt made no LLM call, or its tokens are unknown.
     input_tokens: int | None
     output_tokens: int | None
     cost_usd: float | None

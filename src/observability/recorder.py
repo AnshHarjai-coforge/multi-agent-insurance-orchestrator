@@ -124,23 +124,33 @@ class TraceRecorder:
         error: Exception,
         call: LLMResult[Any] | None,
     ) -> None:
-        """Record why an agent attempt failed, and what the failed call cost."""
+        """Record why an agent attempt failed, and what it cost.
+
+        call is the attempt's LLM call when it succeeded before a later step
+        failed; it was billed, so its tokens and cost are recorded. Otherwise the
+        tokens come from the error (None when unknown).
+        """
         self.record(
             EventType.ATTEMPT_FAILED,
             agent,
             attempt,
-            failure_payload(self.settings, deployment, error),
+            failure_payload(self.settings, deployment, error, call),
         )
 
 
 def failure_payload(
-    settings: Settings, deployment: str, error: Exception
+    settings: Settings,
+    deployment: str,
+    error: Exception,
+    call: LLMResult[Any] | None,
 ) -> dict[str, JsonValue]:
     """Describe a failed attempt: error type, retryable or not, tokens and cost.
 
     Our LLM errors carry an error type and the tokens that were still billed. Any
-    other exception is a bug in our code, recorded as "unexpected" with no tokens.
-    The cost is None when the tokens are unknown (a timeout), so it is never guessed.
+    other exception is a bug in our code, recorded as "unexpected". The deployment
+    is the one the attempt called, or was set to call when it failed before any
+    call. The cost is None when the tokens are unknown (a timeout), so it is
+    never guessed.
     """
     error_type = "unexpected"
     input_tokens = None
@@ -149,6 +159,10 @@ def failure_payload(
         error_type = error.error_type
         input_tokens = error.input_tokens
         output_tokens = error.output_tokens
+    if call is not None:
+        deployment = call.deployment
+        input_tokens = call.input_tokens
+        output_tokens = call.output_tokens
     cost_usd = None
     if input_tokens is not None and output_tokens is not None:
         cost_usd = call_cost_usd(settings, deployment, input_tokens, output_tokens)

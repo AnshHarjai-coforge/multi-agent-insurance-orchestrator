@@ -52,18 +52,40 @@ def run_attempt(
     try:
         result = call_agent(llm)
     except ValidationError as error:
-        contract_error = NonRetryableError("contract", str(error))
+        contract_error = NonRetryableError("contract", contract_message(error))
         context.recorder.attempt_failed(
-            agent, attempt, deployment, contract_error, None
+            agent, attempt, deployment, contract_error, last_call(llm)
         )
-        raise contract_error from error
+        # "from None" leaves the original error out of the traceback, because
+        # its text quotes the bad values, which can be case data, and LangSmith
+        # and the console show the whole traceback.
+        raise contract_error from None
     except Exception as error:
-        context.recorder.attempt_failed(agent, attempt, deployment, error, None)
+        # A call that succeeded before the failure was still billed, so its
+        # tokens and cost are recorded on the failed attempt.
+        context.recorder.attempt_failed(
+            agent, attempt, deployment, error, last_call(llm)
+        )
         raise
     slot: dict[str, JsonValue] = result.model_dump(mode="json")
     produced: dict[str, JsonValue] = {agent: slot}
     context.recorder.attempt_succeeded(agent, attempt, produced, last_call(llm))
     return slot
+
+
+def contract_message(error: ValidationError) -> str:
+    """Describe a validation error by field and problem only, never by value.
+
+    str(error) quotes each bad input value, which can be a real name or license
+    number, so it must not reach the trace, LangSmith or the console.
+    """
+    problems = []
+    for problem in error.errors(include_input=False, include_url=False):
+        location_parts = []
+        for part in problem["loc"]:
+            location_parts.append(str(part))
+        problems.append(f"{'/'.join(location_parts)}: {problem['msg']}")
+    return f"{error.error_count()} validation errors: " + "; ".join(problems)
 
 
 def attempt_number(runtime: Runtime[RunContext]) -> int:
