@@ -1,0 +1,11 @@
+{
+  "explanation": "The score is 25, in the approve band.",
+  "factor_commentary": [],
+  "considerations": [
+    {
+      "summary": "Nothing in the records says how the car is parked at night.",
+      "evidence": [],
+      "warrants_human_review": false
+    }
+  ]
+}

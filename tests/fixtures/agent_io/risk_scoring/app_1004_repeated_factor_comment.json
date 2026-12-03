@@ -1,0 +1,14 @@
+{
+  "explanation": "The score is 25, in the approve band.",
+  "factor_commentary": [
+    {
+      "factor_id": "RF-01",
+      "comment": "One at-fault collision 14 months ago."
+    },
+    {
+      "factor_id": "RF-01",
+      "comment": "The same collision again."
+    }
+  ],
+  "considerations": []
+}

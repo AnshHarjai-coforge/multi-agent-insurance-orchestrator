@@ -1,0 +1,21 @@
+{
+  "proposed_outcome": "APPROVE",
+  "rationale": "The gates and the evidence support this outcome.",
+  "key_factors": [
+    "RF-01"
+  ],
+  "cited_evidence": [
+    {
+      "source_id": "APP-1001",
+      "field_path": "/application_id",
+      "quote": null
+    }
+  ],
+  "unresolved_issues": [],
+  "limitations": [
+    "The score is illustrative, not actuarial."
+  ],
+  "reviewer_checklist": [
+    "Confirm the driving record is current."
+  ]
+}

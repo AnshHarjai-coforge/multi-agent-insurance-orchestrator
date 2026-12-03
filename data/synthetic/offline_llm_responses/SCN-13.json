@@ -62,5 +62,76 @@
       }
     ],
     "gap_notes": []
+  },
+  "risk_scoring": {
+    "explanation": "The score is 18, in the approve band: the base of 20, plus 8 for a high-risk territory (RF-02), minus 5 for the 5-star car (RF-01) and 5 for 60 months of continuous cover (RF-03). The territory scored is the one where the car is registered, not the lower-risk ZIP given on the form.",
+    "factor_commentary": [
+      {
+        "factor_id": "RF-01",
+        "comment": "The car has a 5-star crash-test rating."
+      },
+      {
+        "factor_id": "RF-02",
+        "comment": "The registry ZIP is in a high-risk territory."
+      },
+      {
+        "factor_id": "RF-03",
+        "comment": "The applicant has been insured without a break for 60 months."
+      }
+    ],
+    "considerations": [
+      {
+        "summary": "The car is registered in a high-risk ZIP but said to be kept in a low-risk one, which can be a sign of rate evasion.",
+        "evidence": [
+          {
+            "source_id": "APP-1013",
+            "field_path": "/vehicle/garaging_zip",
+            "quote": null
+          },
+          {
+            "source_id": "VEH-5XYP6DHC2NG264017",
+            "field_path": "/registered_zip",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": true
+      }
+    ]
+  },
+  "recommendation": {
+    "proposed_outcome": "REFER",
+    "rationale": "Gate G3 allows only REFER: the car is said to be kept in ZIP 43017, a low-risk territory, but is registered in ZIP 44105, a high-risk one (conflict CF-01, FN-03, CN-01). The registry territory is the one scored (RF-02).",
+    "key_factors": [
+      "RF-02",
+      "FN-03",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "APP-1013",
+        "field_path": "/vehicle/garaging_zip",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-5XYP6DHC2NG264017",
+        "field_path": "/registered_zip",
+        "quote": null
+      },
+      {
+        "source_id": "TER-44105",
+        "field_path": "/risk_tier",
+        "quote": null
+      }
+    ],
+    "unresolved_issues": [
+      "Conflict CF-01: the garaging ZIP and the registry ZIP differ."
+    ],
+    "limitations": [
+      "The score and rules are illustrative, not actuarial."
+    ],
+    "reviewer_checklist": [
+      "Ask for proof of where the car is kept overnight.",
+      "Check whether the registration has been updated."
+    ]
   }
 }

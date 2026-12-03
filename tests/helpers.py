@@ -146,6 +146,16 @@ def make_recommendation() -> Recommendation:
         allowed_outcomes=[Outcome.REFER],
         gates_fired=[gate],
         reason_codes=[ReasonCode.MATERIAL_CONFLICT],
+        llm_proposed_outcome=Outcome.REFER,
+        override_reason=None,
+        rationale="The undisclosed accident needs a human look.",
+        key_factors=["RF-01"],
+        cited_evidence=[make_evidence_ref()],
+        cited_evidence_status=EvidenceStatus.VERIFIED,
+        unresolved_issues=["CF-01 is unresolved."],
+        limitations=[],
+        reviewer_checklist=["Ask the applicant about claim C-5521."],
+        rejected_llm_items=[],
     )
 
 
