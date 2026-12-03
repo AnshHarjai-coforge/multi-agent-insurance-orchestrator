@@ -8,6 +8,7 @@ import pytest
 
 from src.agents.enrichment import enrichment_agent
 from src.agents.intake import intake_agent
+from src.agents.recommendation import recommendation_agent
 from src.agents.risk_scoring import risk_scoring_agent
 from src.llm.fake import FakeLLMClient, load_offline_answers
 from src.schemas.common import AgentName
@@ -143,6 +144,36 @@ def test_risk_scoring_prompt_holds_no_personal_value(scenario):
     llm = PromptCapturingClient(_offline(scenario))
     risk_scoring_agent(
         raw, intake, enrichment, sources, policy, llm, "claude-sonnet-5", "medium"
+    )
+    values = _application_values(raw) + _record_values(enrichment.source_snapshots)
+
+    leaked = _leaked(values, llm.user_prompts[0])
+
+    assert leaked == []
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS, ids=IDS)
+def test_recommendation_prompt_holds_no_personal_value(scenario):
+    raw = _raw(scenario)
+    policy = make_policy()
+    sources = make_source_store()
+    intake = intake_agent(raw, policy, _offline(scenario), "claude-sonnet-5", "low")
+    enrichment = enrichment_agent(
+        raw, intake, sources, policy, _offline(scenario), "claude-sonnet-5", "low"
+    )
+    risk = risk_scoring_agent(
+        raw,
+        intake,
+        enrichment,
+        sources,
+        policy,
+        _offline(scenario),
+        "claude-sonnet-5",
+        "medium",
+    )
+    llm = PromptCapturingClient(_offline(scenario))
+    recommendation_agent(
+        raw, intake, enrichment, risk, sources, policy, llm, "claude-opus-5", "medium"
     )
     values = _application_values(raw) + _record_values(enrichment.source_snapshots)
 
