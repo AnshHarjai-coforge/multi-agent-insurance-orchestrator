@@ -155,7 +155,17 @@ class CaseStore:
         decided_at: datetime,
     ) -> None:
         """Store the graph's last state and the decision, and mark the case DECIDED."""
-        raise NotImplementedError
+        self.write(
+            "UPDATE cases SET final_state = ?, status = ?, outcome = ?, decided_at = ?"
+            " WHERE case_id = ?",
+            [
+                to_json(final_state),
+                CaseStatus.DECIDED,
+                outcome,
+                decided_at.isoformat(),
+                case_id,
+            ],
+        )
 
     def load_case(self, case_id: str) -> CaseRecord:
         """Read one case.
@@ -170,7 +180,16 @@ class CaseStore:
 
     def list_cases(self, status: CaseStatus | None) -> list[CaseRecord]:
         """Return every case, or only those with the given status, oldest first."""
-        raise NotImplementedError
+        if status is None:
+            rows = self.read("SELECT * FROM cases ORDER BY submitted_at", [])
+        else:
+            rows = self.read(
+                "SELECT * FROM cases WHERE status = ? ORDER BY submitted_at", [status]
+            )
+        records = []
+        for row in rows:
+            records.append(case_from_row(row))
+        return records
 
     def append_event(self, event: CaseEvent) -> None:
         """Add one event to the end of a case's timeline.
