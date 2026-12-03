@@ -7,6 +7,7 @@ from pydantic import BaseModel, JsonValue
 
 from src.config import PROJECT_ROOT, Settings
 from src.evidence.source_store import SourceStore
+from src.llm.client import LLMResult
 from src.rules.intake_rules import run_intake_rules
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.schemas.application import NormalizedApplication
@@ -315,3 +316,30 @@ def make_settings(**changes) -> Settings:
     for name in changes:
         values[name] = changes[name]
     return Settings(_env_file=None, **values)
+
+
+def make_llm_result(
+    deployment: str = "claude-opus-5",
+    input_tokens: int = 1_000,
+    output_tokens: int = 200,
+) -> LLMResult:
+    """Return a successful LLM call's details, with a tiny sample answer."""
+    return LLMResult[SampleOutput](
+        output=SampleOutput(summary="Clean record.", flagged=False),
+        deployment=deployment,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        duration_ms=1_500,
+        stop_reason="end_turn",
+        request_id="req_1",
+    )
+
+
+class FixedClock:
+    """A clock for tests: each call returns the next of the given times."""
+
+    def __init__(self, times):
+        self.times = list(times)
+
+    def __call__(self):
+        return self.times.pop(0)
