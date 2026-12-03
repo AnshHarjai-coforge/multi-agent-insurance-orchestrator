@@ -1,0 +1,17 @@
+{
+  "explanation": "The score is 25, in the approve band.",
+  "factor_commentary": [],
+  "considerations": [
+    {
+      "summary": "A second collision appears in the claims history.",
+      "evidence": [
+        {
+          "source_id": "CLM-88213",
+          "field_path": "/claims/7",
+          "quote": null
+        }
+      ],
+      "warrants_human_review": true
+    }
+  ]
+}
