@@ -1,13 +1,13 @@
-"""The graph's agent nodes: thin adapters between the case state and each agent (K).
+"""The graph's nodes (PRD K): one adapter per agent, then escalate and record_decision.
 
-Each node reads its inputs from the state and re-validates them, calls its agent,
-records the attempt, and returns only its own slot (ADR-0001).
+Each agent node reads its inputs from the state and re-validates them, calls its
+agent, records the attempt, and returns only its own slot (ADR-0001). escalate
+and record_decision are plain Python with no LLM call.
 """
 
 from collections.abc import Callable
 from typing import Any
 
-from langgraph.graph import END
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, JsonValue, ValidationError
 
@@ -20,7 +20,11 @@ from src.llm.recording import RecordingLLMClient
 from src.orchestration.context import RunContext
 from src.orchestration.state import CaseState
 from src.schemas.common import AgentName
-from src.schemas.intake import IntakeResult, Processability
+from src.schemas.intake import IntakeResult
+
+# The names of the two nodes that are not agents.
+ESCALATE = "escalate"
+RECORD_DECISION = "record_decision"
 
 
 def run_attempt(
@@ -157,12 +161,26 @@ def enrichment_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState
     return {"enrichment": slot}
 
 
-def route_after_intake(state: CaseState) -> str:
-    """Send a processable case on to Enrichment, and end an unprocessable one.
+def risk_scoring_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
+    """Run Risk scoring on the application, Intake's and Enrichment's results."""
+    raise NotImplementedError
 
-    Phase 6 sends the unprocessable case to the escalate node instead of the end.
-    """
-    intake = IntakeResult.model_validate(state["intake"])
-    if intake.processability == Processability.NONE:
-        return END
-    return AgentName.ENRICHMENT
+
+def recommendation_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
+    """Run Recommendation on the application and the three earlier results."""
+    raise NotImplementedError
+
+
+def escalate_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
+    """Send an unusable application to a human: record the skipped agents and why."""
+    raise NotImplementedError
+
+
+def record_decision_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
+    """Write the case's decision: the recommendation's, or REFER on escalation."""
+    raise NotImplementedError
+
+
+def route_after_intake(state: CaseState) -> str:
+    """Send a processable case on to Enrichment, and an unusable one to escalate."""
+    raise NotImplementedError
