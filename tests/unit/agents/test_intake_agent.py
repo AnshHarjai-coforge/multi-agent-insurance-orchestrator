@@ -210,6 +210,25 @@ def test_intake_agent_issue_with_unknown_field_is_recorded_as_rejected():
     ]
 
 
+def test_intake_agent_issue_pointing_at_a_whole_section_adds_no_issue():
+    result = _run("APP-1004", "app_1004_section_path")
+
+    issues = _issues_of_type(result, IssueType.INCONSISTENT)
+
+    assert issues == []
+
+
+def test_intake_agent_issue_pointing_at_a_whole_section_is_recorded_as_rejected():
+    result = _run("APP-1004", "app_1004_section_path")
+
+    rejected = result.rejected_llm_items
+
+    assert rejected == [
+        'INCONSISTENT issue "Scrape not disclosed.": '
+        "/disclosures is a whole section, not one field"
+    ]
+
+
 def test_intake_agent_issue_with_fabricated_quote_is_recorded_as_rejected():
     result = _run("APP-1004", "app_1004_issue_fabricated_quote")
 
