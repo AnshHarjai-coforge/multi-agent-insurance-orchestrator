@@ -1,6 +1,6 @@
 # PRD & Implementation Plan: Evidence-Based Multi-Agent Underwriting Pipeline
 
-> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5). Phase 4 is in progress: 4a intake is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4b enrichment is built, and its live run is pending. No personal data reaches the model (ADR-0006). The Phase 2, 3 and 4 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
+> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5). Phase 4 is in progress: 4a intake is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4b enrichment is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03. No personal data reaches the model (ADR-0006). The Phase 2, 3 and 4 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
 > **Line of business:** personal auto (your choice). **Models:** Claude Sonnet 5 (intake, enrichment, risk scoring) and Claude Opus 5 (recommendation) via Microsoft Foundry, each the other's fallback (ADR-0005).
 > All scoring rules, thresholds and data are **illustrative and synthetic**. They are not insurance-industry standards.
 
@@ -1009,10 +1009,16 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 - **Enrichment takes `raw_application` and `policy`** as well: citations of the application are checked against the submitted application (H.3), and the rules need the policy.
 - **Enrichment findings have no `category`** (it can be worked out from the cited record) and **no `conflict` direction** (conflicts have their own notes). Notes are `ConflictNote(conflict_id, possible_explanations, what_to_verify)` and `GapNote(gap_id, impact)`; there is no field to resolve a conflict.
 - **`rejected_llm_items` in every agent** replaces `rejected_evidence`: one list of text lines for bad pointers, unknown or repeated note IDs, and rejected intake items.
-- **The enrichment prompt explains the claims codes** (`CO`, `AF`, `C` and so on), so both models read them the same way.
+- **The enrichment prompt explains the claims codes** (`CO`, `AF`, `C` and so on) **and the record scales** (theft index 100 = average, territory relativity 1.00 = state average, safety rating 1–5 stars), so both models read them the same way. The scales were added after the first 4b live run read a theft index of 85 as high.
 - **`run_agent.py` runs the agents before the chosen one on their offline answers**, so a live run is one paid call and the token line belongs to the chosen agent.
 - **No personal data reaches the model (ADR-0006):** stand-in labels before each call, real values after it, and a check that refuses to send a prompt that still holds a personal value. Scope: direct identifiers plus ZIP codes and city; event dates stay. Accepted limit: personal details in the applicant's own words that no field lists and no pattern finds.
 - **4a live run (2026-12-03, Sonnet 5, effort low):** SCN-01 used 2,481 input and 83 output tokens (2.3 s), with no facts, issues or rejections. SCN-04 used 2,477 input and 218 output tokens (2.2 s): one INCONSISTENT issue on `/disclosures/accidents_5y` with a verified quote, and no rejections. It did not report the `undisclosed_incident_mentioned` fact; no gate or rule reads that fact, and the conflict itself is found by Python in Enrichment.
+- **Live runs with privacy labels (2026-12-03, Sonnet 5, effort low).** The model saw only labels (for example `MVR-OH-[LICENSE_1]`, `TER-[ZIP_1]`), copied them exactly in its citations, and every restored citation passed the evidence validator; no labels were left in any answer.
+  - Intake SCN-01: 2,600 input and 93 output tokens (2.0 s); no facts, issues or rejections.
+  - Intake SCN-04: 2,596 input and 274 output tokens (2.7 s); the `undisclosed_incident_mentioned` fact and an INCONSISTENT issue on `/disclosures/accidents_5y`, both with verified quotes; no rejections.
+  - Enrichment SCN-01: 3,763 input and 762 output tokens (7.2 s); 6 verified findings, one of which read a theft index of 85 as high. After the scale line was added: 3,896 input and 761 output tokens (6.2 s); 6 verified findings, the theft index read correctly as below average; no rejections.
+  - Enrichment SCN-04: 3,953 input and 954 output tokens (8.2 s); 5 verified findings, including the undisclosed at-fault collision and a verified quote from the statement; a CF-01 note with innocent and deliberate explanations and what to verify; the conflict was not resolved; no rejections.
+  - Estimated cost of the five calls, from the Settings prices: about $0.06.
 
 **Optional add-ons (only after the project is complete; each is standalone):**
 
