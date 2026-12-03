@@ -307,7 +307,7 @@ def test_risk_scoring_prompt_shows_each_factor_with_its_points():
 
     assert (
         '- RF-01 R-ACCIDENT-AT-FAULT "At-fault accidents in the last 36 months": '
-        "+12 points, from R-007"
+        "+12 points, from R-007 (evidence: CLM-88213 /claims/0)"
     ) in prompt
 
 
@@ -329,7 +329,10 @@ def test_risk_scoring_prompt_shows_each_fact_with_its_evidence():
 def test_risk_scoring_prompt_shows_the_knockouts():
     prompt = _prompt("APP-1010")
 
-    assert '- K-DUI-60M "DUI in the last 60 months", from R-003' in prompt
+    assert (
+        '- K-DUI-60M "DUI in the last 60 months", from R-003 '
+        "(evidence: MVR-OH-MH551908 /violations/0)"
+    ) in prompt
 
 
 def test_risk_scoring_prompt_shows_the_missing_inputs():

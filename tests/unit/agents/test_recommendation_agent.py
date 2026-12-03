@@ -1,7 +1,11 @@
 import pytest
 
 from src.agents.enrichment import enrichment_agent
-from src.agents.recommendation import build_user_prompt, recommendation_agent
+from src.agents.recommendation import (
+    build_user_prompt,
+    key_factor_evidence,
+    recommendation_agent,
+)
 from src.agents.risk_scoring import risk_scoring_agent
 from src.llm.errors import RetryableError
 from src.llm.fake import FakeLLMClient
@@ -314,6 +318,76 @@ def test_recommendation_agent_bad_citation_is_kept():
     assert len(cited) == 5
 
 
+def test_recommendation_agent_approve_citing_nothing_behind_its_key_factors_is_downgraded():
+    result = _run("APP-1001", "app_1001_approve_unrelated_citation")
+
+    outcome = result.outcome
+
+    assert outcome == Outcome.REFER
+
+
+def test_recommendation_agent_unbacked_approve_records_the_reason():
+    result = _run("APP-1001", "app_1001_approve_unrelated_citation")
+
+    override_reason = result.override_reason
+
+    assert override_reason == "APPROVE cites no evidence behind its key factors"
+
+
+def test_recommendation_agent_unbacked_approve_adds_the_evidence_reason_code():
+    result = _run("APP-1001", "app_1001_approve_unrelated_citation")
+
+    codes = result.reason_codes
+
+    assert codes == [
+        ReasonCode.APPROVE_BAND,
+        ReasonCode.EVIDENCE_INSUFFICIENT_FOR_DECISION,
+    ]
+
+
+def test_recommendation_agent_approve_whose_key_factors_are_all_rejected_is_downgraded():
+    result = _run("APP-1001", "app_1001_approve_unknown_key_factor")
+
+    outcome = result.outcome
+
+    assert outcome == Outcome.REFER
+
+
+def test_recommendation_agent_citation_inside_a_key_factor_pointer_backs_it():
+    # RF-01's evidence is MVR /violations/0; the draft cites /violations/0/acd_code.
+    result = _run("APP-1010", "app_1010_deny_cited")
+
+    outcome = result.outcome
+
+    assert outcome == Outcome.DENY
+
+
+def test_key_factor_evidence_gives_the_pointers_of_a_named_factor():
+    _, _, enrichment, risk = _inputs("APP-1004")
+
+    refs = key_factor_evidence(["RF-01"], enrichment, risk)
+
+    assert refs == risk.factors[0].evidence
+
+
+def test_key_factor_evidence_leaves_out_an_unverified_finding():
+    raw, intake, _, risk = _inputs("APP-1004")
+    answer = load_agent_io("enrichment", "app_1004_unknown_field")
+    enrichment = enrichment_agent(
+        raw,
+        intake,
+        make_source_store(),
+        make_policy(),
+        FakeLLMClient({AgentName.ENRICHMENT: answer}),
+        "claude-sonnet-5",
+        "low",
+    )
+
+    refs = key_factor_evidence(["FN-01"], enrichment, risk)
+
+    assert refs == []
+
+
 # ---------- key factors ----------
 
 
@@ -334,8 +408,7 @@ def test_recommendation_agent_unknown_and_repeated_key_factors_are_rejected():
 
     assert result.rejected_llm_items == [
         "key factor RF-09: no such factor, finding or consideration",
-        "key factor RF-01: a note for this factor, finding or consideration "
-        "was already accepted",
+        "key factor RF-01: already listed",
     ]
 
 
@@ -411,6 +484,12 @@ def test_recommendation_prompt_shows_the_allowed_outcomes():
     prompt = _prompt("APP-1010")
 
     assert "Allowed outcomes: DENY, REFER" in prompt
+
+
+def test_recommendation_prompt_does_not_promise_deny_for_a_knockout():
+    prompt = _prompt("APP-1010")
+
+    assert "whatever the score" not in prompt
 
 
 def test_recommendation_prompt_shows_the_gates_fired():
