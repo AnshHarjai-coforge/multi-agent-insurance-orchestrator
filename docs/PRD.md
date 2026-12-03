@@ -1,6 +1,6 @@
 # PRD & Implementation Plan: Evidence-Based Multi-Agent Underwriting Pipeline
 
-> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5). Phase 4 is in progress: 4a intake is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4b enrichment is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4c risk scoring and 4d recommendation are built, and their live runs are pending. No personal data reaches the model (ADR-0006). The Phase 2, 3 and 4 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
+> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5). Phase 4 is in progress: 4a intake is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4b enrichment is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4c risk scoring and 4d recommendation are built, and their live runs on SCN-01 and SCN-04 passed on 2026-12-03. No personal data reaches the model (ADR-0006). The Phase 2, 3 and 4 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
 > **Line of business:** personal auto (your choice). **Models:** Claude Sonnet 5 (intake, enrichment, risk scoring) and Claude Opus 5 (recommendation) via Microsoft Foundry, each the other's fallback (ADR-0005).
 > All scoring rules, thresholds and data are **illustrative and synthetic**. They are not insurance-industry standards.
 
@@ -1029,6 +1029,12 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 - **Shared prompt helpers:** Recommendation reuses Risk scoring's fact, score and evidence lines, and both reuse Enrichment's note check, so each is written once.
 - **Offline answers** for risk scoring and recommendation are in all 12 files that reach them; SCN-08 copies SCN-07's, because it runs the same application. A test runs all four agents offline and checks each scenario's gates and outcome, except SCN-08, whose REFER comes from escalation (Phase 8).
 - **`run_agent.py` covers all four agents.**
+- **4c and 4d live runs (2026-12-03, privacy labels on; the earlier agents ran on their offline answers).** No rejections and no labels left in any answer.
+  - Risk scoring SCN-01 (Sonnet 5, effort medium): 4,386 input and 992 output tokens (10.8 s). Score 10 unchanged; a comment on each of the 2 factors; 2 verified considerations (low territory relativity and theft index; the statement matches the stated mileage).
+  - Risk scoring SCN-04: 4,665 input and 1,241 output tokens (11.3 s). Score 25 unchanged; a comment on each of the 4 factors; 3 verified considerations: the "minor scrape" that paid $6,840 against 0 disclosed accidents (marked for human review), a theft index of 120, and an engine of 192 hp called "relatively high", which is an ordinary output (the policy's rule starts at 400 hp).
+  - Recommendation SCN-01 (Opus 5, effort medium): 3,989 input and 801 output tokens (10.5 s). APPROVE inside {APPROVE, REFER}, no override; 7 citations, all verified; key factors RF-01, RF-02 and FN-01 to FN-04.
+  - Recommendation SCN-04: 4,633 input and 1,187 output tokens (15.4 s). REFER under G3, no override; 9 citations including a verified quote; unresolved issues and a reviewer checklist naming claim C-5521 and the prior carrier.
+  - Estimated cost of the four calls, from the Settings prices: about $0.13.
 
 **Optional add-ons (only after the project is complete; each is standalone):**
 
