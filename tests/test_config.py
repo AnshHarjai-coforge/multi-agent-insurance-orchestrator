@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from src.config import PROJECT_ROOT, Settings
+from src.config import PROJECT_ROOT, Settings, deployment_for
 
 
 def clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -93,3 +93,29 @@ def test_unknown_effort_value_is_rejected(monkeypatch):
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_deployment_for_sonnet_is_the_sonnet_deployment(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None, sonnet_deployment="my-sonnet")
+
+    deployment = deployment_for(settings, "sonnet")
+
+    assert deployment == "my-sonnet"
+
+
+def test_deployment_for_opus_is_the_opus_deployment(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None, opus_deployment="my-opus")
+
+    deployment = deployment_for(settings, "opus")
+
+    assert deployment == "my-opus"
+
+
+def test_deployment_for_unknown_model_raises_value_error(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None)
+
+    with pytest.raises(ValueError):
+        deployment_for(settings, "haiku")
