@@ -1,0 +1,26 @@
+{
+  "proposed_outcome": "DENY",
+  "rationale": "The license is suspended for a driving offence after a DUI, so both knockout rules apply.",
+  "key_factors": [
+    "RF-01"
+  ],
+  "cited_evidence": [
+    {
+      "source_id": "MVR-OH-MH551908",
+      "field_path": "/license_status",
+      "quote": null
+    },
+    {
+      "source_id": "MVR-OH-MH551908",
+      "field_path": "/violations/0/acd_code",
+      "quote": null
+    }
+  ],
+  "unresolved_issues": [],
+  "limitations": [
+    "The score is illustrative, not actuarial."
+  ],
+  "reviewer_checklist": [
+    "Confirm the driving record is current."
+  ]
+}

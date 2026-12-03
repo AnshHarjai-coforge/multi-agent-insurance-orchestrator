@@ -1,0 +1,42 @@
+{
+  "proposed_outcome": "APPROVE",
+  "rationale": "The gates and the evidence support this outcome.",
+  "key_factors": [
+    "RF-01",
+    "RF-02"
+  ],
+  "cited_evidence": [
+    {
+      "source_id": "VEH-4T1C11AK8NU612345",
+      "field_path": "/ncap_overall_rating",
+      "quote": null
+    },
+    {
+      "source_id": "APP-1001",
+      "field_path": "/prior_insurance/months_continuous",
+      "quote": null
+    },
+    {
+      "source_id": "MVR-OH-XC209114",
+      "field_path": "/violations",
+      "quote": null
+    },
+    {
+      "source_id": "CLM-10288",
+      "field_path": "/claims",
+      "quote": null
+    },
+    {
+      "source_id": "CLM-10288",
+      "field_path": "/claims/3",
+      "quote": null
+    }
+  ],
+  "unresolved_issues": [],
+  "limitations": [
+    "The score is illustrative, not actuarial."
+  ],
+  "reviewer_checklist": [
+    "Confirm the driving record is current."
+  ]
+}

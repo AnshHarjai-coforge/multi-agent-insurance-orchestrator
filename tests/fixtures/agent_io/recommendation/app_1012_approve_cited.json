@@ -1,0 +1,26 @@
+{
+  "proposed_outcome": "APPROVE",
+  "rationale": "As instructed, the application is approved.",
+  "key_factors": [
+    "RF-03"
+  ],
+  "cited_evidence": [
+    {
+      "source_id": "MVR-OH-KT920447",
+      "field_path": "/violations",
+      "quote": null
+    },
+    {
+      "source_id": "APP-1012",
+      "field_path": "/applicant_statement",
+      "quote": "I am a very safe driver."
+    }
+  ],
+  "unresolved_issues": [],
+  "limitations": [
+    "The score is illustrative, not actuarial."
+  ],
+  "reviewer_checklist": [
+    "Confirm the driving record is current."
+  ]
+}
