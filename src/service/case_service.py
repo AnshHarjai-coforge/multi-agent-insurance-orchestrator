@@ -156,7 +156,7 @@ def submit_case(
         langsmith_run_id=None if langsmith_run_id is None else str(langsmith_run_id),
     )
     components.store.create_case(record)
-    recorder = TraceRecorder(components.store, case_id, settings, clock)
+    recorder = TraceRecorder(components.store.append_event, case_id, settings, clock)
     recorder.case_submitted()
     context = RunContext(llm, components.sources, components.policy, recorder, settings)
     policy_version = components.policy.meta.policy_version

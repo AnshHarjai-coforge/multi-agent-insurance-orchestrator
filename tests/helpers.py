@@ -356,7 +356,8 @@ class FixedClock:
 def make_run_context(tmp_path, scenario_id: str = "SCN-01", llm=None) -> RunContext:
     """Return a run context for case C-1 with the scenario's offline LLM answers.
 
-    The case store is a fresh file in the test's folder, and the case row exists.
+    The case store is a fresh file in the test's folder, and the case row exists;
+    stored_events(tmp_path) reads back what the run recorded.
     Pass llm to use another client instead of the offline answers.
     """
     if llm is None:
@@ -364,7 +365,8 @@ def make_run_context(tmp_path, scenario_id: str = "SCN-01", llm=None) -> RunCont
     store = CaseStore(tmp_path / "underwriting.sqlite")
     store.create_case(make_case_record("C-1"))
     settings = make_settings()
-    recorder = TraceRecorder(store, "C-1", settings, FixedClock([FIXED_TIME] * 50))
+    clock = FixedClock([FIXED_TIME] * 50)
+    recorder = TraceRecorder(store.append_event, "C-1", settings, clock)
     return RunContext(llm, make_source_store(), make_policy(), recorder, settings)
 
 
@@ -433,3 +435,8 @@ def start_langsmith_stand_in() -> ThreadingHTTPServer:
 def stand_in_url(server: ThreadingHTTPServer) -> str:
     """Return the address of a running stand-in server."""
     return f"http://127.0.0.1:{server.server_address[1]}"
+
+
+def stored_events(tmp_path) -> list[CaseEvent]:
+    """Return the events a make_run_context run stored for case C-1."""
+    return CaseStore(tmp_path / "underwriting.sqlite").load_events("C-1")

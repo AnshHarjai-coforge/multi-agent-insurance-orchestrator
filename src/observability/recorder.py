@@ -17,7 +17,6 @@ from src.llm.errors import NonRetryableError, RetryableError
 from src.observability.cost import call_cost_usd
 from src.schemas.common import AgentName
 from src.schemas.trace import CaseEvent, EventType
-from src.storage.case_store import CaseStore
 
 logger = logging.getLogger(__name__)
 
@@ -31,13 +30,17 @@ class TraceRecorder:
 
     def __init__(
         self,
-        store: CaseStore,
+        save_event: Callable[[CaseEvent], None],
         case_id: str,
         settings: Settings,
         clock: Callable[[], datetime],
     ) -> None:
-        """Keep where to write, which case this is, the prices and the clock."""
-        self.store = store
+        """Keep where to save events, which case this is, the prices and the clock.
+
+        save_event is the case store's append_event in a real run. It is passed
+        in as a function because this layer may not import the storage layer.
+        """
+        self.save_event = save_event
         self.case_id = case_id
         self.settings = settings
         # Passed in, so tests can fix the time.
@@ -66,7 +69,7 @@ class TraceRecorder:
             ts=self.clock(),
             payload=payload,
         )
-        self.store.append_event(event)
+        self.save_event(event)
         logger.info(
             "case %s event %s %s agent=%s attempt=%s",
             self.case_id,

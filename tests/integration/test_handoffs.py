@@ -14,7 +14,12 @@ from src.orchestration.state import CaseState
 from src.schemas.common import AgentName
 from src.schemas.intake import IntakeResult
 from src.schemas.trace import EventType
-from tests.helpers import SYNTHETIC_DIR, load_scenario_raw, make_run_context
+from tests.helpers import (
+    SYNTHETIC_DIR,
+    load_scenario_raw,
+    make_run_context,
+    stored_events,
+)
 
 
 def _run(context, scenario_id="SCN-01"):
@@ -24,39 +29,39 @@ def _run(context, scenario_id="SCN-01"):
     )
 
 
-def _events(context):
+def _events(tmp_path):
     """Return every event the run recorded for case C-1."""
-    return context.recorder.store.load_events("C-1")
+    return stored_events(tmp_path)
 
 
-def _event(context, event_type, agent):
+def _event(tmp_path, event_type, agent):
     """Return the first recorded event of a type for an agent."""
-    for event in _events(context):
+    for event in _events(tmp_path):
         if event.type == event_type and event.agent == agent:
             return event
     raise AssertionError(f"no {event_type} event for {agent}")
 
 
-def _types_and_agents(context):
+def _types_and_agents(tmp_path):
     """Return [type, agent] for every recorded event, in order."""
     pairs = []
-    for event in _events(context):
+    for event in _events(tmp_path):
         pairs.append([event.type, event.agent])
     return pairs
 
 
-def _attempt_numbers(context):
+def _attempt_numbers(tmp_path):
     """Return the attempt number of every recorded event, in order."""
     attempts = []
-    for event in _events(context):
+    for event in _events(tmp_path):
         attempts.append(event.attempt)
     return attempts
 
 
-def _successes_with_tokens(context):
+def _successes_with_tokens(tmp_path):
     """Return, for each successful attempt, whether it recorded token counts."""
     has_tokens = []
-    for event in _events(context):
+    for event in _events(tmp_path):
         if event.type == EventType.ATTEMPT_SUCCEEDED:
             has_tokens.append("input_tokens" in event.payload)
     return has_tokens
@@ -130,8 +135,8 @@ def test_two_agent_graph_enrichment_receives_what_intake_produced(tmp_path):
 
     _run(context)
 
-    produced = _event(context, EventType.ATTEMPT_SUCCEEDED, AgentName.INTAKE)
-    received = _event(context, EventType.ATTEMPT_STARTED, AgentName.ENRICHMENT)
+    produced = _event(tmp_path, EventType.ATTEMPT_SUCCEEDED, AgentName.INTAKE)
+    received = _event(tmp_path, EventType.ATTEMPT_STARTED, AgentName.ENRICHMENT)
     assert (
         received.payload["received"]["intake"] == produced.payload["produced"]["intake"]
     )
@@ -179,7 +184,7 @@ def test_two_agent_graph_records_a_start_and_success_for_each_agent(tmp_path):
 
     _run(context)
 
-    assert _types_and_agents(context) == [
+    assert _types_and_agents(tmp_path) == [
         [EventType.ATTEMPT_STARTED, AgentName.INTAKE],
         [EventType.ATTEMPT_SUCCEEDED, AgentName.INTAKE],
         [EventType.ATTEMPT_STARTED, AgentName.ENRICHMENT],
@@ -192,7 +197,7 @@ def test_two_agent_graph_records_langgraphs_attempt_number(tmp_path):
 
     _run(context)
 
-    assert _attempt_numbers(context) == [1, 1, 1, 1]
+    assert _attempt_numbers(tmp_path) == [1, 1, 1, 1]
 
 
 def test_two_agent_graph_records_tokens_for_each_agents_llm_call(tmp_path):
@@ -200,7 +205,7 @@ def test_two_agent_graph_records_tokens_for_each_agents_llm_call(tmp_path):
 
     _run(context)
 
-    assert _successes_with_tokens(context) == [True, True]
+    assert _successes_with_tokens(tmp_path) == [True, True]
 
 
 def test_two_agent_graph_records_the_primary_deployment_of_each_agent(tmp_path):
@@ -208,7 +213,7 @@ def test_two_agent_graph_records_the_primary_deployment_of_each_agent(tmp_path):
 
     _run(context)
 
-    produced = _event(context, EventType.ATTEMPT_SUCCEEDED, AgentName.ENRICHMENT)
+    produced = _event(tmp_path, EventType.ATTEMPT_SUCCEEDED, AgentName.ENRICHMENT)
     assert produced.payload["deployment"] == "claude-sonnet-5"
 
 
@@ -218,7 +223,7 @@ def test_two_agent_graph_records_a_failed_attempt_before_raising(tmp_path):
     with pytest.raises(KeyError):
         _run(context)
 
-    assert _types_and_agents(context)[-1] == [
+    assert _types_and_agents(tmp_path)[-1] == [
         EventType.ATTEMPT_FAILED,
         AgentName.ENRICHMENT,
     ]
