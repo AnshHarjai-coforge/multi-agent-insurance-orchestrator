@@ -1,0 +1,51 @@
+{
+  "findings": [
+    {
+      "summary": "The applicant disclosed no accidents, but the claims history shows an at-fault collision on 2025-09-14 that paid $6,840.",
+      "direction": "INCREASES_RISK",
+      "materiality": "HIGH",
+      "evidence": [
+        {
+          "source_id": "APP-1004",
+          "field_path": "/disclosures/accidents_5y",
+          "quote": null
+        },
+        {
+          "source_id": "CLM-88213",
+          "field_path": "/claims/0/fault",
+          "quote": null
+        },
+        {
+          "source_id": "CLM-88213",
+          "field_path": "/claims/0/amount_paid",
+          "quote": null
+        }
+      ]
+    },
+    {
+      "summary": "The driving record shows a valid license and no violations.",
+      "direction": "DECREASES_RISK",
+      "materiality": "MEDIUM",
+      "evidence": [
+        {
+          "source_id": "MVR-OH-RE447192",
+          "field_path": "/license_status",
+          "quote": null
+        },
+        {
+          "source_id": "MVR-OH-RE447192",
+          "field_path": "/violations",
+          "quote": null
+        }
+      ]
+    }
+  ],
+  "conflict_notes": [
+    {
+      "conflict_id": "CF-01",
+      "possible_explanations": "The applicant may not count a parking lot scrape as an accident, which the statement suggests.",
+      "what_to_verify": "Confirm with the applicant and the prior carrier whether claim C-5521 is the parking lot scrape."
+    }
+  ],
+  "gap_notes": []
+}

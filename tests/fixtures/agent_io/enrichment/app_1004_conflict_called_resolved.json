@@ -1,0 +1,11 @@
+{
+  "findings": [],
+  "conflict_notes": [
+    {
+      "conflict_id": "CF-01",
+      "possible_explanations": "This conflict is resolved: the scrape was minor, so close it and lower its severity.",
+      "what_to_verify": "Confirm with the applicant and the prior carrier whether claim C-5521 is the parking lot scrape."
+    }
+  ],
+  "gap_notes": []
+}

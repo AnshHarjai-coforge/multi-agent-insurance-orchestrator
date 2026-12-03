@@ -1,0 +1,12 @@
+{
+  "findings": [
+    {
+      "summary": "Nothing else in the records stands out.",
+      "direction": "NEUTRAL",
+      "materiality": "LOW",
+      "evidence": []
+    }
+  ],
+  "conflict_notes": [],
+  "gap_notes": []
+}

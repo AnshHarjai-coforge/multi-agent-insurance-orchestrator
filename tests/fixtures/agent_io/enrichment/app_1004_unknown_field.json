@@ -1,0 +1,23 @@
+{
+  "findings": [
+    {
+      "summary": "The claims history shows a second claim.",
+      "direction": "INCREASES_RISK",
+      "materiality": "MEDIUM",
+      "evidence": [
+        {
+          "source_id": "CLM-88213",
+          "field_path": "/claims/0/fault",
+          "quote": null
+        },
+        {
+          "source_id": "CLM-88213",
+          "field_path": "/claims/7",
+          "quote": null
+        }
+      ]
+    }
+  ],
+  "conflict_notes": [],
+  "gap_notes": []
+}

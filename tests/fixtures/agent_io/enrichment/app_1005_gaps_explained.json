@@ -1,0 +1,32 @@
+{
+  "findings": [
+    {
+      "summary": "The vehicle has a 5-star safety rating and a low theft index.",
+      "direction": "DECREASES_RISK",
+      "materiality": "LOW",
+      "evidence": [
+        {
+          "source_id": "VEH-JM3KFBCM9M0377120",
+          "field_path": "/ncap_overall_rating",
+          "quote": null
+        },
+        {
+          "source_id": "VEH-JM3KFBCM9M0377120",
+          "field_path": "/theft_index",
+          "quote": null
+        }
+      ]
+    }
+  ],
+  "conflict_notes": [],
+  "gap_notes": [
+    {
+      "gap_id": "DG-01",
+      "impact": "Without an Arizona driving record, violations and license status are unknown."
+    },
+    {
+      "gap_id": "DG-02",
+      "impact": "Without a claims history, past accidents and paid claims are unknown."
+    }
+  ]
+}

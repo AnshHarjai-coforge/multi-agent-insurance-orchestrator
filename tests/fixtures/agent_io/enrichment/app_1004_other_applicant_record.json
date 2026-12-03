@@ -1,0 +1,18 @@
+{
+  "findings": [
+    {
+      "summary": "Another claims history shows more claims.",
+      "direction": "INCREASES_RISK",
+      "materiality": "HIGH",
+      "evidence": [
+        {
+          "source_id": "CLM-20417",
+          "field_path": "/claims",
+          "quote": null
+        }
+      ]
+    }
+  ],
+  "conflict_notes": [],
+  "gap_notes": []
+}
