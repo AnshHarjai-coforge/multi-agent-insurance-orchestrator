@@ -1044,6 +1044,16 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
   - The decisions are equally safe on both, because the gates and the evidence check decide them; the difference is the quality of the text a human reviewer reads. Recommendation stays on Opus unless the owner decides otherwise.
 - **Risk scoring prompt: engine power.** After the SCN-04 run called a 192 hp engine "relatively high", the prompt says that about 120 to 300 hp is ordinary. The fix has not yet been re-run live.
 
+**Phase 5 decisions (2026-12-03):**
+
+- **Libraries:** `langgraph>=1.2.25,<2`, `langsmith>=0.16.7,<1` (LangGraph installs it anyway, but our code imports it too) and `rich>=15,<16` (the table in `show_trace.py`).
+- **Attempts are counted by LangGraph's `execution_info.node_attempt`** (R3 resolved). Checked on 1.2.25 with no checkpointer: a node tried three times sees 1, 2 and 3, and the next node starts again at 1. The recorder keeps no count of its own.
+- **Two LangGraph details for Phase 8:** the error handler receives the error through a parameter typed `NodeError` (with `.node` and `.error`), not by position; and the default `retry_on` does not retry a plain `TimeoutError`, so passing `is_retryable` (K) is required.
+- **No checkpointer** (owner's decision): it stays with add-on A1, and a crashed case is re-submitted.
+- **LangSmith never receives raw case data** (owner's decision; it replaces `redact_for_export()` from M.1 and ADR-0004). The LangSmith client hides the inputs and outputs of every run except an allowed list of keys: the model's prompts and answers (already labelled by the privacy layer, ADR-0006), tokens and timings. The step tree, timings, case ID and scenario still show; the full data is only in the local case store. Logs carry no case data (event type, agent, attempt and case ID only), so no redaction module is needed.
+- **A small `src/service/` arrives now** (owner's decision): `build.py`, and `case_service.py` with only `submit_case` (with the spending cap, M.5) and `get_case_events`. Phase 6 grows them. Without it, `scripts/run_case.py` would hold the wiring and the cap.
+- **The write-once reducer is only called for a slot that already holds a value** (LangGraph stores the first value itself), so it has two cases: the same value is kept, and a different one raises `StateOwnershipError`. An error raised in a reducer reaches the caller unchanged.
+
 **Optional add-ons (only after the project is complete; each is standalone):**
 
 - **A1 Human review loop.**
@@ -1071,7 +1081,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 |---|---|---|
 | R1 | **This week's course material is not in the repo** (trace format, integration article, state article) | **Resolved: assume common best practice (your instruction).** **Trace:** one record per agent attempt with case ID, agent, attempt number, start and end time, duration, what it received, what it produced, input and output tokens, cost, status and error. This is the span-like shape tracing tools use. **Retry-then-escalate:** retry only temporary errors, a small fixed number of attempts with growing waits and random jitter, never retry errors that will fail the same way again, then hand the case to a human with the error and any partial results. **State:** a written decision record before any code |
 | R2 | `messages.parse` behaviour on `AnthropicFoundry` and its JSON-schema limits | **Decided in Phase 3:** `messages.create` + `output_config.format` + `model_validate_json`, so `stop_reason` is checked first (section Q, Phase 3 decisions). Verified in the live smoke test. LLM-facing models are kept simple |
-| R3 | LangGraph 1.2-only features (`error_handler`, `set_node_defaults`, `execution_info.node_attempt`) | Pin `langgraph>=1.2,<2` (latest seen: 1.2.24). Attempts are counted one way only: `node_attempt` if Phase 5 confirms it works, otherwise the recorder's own count, never both |
+| R3 | LangGraph 1.2-only features (`error_handler`, `set_node_defaults`, `execution_info.node_attempt`) | Pin `langgraph>=1.2,<2` (latest seen: 1.2.24). Attempts are counted one way only: `node_attempt` if Phase 5 confirms it works, otherwise the recorder's own count, never both. **Resolved in Phase 5:** `node_attempt` works on 1.2.25 and is the only counter |
 | R4 | Opus 5 latency with adaptive thinking (default effort `high`) | Per-agent `effort` in settings (start: intake `low`, enrichment `low`, risk `medium`, recommendation `medium`); tuned with measurements in Phase 7. Thinking is not disabled (the SDK guidance warns of failure modes) |
 | R5 | Foundry quota (TPM/RPM) gives 429s in batch | Retry policy + `batch --concurrency` default 2; rate-limit headers are absent on Foundry, so monitor in Azure |
 | R6 | LangSmith may not price `claude-opus-5` or custom deployment names | We push explicit `input_cost` and `output_cost` from our pricing table |
