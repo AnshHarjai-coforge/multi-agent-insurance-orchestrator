@@ -136,5 +136,37 @@
         "warrants_human_review": false
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "REFER",
+    "rationale": "Gate G3 allows only REFER: the applicant disclosed no accidents, but the claims history shows an at-fault collision on 2025-09-14 that paid $6,840 (FN-01, conflict CF-01). The collision is scored (RF-01), but the non-disclosure is not (CN-01), and the statement calls it a minor scrape (CN-02).",
+    "key_factors": [
+      "RF-01",
+      "FN-01",
+      "CN-01",
+      "CN-02"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "APP-1004",
+        "field_path": "/disclosures/accidents_5y",
+        "quote": null
+      },
+      {
+        "source_id": "CLM-88213",
+        "field_path": "/claims/0",
+        "quote": null
+      }
+    ],
+    "unresolved_issues": [
+      "Conflict CF-01: an undisclosed at-fault collision."
+    ],
+    "limitations": [
+      "The score and rules are illustrative, not actuarial."
+    ],
+    "reviewer_checklist": [
+      "Ask the applicant about claim C-5521 on 2025-09-14 and why it was not disclosed.",
+      "Confirm the claim's fault finding with the prior carrier."
+    ]
   }
 }

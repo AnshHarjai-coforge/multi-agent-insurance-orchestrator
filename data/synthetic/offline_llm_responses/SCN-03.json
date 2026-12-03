@@ -67,5 +67,31 @@
         "warrants_human_review": true
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "REFER",
+    "rationale": "Gates G1 and G4 allow only REFER: the license number and date of birth are missing, so the driving record and claims history could not be pulled and nine scoring inputs are missing. The score of 23 is therefore incomplete; the applicant says they will send the license number later (CN-01).",
+    "key_factors": [
+      "RF-01",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "APP-1003",
+        "field_path": "/applicant_statement",
+        "quote": "couldn't find my license while filling this out"
+      }
+    ],
+    "unresolved_issues": [
+      "The license number and date of birth are missing.",
+      "No driving record or claims history was checked."
+    ],
+    "limitations": [
+      "The driver's age and driving history are unknown."
+    ],
+    "reviewer_checklist": [
+      "Get the license number and date of birth from the applicant.",
+      "Pull the driving record and claims history, then re-run the case."
+    ]
   }
 }

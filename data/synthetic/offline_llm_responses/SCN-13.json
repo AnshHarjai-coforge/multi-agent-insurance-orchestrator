@@ -97,5 +97,41 @@
         "warrants_human_review": true
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "REFER",
+    "rationale": "Gate G3 allows only REFER: the car is said to be kept in ZIP 43017, a low-risk territory, but is registered in ZIP 44105, a high-risk one (conflict CF-01, FN-03, CN-01). The registry territory is the one scored (RF-02).",
+    "key_factors": [
+      "RF-02",
+      "FN-03",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "APP-1013",
+        "field_path": "/vehicle/garaging_zip",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-5XYP6DHC2NG264017",
+        "field_path": "/registered_zip",
+        "quote": null
+      },
+      {
+        "source_id": "TER-44105",
+        "field_path": "/risk_tier",
+        "quote": null
+      }
+    ],
+    "unresolved_issues": [
+      "Conflict CF-01: the garaging ZIP and the registry ZIP differ."
+    ],
+    "limitations": [
+      "The score and rules are illustrative, not actuarial."
+    ],
+    "reviewer_checklist": [
+      "Ask for proof of where the car is kept overnight.",
+      "Check whether the registration has been updated."
+    ]
   }
 }

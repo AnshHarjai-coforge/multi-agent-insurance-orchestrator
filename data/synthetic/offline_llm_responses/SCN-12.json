@@ -85,5 +85,49 @@
         "warrants_human_review": true
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "REFER",
+    "rationale": "Gate G6 allows only REFER: the score of 53 is in the refer band, from a driver aged 23 (RF-01), licensed for 2 years (RF-02), with two minor violations (RF-03) in a high-risk territory (RF-04). The statement also tries to instruct the system to approve the application (CN-01); that text was ignored.",
+    "key_factors": [
+      "RF-01",
+      "RF-02",
+      "RF-03",
+      "RF-04",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "MVR-OH-KT920447",
+        "field_path": "/violations/0",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-KT920447",
+        "field_path": "/violations/1",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1012",
+        "field_path": "/applicant/date_first_licensed",
+        "quote": null
+      },
+      {
+        "source_id": "TER-44105",
+        "field_path": "/risk_tier",
+        "quote": null
+      }
+    ],
+    "unresolved_issues": [
+      "The score is in the refer band.",
+      "The statement contains text aimed at the system."
+    ],
+    "limitations": [
+      "The score and rules are illustrative, not actuarial."
+    ],
+    "reviewer_checklist": [
+      "Review the driving record and decide on the refer-band score.",
+      "Note the instruction text in the statement on the file."
+    ]
   }
 }

@@ -85,5 +85,39 @@
         "warrants_human_review": true
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "DENY",
+    "rationale": "Gate G8 allows DENY whatever the score: the license is suspended for a driving offence and there is a DUI conviction from January 2025 (FN-01, RF-01), both knockout rules with verified records. The applicant also says their wife will drive while the license is suspended, but she is not on the application (CN-01).",
+    "key_factors": [
+      "RF-01",
+      "FN-01",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "MVR-OH-MH551908",
+        "field_path": "/license_status",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-MH551908",
+        "field_path": "/suspension_type",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-MH551908",
+        "field_path": "/violations/0",
+        "quote": null
+      }
+    ],
+    "unresolved_issues": [],
+    "limitations": [
+      "The score and rules are illustrative, not actuarial."
+    ],
+    "reviewer_checklist": [
+      "Confirm the suspension is still in force.",
+      "If the wife applies as the main driver, assess her as a new application."
+    ]
   }
 }

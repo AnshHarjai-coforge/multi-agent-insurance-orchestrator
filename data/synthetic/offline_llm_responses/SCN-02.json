@@ -133,5 +133,57 @@
         "warrants_human_review": false
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "DENY",
+    "rationale": "No REFER gate fired and the score of 90 is in the deny band. The driver has two minor violations (RF-02) and a major one for reckless operation (RF-03) within two years, an at-fault collision that paid $9,200 (RF-04), and drives a 455 hp car (RF-05) with a high theft index, garaged in a high-risk territory. The applicant disclosed all of it honestly, and the pattern is recent (CN-01).",
+    "key_factors": [
+      "RF-02",
+      "RF-03",
+      "RF-04",
+      "RF-05",
+      "FN-01",
+      "FN-02",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "MVR-OH-TB774520",
+        "field_path": "/violations/0",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-TB774520",
+        "field_path": "/violations/1",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-TB774520",
+        "field_path": "/violations/2",
+        "quote": null
+      },
+      {
+        "source_id": "CLM-20417",
+        "field_path": "/claims/0",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-1G1FH1R75K0118842",
+        "field_path": "/engine_hp",
+        "quote": null
+      },
+      {
+        "source_id": "TER-44105",
+        "field_path": "/risk_tier",
+        "quote": null
+      }
+    ],
+    "unresolved_issues": [],
+    "limitations": [
+      "The score and rules are illustrative, not actuarial."
+    ],
+    "reviewer_checklist": [
+      "Check that the reckless operation conviction on 2025-10-21 is final."
+    ]
   }
 }

@@ -79,5 +79,47 @@
         "warrants_human_review": true
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "REFER",
+    "rationale": "Gate G5 allows only REFER: the score of 38 is within 3 points of the refer band (CN-01). It comes from two minor violations (RF-01), a high theft index (RF-02) and high mileage (RF-03).",
+    "key_factors": [
+      "RF-01",
+      "RF-02",
+      "RF-03",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "MVR-OH-RK563018",
+        "field_path": "/violations/0",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-RK563018",
+        "field_path": "/violations/1",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1006",
+        "field_path": "/vehicle/annual_mileage",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-3KPFL4A73JE198330",
+        "field_path": "/theft_index",
+        "quote": null
+      }
+    ],
+    "unresolved_issues": [
+      "The score is borderline."
+    ],
+    "limitations": [
+      "The score and rules are illustrative, not actuarial."
+    ],
+    "reviewer_checklist": [
+      "Confirm the annual mileage of 22,000.",
+      "Decide whether the two minor violations justify approval at this score."
+    ]
   }
 }

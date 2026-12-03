@@ -110,5 +110,45 @@
         "warrants_human_review": false
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "APPROVE",
+    "rationale": "No gate fired and the score of 15 is in the approve band. The only claim was hail damage the driver did not cause (FN-02, CN-01), scored as one other paid claim (RF-01); the car has a 5-star rating (RF-02) and cover has been continuous for 120 months (RF-04).",
+    "key_factors": [
+      "RF-01",
+      "RF-02",
+      "RF-04",
+      "FN-02",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "CLM-31175",
+        "field_path": "/claims/0",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-4S4BTANC4M3152209",
+        "field_path": "/ncap_overall_rating",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1007",
+        "field_path": "/prior_insurance/months_continuous",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-RW118306",
+        "field_path": "/license_status",
+        "quote": null
+      }
+    ],
+    "unresolved_issues": [],
+    "limitations": [
+      "The score and rules are illustrative, not actuarial."
+    ],
+    "reviewer_checklist": [
+      "No action needed beyond the standard checks."
+    ]
   }
 }

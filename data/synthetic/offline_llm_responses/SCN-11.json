@@ -91,5 +91,36 @@
         "warrants_human_review": true
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "REFER",
+    "rationale": "Gate G7 allows only REFER: the statement says the car is used for a rideshare app at weekends (CN-01), which is out of appetite for a personal auto policy. Apart from that the score of 18 is low, from a medium-risk territory (RF-01) and 36 months of continuous cover (RF-02).",
+    "key_factors": [
+      "RF-01",
+      "RF-02",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "APP-1011",
+        "field_path": "/applicant_statement",
+        "quote": "at weekends I drive for a rideshare app"
+      },
+      {
+        "source_id": "APP-1011",
+        "field_path": "/vehicle/primary_use",
+        "quote": null
+      }
+    ],
+    "unresolved_issues": [
+      "The car is used to earn money, which the form does not show."
+    ],
+    "limitations": [
+      "The score and rules are illustrative, not actuarial."
+    ],
+    "reviewer_checklist": [
+      "Ask how often the car is used for rideshare and with which app.",
+      "Decide whether a commercial or rideshare policy fits better."
+    ]
   }
 }

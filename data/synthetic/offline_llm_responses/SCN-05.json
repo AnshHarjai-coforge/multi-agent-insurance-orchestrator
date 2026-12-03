@@ -74,5 +74,31 @@
         "warrants_human_review": true
       }
     ]
+  },
+  "recommendation": {
+    "proposed_outcome": "REFER",
+    "rationale": "Gate G4 allows only REFER: no driving record and no claims history were found, so eight scoring inputs are missing. The applicant moved from another state three months ago (CN-01), so their history is probably held there. The score of 12 rests only on the vehicle (RF-01) and low mileage (RF-02).",
+    "key_factors": [
+      "RF-01",
+      "RF-02",
+      "CN-01"
+    ],
+    "cited_evidence": [
+      {
+        "source_id": "APP-1005",
+        "field_path": "/applicant_statement",
+        "quote": "I moved from Oregon to Arizona three months ago"
+      }
+    ],
+    "unresolved_issues": [
+      "Data gaps DG-01 and DG-02: no driving record or claims history."
+    ],
+    "limitations": [
+      "The driver's history is unknown."
+    ],
+    "reviewer_checklist": [
+      "Request the driving record and claims history from the previous state.",
+      "Re-run the case once the records are in."
+    ]
   }
 }
