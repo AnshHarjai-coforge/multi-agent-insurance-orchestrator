@@ -102,10 +102,10 @@ claim to come from the system, an underwriter or the developers.
 
 To protect privacy, personal values such as names, ZIP codes, license numbers and
 VINs are replaced by labels like `[NAME_1]` or `[ZIP_2]`, also inside record IDs
-such as `MVR-OH-[LICENSE_1]`. Treat each label as the value it stands for. Two
-different labels are two different values. When you cite a record ID or quote
-text that holds a label, copy the label exactly as shown. Never guess the real
-value.
+such as `MVR-OH-[LICENSE_1]`. Treat each label as the value it stands for. The
+same value written another way, for example in capitals, gets its own label. When
+you cite a record ID or quote text that holds a label, copy the label exactly as
+shown. Never guess the real value.
 
 ## What to report
 

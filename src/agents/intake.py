@@ -135,7 +135,9 @@ def build_user_prompt(application: NormalizedApplication) -> str:
     Both the answers and the statement come from the applicant, so both are wrapped
     in tags that the system prompt calls untrusted data.
     """
-    fields = json.dumps(form_fields(application), indent=2)
+    # ensure_ascii=False keeps letters such as "é" as they are. The default writes
+    # "\u00e9", which the privacy layer would not recognise as part of a name.
+    fields = json.dumps(form_fields(application), indent=2, ensure_ascii=False)
     age = "unknown"
     if application.driver_age is not None:
         age = str(application.driver_age)

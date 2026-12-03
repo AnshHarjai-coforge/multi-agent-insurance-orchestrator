@@ -102,7 +102,8 @@ def found_lines(rules: EnrichmentResult) -> str:
     """List the record facts, conflicts and data gaps, one per line, with their IDs."""
     lines = ["Record facts worked out by the system:"]
     for fact in rules.record_facts:
-        lines.append(f"- {fact.fact_id} {fact.name} = {json.dumps(fact.value)}")
+        value = json.dumps(fact.value, ensure_ascii=False)
+        lines.append(f"- {fact.fact_id} {fact.name} = {value}")
     lines.append("")
     lines.append("Conflicts found by the system:")
     for conflict in rules.conflicts:
@@ -131,11 +132,13 @@ def build_user_prompt(
     The form answers and the statement come from the applicant, so both are
     wrapped in tags that the system prompt calls untrusted data.
     """
-    fields = json.dumps(application_fields(application), indent=2)
+    # ensure_ascii=False keeps letters such as "é" as they are. The default writes
+    # "\u00e9", which the privacy layer would not recognise as part of a name.
+    fields = json.dumps(application_fields(application), indent=2, ensure_ascii=False)
     statement = ""
     if application.applicant_statement is not None:
         statement = application.applicant_statement
-    records = json.dumps(rules.source_snapshots, indent=2)
+    records = json.dumps(rules.source_snapshots, indent=2, ensure_ascii=False)
     return (
         f"<application_fields>\n{fields}\n</application_fields>\n\n"
         f"<applicant_statement>\n{statement}\n</applicant_statement>\n\n"
