@@ -223,6 +223,18 @@ def scenario_ids() -> list[str]:
     return ids
 
 
+class PromptCapturingClient:
+    """Passes each call on to another client and keeps the user prompt it was sent."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.user_prompts = []
+
+    def complete(self, agent, deployment, effort, system, user, output_type):
+        self.user_prompts.append(user)
+        return self.inner.complete(agent, deployment, effort, system, user, output_type)
+
+
 class SampleOutput(BaseModel):
     """A tiny stand-in for an agent's LLM-facing model, for the LLM gateway tests."""
 
