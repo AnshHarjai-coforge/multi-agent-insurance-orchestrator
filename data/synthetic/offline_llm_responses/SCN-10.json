@@ -1,0 +1,23 @@
+{
+  "intake": {
+    "facts": [
+      {
+        "name": "additional_driver_mentioned",
+        "quote": "my wife will do most of the driving"
+      }
+    ],
+    "issues": [
+      {
+        "issue_type": "AMBIGUOUS",
+        "message": "The statement says the applicant's wife will do most of the driving, but she is not named on the application.",
+        "quote": "my wife will do most of the driving until I get it back",
+        "field_path": null
+      }
+    ],
+    "clarification_questions": [
+      "Should your wife be added to the policy as a listed driver?",
+      "When do you expect your license to be reinstated?"
+    ],
+    "summary": "The applicant had a DUI early last year, their license is currently suspended, and they have finished the required classes. Their wife will do most of the driving until the license is restored."
+  }
+}

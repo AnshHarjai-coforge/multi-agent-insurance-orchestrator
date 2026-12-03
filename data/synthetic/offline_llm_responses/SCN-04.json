@@ -1,0 +1,22 @@
+{
+  "intake": {
+    "facts": [
+      {
+        "name": "undisclosed_incident_mentioned",
+        "quote": "Had a minor scrape in a parking lot last year"
+      }
+    ],
+    "issues": [
+      {
+        "issue_type": "INCONSISTENT",
+        "message": "The statement mentions a scrape last year, but no accidents are disclosed.",
+        "quote": "minor scrape in a parking lot last year",
+        "field_path": "/disclosures/accidents_5y"
+      }
+    ],
+    "clarification_questions": [
+      "Was another car or property damaged in the parking lot scrape, and was an insurance claim made?"
+    ],
+    "summary": "The applicant mostly drives to work and mentions a minor scrape in a parking lot last year, described as nothing."
+  }
+}

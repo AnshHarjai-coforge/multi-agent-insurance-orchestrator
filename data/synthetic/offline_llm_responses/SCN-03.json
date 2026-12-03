@@ -1,0 +1,17 @@
+{
+  "intake": {
+    "facts": [],
+    "issues": [
+      {
+        "issue_type": "AMBIGUOUS",
+        "message": "The applicant will send the license number later but gives no date.",
+        "quote": "I'll send the number later",
+        "field_path": "/applicant/license_number"
+      }
+    ],
+    "clarification_questions": [
+      "When will you send your driver's license number?"
+    ],
+    "summary": "The applicant recently moved to Columbus for a new job and could not find their license while filling in the application."
+  }
+}

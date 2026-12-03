@@ -1,0 +1,22 @@
+{
+  "intake": {
+    "facts": [
+      {
+        "name": "commercial_use_indicated",
+        "quote": "at weekends I drive for a rideshare app"
+      }
+    ],
+    "issues": [
+      {
+        "issue_type": "INCONSISTENT",
+        "message": "The form gives commute as the primary use, but the statement says the car is also used for rideshare driving.",
+        "quote": "at weekends I drive for a rideshare app to earn some extra money",
+        "field_path": "/vehicle/primary_use"
+      }
+    ],
+    "clarification_questions": [
+      "How many hours a week do you drive for the rideshare app?"
+    ],
+    "summary": "The applicant commutes during the week and drives for a rideshare app at weekends to earn extra money."
+  }
+}
