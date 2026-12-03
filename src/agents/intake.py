@@ -201,14 +201,20 @@ def quote_problem(quote: str, statement: str) -> str | None:
 def field_path_problem(
     raw_application: dict[str, JsonValue], field_path: str
 ) -> str | None:
-    """Say what is wrong with a field path, or None if it exists in the application."""
+    """Say what is wrong with a field path, or None if it names one form answer.
+
+    A path to a whole section, such as "/disclosures", is refused: an issue must
+    point at the one answer it disagrees with.
+    """
     # The empty pointer means the whole application, which is not one field.
     if field_path == "":
         return "the field path is empty"
     try:
-        read_pointer(raw_application, field_path)
+        value = read_pointer(raw_application, field_path)
     except KeyError:
         return f"unknown field {field_path}"
+    if isinstance(value, dict) or isinstance(value, list):
+        return f"{field_path} is a whole section, not one field"
     return None
 
 
