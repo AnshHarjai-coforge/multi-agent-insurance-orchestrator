@@ -133,6 +133,8 @@ None of these changes the verdicts in section 4. With every saving combined, a c
 
 ## 6. Other things the live runs showed
 
+These findings led to the prompt changes in section 7.
+
 - **The model referred more often than the scenario catalogue expects, always in the safe direction.** The gates allowed DENY or REFER (or APPROVE or REFER), and Opus chose REFER when Risk scoring had marked a consideration for human review:
   - SCN-02 (expected DENY): REFER in 2 of 5 runs. The applicant's "a few tickets" sits against a reckless-driving conviction.
   - SCN-10 (expected DENY): REFER, citing an unidentified spouse said to be the main driver.
@@ -140,12 +142,41 @@ None of these changes the verdicts in section 4. With every saving combined, a c
   - No outcome was ever outside the gates' allowed set, and every APPROVE and DENY had only verified citations.
 - **The evidence check caught every bad citation.** 7 of the 25 runs had 8 rejected model items between them: a quote on a field that is not text, an invented source ID (`APPLICANT_STATEMENT`), and a citation with no field. Each was dropped and recorded, and none reached a decision.
 - **Offline answers are now recorded, not hand-written.**
-  - 10 of the 13 files in `data/synthetic/offline_llm_responses/` come from these runs (SCN-09's is unchanged: no model call).
+  - The files in `data/synthetic/offline_llm_responses/` are recorded from live runs. Since section 7 they come from runs on the final prompts.
   - Each comes from the newest run that reached the expected outcome and reason codes with nothing rejected.
-  - SCN-08, SCN-10 and SCN-13 keep their hand-written files, because no run of theirs qualified.
   - The answers are kept exactly as the model wrote them, with privacy labels such as `[LICENSE_1]`, so the files hold no personal values.
 
-## 7. How to reproduce
+## 7. After the prompt changes
+
+The prompts were then changed one step at a time. Each step was measured on the same 18 live cases: SCN-01, SCN-02, SCN-04, SCN-07, SCN-10 and SCN-13, three times each. Every step's diff, tables and the model's own rationale are in `data/prompt_experiments/`. The main changes:
+
+- **Dates and windows:** Risk scoring now receives the submission date and each lookback window, so it no longer mistakes an event the policy leaves out on purpose for a scoring error (SCN-08 above).
+- **When to refer:** the recommender chooses REFER over an allowed APPROVE or DENY only when an open point, once settled, could change the outcome. Risk scoring marks a point for human review only on the same test. A doubt that only strengthens a DENY is no longer a reason to refer (SCN-02 and SCN-10 above).
+- **Citation rules:** the agents are told exactly how to cite the statement and the records, and that a rule, finding or conflict ID is not a source.
+
+The gates and the evidence check did not change. The model still chooses only among the outcomes the rules allow, and an APPROVE or DENY still needs verified citations.
+
+**All 13 scenarios once, before and after** (`cost_report.py` and `outcome_report.py --latest 13` on each batch):
+
+| | Before (first batch of section 1) | After (final prompts) |
+|---|---|---|
+| Runs that matched the expected outcome and reason codes | 11 of 13 | 12 of 13 |
+| Considerations marked for human review | 18 | 7 |
+| Rejected model items | 4 | 0 |
+| Mean wall time | 34.1 s | 32.4 s |
+| Slowest case (p95 of 13 values) | 52.1 s | 46.5 s |
+| Mean cost per case (the 12 with model calls) | $0.1019 | $0.0997 |
+| Cases per hour, 2 at a time | 199 | 207 |
+
+- **The one miss is the same scenario both times, for different reasons: SCN-08.** It is SCN-07's application with a fault plan that only Phase 8 applies. Before the changes it was referred over the 2022 ticket. After them it is approved, the right answer without its fault plan, and the recommender notes the ticket is "already outside the 36-month lookback". SCN-10 is now denied as expected.
+- **Across the 18-case rounds,** matched runs went from 15 to 18 of 18, review flags from 21 to 5, and rejected items from 4 to 1.
+  - The citation rules made Risk scoring think longer in their round: about 31% more output tokens, and mean 15.0 s against 10.7 s.
+  - The all-scenario batch afterwards was not slower overall.
+- **One intake call took 20.9 s** in the after batch, against about 2.5 s usually. It is a single slow response, and it is why Intake's p95 in that batch is high.
+- **The conclusion in section 4 stands.** Cost and latency moved by a few percent; real-time is still out of reach, and near-real-time async and overnight batch still fit. The prompt changes improved how often the system decides by itself, not what it costs.
+- The five measurement rounds cost $8.76 in total.
+
+## 8. How to reproduce
 
 ```
 uv run python scripts/run_batch.py --scenarios all --llm foundry
