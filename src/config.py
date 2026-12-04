@@ -64,9 +64,16 @@ class Settings(BaseSettings):
     effort_risk_scoring: Effort = "medium"
     effort_recommendation: Effort = "medium"
 
-    # Retry-then-escalate
+    # Retry-then-escalate (PRD K, N). LangGraph's RetryPolicy reads these.
     max_attempts: int = 3
+    # Wait before the first retry; each later wait is the previous one times
+    # retry_backoff_factor, but never longer than retry_max_seconds.
     retry_initial_seconds: float = 1.0
+    retry_backoff_factor: float = 2.0
+    retry_max_seconds: float = 10.0
+    # Adds a random 0 to 1 second to each wait, so cases that failed together
+    # do not all retry at the same moment. Tests turn it off to stay fast.
+    retry_jitter: bool = True
 
     # Batch runs; kept low so a batch stays inside the Foundry rate limits.
     batch_concurrency: int = 2

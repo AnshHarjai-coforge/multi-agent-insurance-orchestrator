@@ -33,7 +33,7 @@ def _state_with_intake(processability):
 def _nodes_visited(context, scenario_id):
     """Run a scenario through the graph and return the nodes that ran, in order."""
     visited = []
-    updates = build_graph().stream(
+    updates = build_graph(context.settings).stream(
         {"application_raw": load_scenario_raw(scenario_id)},
         context=context,
         stream_mode="updates",
@@ -46,7 +46,7 @@ def _nodes_visited(context, scenario_id):
 
 def _run(context, scenario_id):
     """Run a scenario through the graph and return the final state."""
-    return build_graph().invoke(
+    return build_graph(context.settings).invoke(
         {"application_raw": load_scenario_raw(scenario_id)}, context=context
     )
 

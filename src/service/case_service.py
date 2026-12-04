@@ -107,7 +107,7 @@ def run_graph(
         client=langsmith_client,
         project_name=langsmith_project,
     ):
-        final_state: dict[str, Any] = build_graph().invoke(
+        final_state: dict[str, Any] = build_graph(context.settings).invoke(
             {"application_raw": application_raw}, config=config, context=context
         )
     return final_state

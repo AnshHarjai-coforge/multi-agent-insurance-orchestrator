@@ -5,6 +5,7 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from src.config import Settings
 from src.orchestration.context import RunContext
 from src.orchestration.nodes import (
     ESCALATE,
@@ -23,7 +24,7 @@ from src.schemas.common import AgentName
 
 # CompiledStateGraph has four type parameters (state, context, input, output);
 # Any for all four keeps the signature readable.
-def build_graph() -> CompiledStateGraph[Any, Any, Any, Any]:
+def build_graph(settings: Settings) -> CompiledStateGraph[Any, Any, Any, Any]:
     """Build the graph: the four agents in turn, or escalate after Intake NONE.
 
     Both paths end at record_decision, so every finished case has a decision.

@@ -29,7 +29,7 @@ from tests.helpers import (
 
 def _run(context, scenario_id="SCN-01"):
     """Run the graph on a scenario's application; return the last state."""
-    return build_graph().invoke(
+    return build_graph(context.settings).invoke(
         {"application_raw": load_scenario_raw(scenario_id)}, context=context
     )
 

@@ -30,7 +30,7 @@ def test_case_state_second_write_of_a_slot_raises_state_ownership_error():
 def _slots_written_per_node(context, scenario_id):
     """Run the graph on a scenario and return {node: keys it wrote}."""
     written = {}
-    updates = build_graph().stream(
+    updates = build_graph(context.settings).stream(
         {"application_raw": load_scenario_raw(scenario_id)},
         context=context,
         stream_mode="updates",

@@ -74,3 +74,8 @@ def is_retryable(error: BaseException) -> bool:
     would fail the same way again. LangGraph's RetryPolicy calls this in Phase 8.
     """
     return isinstance(error, RetryableError)
+
+
+def error_type_of(error: BaseException) -> str:
+    """Return the error_type the trace and the escalation record for a failure."""
+    raise NotImplementedError
