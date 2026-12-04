@@ -173,13 +173,15 @@ def score_bar(
     # The approve band ends at approve_max inclusive, so the refer band starts
     # one point later.
     approve_end = approve_max + 1
+    # Gate G5 counts as borderline only the scores inside the approve and deny
+    # bands next to the refer band, so each margin lies inside its band.
     margins: list[JsonValue] = [
         [
             {"xAxis": approve_end - borderline_margin},
-            {"xAxis": approve_end + borderline_margin},
+            {"xAxis": approve_end},
         ],
         [
-            {"xAxis": deny_min - borderline_margin},
+            {"xAxis": deny_min},
             {"xAxis": deny_min + borderline_margin},
         ],
     ]
