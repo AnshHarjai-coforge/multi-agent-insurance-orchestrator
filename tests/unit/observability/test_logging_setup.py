@@ -11,12 +11,14 @@ def _restore_root_logger():
     root = logging.getLogger()
     handlers = list(root.handlers)
     level = root.level
+    langgraph_level = logging.getLogger("langgraph").level
     yield
     for handler in list(root.handlers):
         if handler not in handlers:
             handler.close()
     root.handlers = handlers
     root.setLevel(level)
+    logging.getLogger("langgraph").setLevel(langgraph_level)
 
 
 def _log_text(log_path):
@@ -63,3 +65,21 @@ def test_setup_logging_called_twice_writes_each_line_once(tmp_path):
     logging.getLogger("src.test").info("case C-1 event 1")
 
     assert _log_text(log_path).count("case C-1 event 1") == 1
+
+
+def test_setup_logging_leaves_out_langgraphs_info_lines(tmp_path):
+    log_path = tmp_path / "app.log"
+    setup_logging(log_path, "INFO")
+
+    logging.getLogger("langgraph.pregel._retry").info("Retrying task risk_scoring")
+
+    assert "Retrying task" not in _log_text(log_path)
+
+
+def test_setup_logging_keeps_langgraphs_warnings(tmp_path):
+    log_path = tmp_path / "app.log"
+    setup_logging(log_path, "INFO")
+
+    logging.getLogger("langgraph").warning("something is wrong")
+
+    assert "something is wrong" in _log_text(log_path)
