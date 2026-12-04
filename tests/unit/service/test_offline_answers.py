@@ -7,8 +7,10 @@ test touches the network: its events look exactly like a live run's.
 import shutil
 
 from src.llm.fake import FakeLLMClient, load_offline_answers
+from src.llm.faults import FaultInjectingLLMClient
 from src.schemas.common import AgentName
 from src.schemas.recommendation import Outcome, ReasonCode
+from src.schemas.scenario import FaultPlan
 from src.schemas.trace import EventType
 from src.service.case_service import get_case_events
 from src.service.offline_answers import (
@@ -21,6 +23,7 @@ from tests.helpers import (
     load_scenarios,
     make_components,
     make_settings,
+    offline_llm,
     submit_scenario,
 )
 
@@ -44,6 +47,18 @@ def _synthetic_dir(tmp_path):
     (folder / "offline_llm_responses").mkdir(parents=True)
     shutil.copy(SYNTHETIC_DIR / "scenarios.json", folder / "scenarios.json")
     return folder
+
+
+def _failed_live_scn08(tmp_path):
+    """Run SCN-08 live with its fault plan: risk scoring fails, the case escalates.
+
+    Returns the components and the case.
+    """
+    components = make_components(tmp_path)
+    plan = FaultPlan(agent=AgentName.RISK_SCORING, timeouts=3)
+    llm = FaultInjectingLLMClient(offline_llm("SCN-08"), plan)
+    record = submit_scenario(components, "SCN-08", llm, _live_settings())
+    return components, record
 
 
 def _live_case(tmp_path, scenario_id="SCN-01"):
@@ -160,8 +175,28 @@ def test_save_offline_answers_leaves_fake_cases_out(tmp_path):
 def test_save_offline_answers_keeps_the_file_when_the_case_missed_its_expectation(
     tmp_path,
 ):
-    # Without its fault plan (Phase 8), SCN-08 is approved, not referred.
+    # Without its fault plan, SCN-08 is approved, not referred.
     components, _, _ = _live_case(tmp_path, "SCN-08")
+    synthetic_dir = _synthetic_dir(tmp_path)
+
+    save_offline_answers(components.store, synthetic_dir, 1)
+
+    assert not (synthetic_dir / "offline_llm_responses" / "SCN-08.json").exists()
+
+
+def test_answer_problems_case_whose_agent_failed_is_not_saved(tmp_path):
+    components, record = _failed_live_scn08(tmp_path)
+    events = get_case_events(components.store, record.case_id)
+
+    problems = answer_problems(record, events, _expected("SCN-08"))
+
+    assert problems == [
+        "risk_scoring failed, so there is no answer for it or the agents after it"
+    ]
+
+
+def test_save_offline_answers_keeps_the_file_when_an_agent_failed(tmp_path):
+    components, _ = _failed_live_scn08(tmp_path)
     synthetic_dir = _synthetic_dir(tmp_path)
 
     save_offline_answers(components.store, synthetic_dir, 1)
