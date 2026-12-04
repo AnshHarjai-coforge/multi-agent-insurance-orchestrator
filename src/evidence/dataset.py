@@ -161,16 +161,10 @@ def load_scenario_application(
     Raises:
         ValueError: no scenario has this ID.
     """
-    path = synthetic_data_dir / "scenarios.json"
-    catalogue = ScenarioCatalogue.model_validate_json(path.read_text())
-    for scenario in catalogue.scenarios:
-        if scenario.scenario_id == scenario_id:
-            application_path = (
-                synthetic_data_dir / "applications" / scenario.application_file
-            )
-            application: dict[str, JsonValue] = json.loads(application_path.read_text())
-            return application
-    raise ValueError(f"unknown scenario {scenario_id}")
+    scenario = load_scenario(synthetic_data_dir, scenario_id)
+    application_path = synthetic_data_dir / "applications" / scenario.application_file
+    application: dict[str, JsonValue] = json.loads(application_path.read_text())
+    return application
 
 
 def load_scenario(synthetic_data_dir: Path, scenario_id: str) -> Scenario:
@@ -179,4 +173,9 @@ def load_scenario(synthetic_data_dir: Path, scenario_id: str) -> Scenario:
     Raises:
         ValueError: no scenario has this ID.
     """
-    raise NotImplementedError
+    path = synthetic_data_dir / "scenarios.json"
+    catalogue = ScenarioCatalogue.model_validate_json(path.read_text())
+    for scenario in catalogue.scenarios:
+        if scenario.scenario_id == scenario_id:
+            return scenario
+    raise ValueError(f"unknown scenario {scenario_id}")
