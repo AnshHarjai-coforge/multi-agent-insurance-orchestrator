@@ -132,7 +132,7 @@ def main() -> None:
     application = load_application(settings, args)
     try:
         components = build_components(settings)
-        llm = build_llm(settings, args.scenario)
+        llm = build_llm(settings, args.scenario, None)
     except (ValueError, OSError, PolicyError) as error:
         fail(f"settings problem: {error}")
     try:

@@ -47,3 +47,8 @@ class FaultInjectingLLMClient:
                     "timeout", "simulated timeout (fault plan)", None, None
                 )
         return self.inner.complete(agent, deployment, effort, system, user, output_type)
+
+
+def parse_fault_flag(text: str) -> FaultPlan | None:
+    """Read a --fault flag: "risk_scoring:2" is a plan, "none" is no fault."""
+    raise NotImplementedError

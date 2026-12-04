@@ -51,6 +51,7 @@ def run_batch(
     settings: Settings,
     clock: Callable[[], datetime],
     concurrency: int,
+    fault_flag: str | None,
 ) -> list[str]:
     """Run each scenario as a case; return one line per case, in the same order.
 
@@ -87,7 +88,7 @@ def run_batch_case(
         application = load_scenario_application(
             settings.synthetic_data_dir, scenario_id
         )
-        llm = build_llm(settings, scenario_id)
+        llm = build_llm(settings, scenario_id, None)
         record = submit_case(application, scenario_id, llm, components, settings, clock)
     except (
         SpendingCapError,

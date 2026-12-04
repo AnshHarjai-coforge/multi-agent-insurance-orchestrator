@@ -17,13 +17,18 @@ from tests.helpers import (
 )
 
 
-def _run(tmp_path, ids, settings=None):
+def _run(tmp_path, ids, settings=None, fault_flag=None):
     """Run a batch of scenarios two at a time; return the store and the lines."""
     if settings is None:
         settings = make_settings()
     components = make_components(tmp_path)
     lines = run_batch(
-        ids, components, settings, FixedClock([FIXED_TIME] * 200), concurrency=2
+        ids,
+        components,
+        settings,
+        FixedClock([FIXED_TIME] * 200),
+        concurrency=2,
+        fault_flag=fault_flag,
     )
     return components.store, lines
 
@@ -156,3 +161,21 @@ def test_run_batch_failed_agent_line_shows_the_escalation(tmp_path):
     _, lines = _run(tmp_path, ["SCN-01"], settings)
 
     assert "REFER (PIPELINE_FAILURE)" in lines[0]
+
+
+def test_run_batch_applies_each_scenarios_fault_plan(tmp_path):
+    _, lines = _run(tmp_path, ["SCN-08"])
+
+    assert "REFER (PIPELINE_FAILURE)" in lines[0]
+
+
+def test_run_batch_fault_flag_none_turns_the_scenarios_plan_off(tmp_path):
+    _, lines = _run(tmp_path, ["SCN-08"], fault_flag="none")
+
+    assert "APPROVE" in lines[0]
+
+
+def test_run_batch_fault_flag_applies_to_every_case(tmp_path):
+    _, lines = _run(tmp_path, ["SCN-01", "SCN-04"], fault_flag="intake:3")
+
+    assert [lines[0].split()[2], lines[1].split()[2]] == ["REFER", "REFER"]

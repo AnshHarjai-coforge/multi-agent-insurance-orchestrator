@@ -59,7 +59,7 @@ def main() -> None:
         fail(f"problem: {error}")
     print(f"running {len(ids)} cases, {args.concurrency} at a time, llm={args.llm}")
     started = time.monotonic()
-    lines = run_batch(ids, components, settings, utc_now, args.concurrency)
+    lines = run_batch(ids, components, settings, utc_now, args.concurrency, None)
     elapsed = time.monotonic() - started
     for line in lines:
         print(line)

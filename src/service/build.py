@@ -12,6 +12,7 @@ from src.llm.fake import FakeLLMClient, load_offline_answers
 from src.observability.langsmith_setup import make_langsmith_client
 from src.observability.logging_setup import setup_logging
 from src.rules.policy import UnderwritingPolicy, load_policy
+from src.schemas.scenario import FaultPlan
 from src.storage.case_store import CaseStore
 
 
@@ -43,7 +44,16 @@ def build_components(settings: Settings) -> Components:
     )
 
 
-def build_llm(settings: Settings, scenario_id: str | None) -> LLMClient:
+def choose_fault_plan(
+    settings: Settings, scenario_id: str | None, fault_flag: str | None
+) -> FaultPlan | None:
+    """Return the fault plan for a case: the --fault flag's, or the scenario's."""
+    raise NotImplementedError
+
+
+def build_llm(
+    settings: Settings, scenario_id: str | None, fault_plan: FaultPlan | None
+) -> LLMClient:
     """Return the LLM client settings.llm_mode asks for.
 
     "fake" answers with the scenario's offline answers, at no cost; "foundry"
