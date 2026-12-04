@@ -62,8 +62,9 @@ markers = [
 source = ["src"]
 
 [tool.coverage.report]
-# The floor from the plan (PRD Q, Phase 10): the checks fail below it.
-fail_under = 85
+# The checks fail below this share of src/ lines run by the tests. The plan said
+# about 85%; the owner raised it to 98% once the missing tests were added.
+fail_under = 98
 # The report lists only the files with lines no test runs, and which lines.
 show_missing = true
 skip_covered = true

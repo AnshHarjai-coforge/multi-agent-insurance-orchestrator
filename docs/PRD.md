@@ -1274,7 +1274,10 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 **Phase 10 decisions (2026-12-04), the CI part:**
 
 - **No `live.yml`** (owner's decision): CI never calls Foundry. The live runs of Phases 7 to 9 are the evidence for the cost criterion, and no Foundry key is stored in GitHub.
-- **Coverage floor:** `scripts/check.py` runs pytest with coverage over `src/`, and `[tool.coverage.report] fail_under = 85` in `pyproject.toml` fails the checks below it. Coverage was 96% when the floor was added. The report lists only the files with lines no test runs. Local runs and CI stay the same command.
+- **Coverage floor:** `scripts/check.py` runs pytest with coverage over `src/`, and `[tool.coverage.report] fail_under` in `pyproject.toml` fails the checks below it. The report lists only the files with lines no test runs. Local runs and CI stay the same command.
+  - The floor started at the plan's 85%, with coverage at 96%. The owner raised it to 98% after tests were added for the untested lines worth testing.
+  - Those tests cover the rules' rare inputs (unusable and missing fields, missing sections, vehicle make and model mismatches, broken policy files, the `lte` and `between` operators), the dataset checker's reports on broken files, and the app's screens for a failed case (SCN-08's failed and skipped agents, the timeout control, the Full Trace check step, a case with no decision). Coverage is now 98.1%.
+  - Not tested on purpose: the app's start-up lines in `src/ui/app.py`, which load the real local settings file (tests never do), and some rare display branches. The floor leaves about 6 lines of room, so new code needs its tests.
 - **JUnit file:** the same pytest run writes `reports/junit.xml`. `reports/` is git-ignored.
 - **The smoke run can fail.** `run_batch` returns one `BatchCaseResult` per case (`src/schemas/batch.py`): the line it printed before, and `decided`. `run_batch.py` exits with code 1 when a case stopped before a decision. Before this, a stopped case printed "stopped" and the script still passed. An escalated case counts as decided, because REFER is a complete outcome. The expected outcomes stay checked by `tests/e2e/test_scenarios.py`.
 - **`ci.yml` adds three steps** after the checks:
