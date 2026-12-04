@@ -6,13 +6,13 @@ The run is synchronous: the page waits while the case runs, and the recorder's
 listener redraws the pipeline strip and the event feed after every event (R9).
 """
 
-import functools
 import json
 
 import streamlit as st
 from pydantic import JsonValue
 from streamlit.delta_generator import DeltaGenerator
 from streamlit.navigation.page import StreamlitPage
+from streamlit.runtime.scriptrunner import RerunException, StopException
 
 from src.config import Settings
 from src.schemas.common import AgentName
@@ -203,27 +203,26 @@ def run_case(
     except (ValueError, FileNotFoundError) as error:
         st.error(f"The case cannot start: {error}")
         return
-    strip = st.empty()
-    feed = st.empty()
-    events: list[CaseEvent] = []
     application_id = str(payload["application_id"])
-    # The recorder calls the listener with one event; partial fills in the rest.
-    listener = functools.partial(
-        show_progress, events, strip, feed, settings.max_attempts, application_id
+    progress = LiveProgress(
+        st.empty(), st.empty(), settings.max_attempts, application_id
     )
     try:
         record = submit_case(
-            payload, scenario_id, llm, components, settings, utc_now, listener
+            payload, scenario_id, llm, components, settings, utc_now, progress.hear
         )
     except (SpendingCapError, ValueError) as error:
         st.error(str(error))
         return
     st.session_state["last_case_id"] = record.case_id
+    if progress.signal is not None:
+        # The case is saved, so now Streamlit may stop or rerun as it asked.
+        raise progress.signal
     # The finished case's feed is shown under its outcome banner instead.
-    feed.empty()
-    with strip.container():
+    progress.feed.empty()
+    with progress.strip.container():
         show_strip(
-            events,
+            progress.events,
             True,
             settings.max_attempts,
             application_id,
@@ -231,20 +230,50 @@ def run_case(
         )
 
 
-def show_progress(
-    events: list[CaseEvent],
-    strip: DeltaGenerator,
-    feed: DeltaGenerator,
-    max_attempts: int,
-    application_id: str,
-    event: CaseEvent,
-) -> None:
-    """Keep a new event and redraw the strip and the feed (the recorder's listener)."""
-    events.append(event)
-    with strip.container():
-        show_strip(events, False, max_attempts, application_id, [])
-    with feed.container():
-        st.code(event_lines(events), language=None)
+class LiveProgress:
+    """A running case's events, redrawn as the strip and the feed after each one.
+
+    Streamlit stops a script when the page reloads, the tab closes or the user
+    clicks during the run: it raises StopException or RerunException at the
+    script's next drawing call, which during a run is this redraw. Reaching the
+    graph, that signal would end the case unsaved after its model calls were
+    billed. So the signal is kept here, drawing stops, and run_case raises it
+    again once the case is saved.
+    """
+
+    def __init__(
+        self,
+        strip: DeltaGenerator,
+        feed: DeltaGenerator,
+        max_attempts: int,
+        application_id: str,
+    ) -> None:
+        """Keep where to draw, and what the strip needs besides the events."""
+        self.strip = strip
+        self.feed = feed
+        self.max_attempts = max_attempts
+        self.application_id = application_id
+        self.events: list[CaseEvent] = []
+        # The stop or rerun Streamlit asked for during the run; None if none.
+        self.signal: StopException | RerunException | None = None
+
+    def hear(self, event: CaseEvent) -> None:
+        """Keep a new event and redraw (the recorder's listener).
+
+        After Streamlit has asked to stop, events are still kept but not drawn.
+        """
+        self.events.append(event)
+        if self.signal is not None:
+            return
+        try:
+            with self.strip.container():
+                show_strip(
+                    self.events, False, self.max_attempts, self.application_id, []
+                )
+            with self.feed.container():
+                st.code(event_lines(self.events), language=None)
+        except (StopException, RerunException) as signal:
+            self.signal = signal
 
 
 def show_last_case(
