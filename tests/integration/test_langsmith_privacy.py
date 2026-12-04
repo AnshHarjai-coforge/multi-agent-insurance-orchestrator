@@ -162,7 +162,7 @@ class _FakeSDK:
 
 def _traced_foundry_call(client):
     """Make one Foundry call through a fake SDK with LangSmith tracing on."""
-    llm = FoundryLLMClient(_FakeSDK(), max_tokens=1000, settings=make_settings())
+    llm = FoundryLLMClient(_FakeSDK(), make_settings())
     with langsmith.tracing_context(enabled=True, client=client, project_name="test"):
         llm.complete(
             AgentName.INTAKE,

@@ -93,17 +93,13 @@ class FoundryLLMClient:
     """Calls Claude on Microsoft Foundry and turns every SDK failure into our errors."""
 
     def __init__(
-        self,
-        sdk_client: anthropic.AnthropicFoundry,
-        max_tokens: int,
-        settings: Settings,
+        self, sdk_client: anthropic.AnthropicFoundry, settings: Settings
     ) -> None:
-        """Keep the SDK client, the output limit, and the settings with the prices.
+        """Keep the SDK client and the settings: the output limit and the prices.
 
         The prices let each traced call carry its cost to LangSmith (R6).
         """
         self.sdk_client = sdk_client
-        self.max_tokens = max_tokens
         self.settings = settings
 
     def complete[OutputT: BaseModel](
@@ -168,7 +164,7 @@ class FoundryLLMClient:
         try:
             message = self.sdk_client.messages.create(
                 model=deployment,
-                max_tokens=self.max_tokens,
+                max_tokens=self.settings.llm_max_tokens,
                 system=system,
                 messages=[{"role": "user", "content": user}],
                 output_config={
@@ -304,4 +300,4 @@ def make_foundry_client(settings: Settings) -> FoundryLLMClient:
         max_retries=0,
         timeout=settings.llm_timeout_seconds,
     )
-    return FoundryLLMClient(sdk_client, settings.llm_max_tokens, settings)
+    return FoundryLLMClient(sdk_client, settings)

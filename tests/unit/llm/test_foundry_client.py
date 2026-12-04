@@ -87,7 +87,7 @@ class _FakeSDK:
 
 def _complete(sdk):
     """Call a FoundryLLMClient over a fake SDK the way an agent would."""
-    client = FoundryLLMClient(sdk, max_tokens=16000, settings=make_settings())
+    client = FoundryLLMClient(sdk, make_settings(llm_max_tokens=12000))
     return client.complete(
         agent=AgentName.INTAKE,
         deployment="claude-sonnet-5",
@@ -318,8 +318,8 @@ def test_complete_sends_the_deployment_as_the_model():
     assert _sent_request()["model"] == "claude-sonnet-5"
 
 
-def test_complete_sends_the_max_tokens_it_was_built_with():
-    assert _sent_request()["max_tokens"] == 16000
+def test_complete_sends_the_max_tokens_from_settings():
+    assert _sent_request()["max_tokens"] == 12000
 
 
 def test_complete_sends_the_system_prompt():
@@ -423,10 +423,6 @@ def test_make_foundry_client_turns_sdk_retries_off():
 
 def test_make_foundry_client_sets_the_timeout():
     assert _make().sdk_client.timeout == 90.0
-
-
-def test_make_foundry_client_keeps_max_tokens():
-    assert _make().max_tokens == 16000
 
 
 def test_make_foundry_client_missing_api_key_raises_value_error():
