@@ -33,7 +33,7 @@ def _state_with_intake(processability):
 def _nodes_visited(context, scenario_id):
     """Run a scenario through the graph and return the nodes that ran, in order."""
     visited = []
-    updates = build_graph().stream(
+    updates = build_graph(context.settings).stream(
         {"application_raw": load_scenario_raw(scenario_id)},
         context=context,
         stream_mode="updates",
@@ -46,7 +46,7 @@ def _nodes_visited(context, scenario_id):
 
 def _run(context, scenario_id):
     """Run a scenario through the graph and return the final state."""
-    return build_graph().invoke(
+    return build_graph(context.settings).invoke(
         {"application_raw": load_scenario_raw(scenario_id)}, context=context
     )
 
@@ -144,7 +144,12 @@ def test_graph_unusable_application_makes_no_llm_call(tmp_path):
 def test_escalate_writes_invalid_application_as_the_reason(tmp_path):
     final = _run_scenario(tmp_path, "SCN-09")
 
-    assert final["escalation"] == {"reason_code": "INVALID_APPLICATION"}
+    assert final["escalation"] == {
+        "reason_code": "INVALID_APPLICATION",
+        "failed_agent": None,
+        "error_type": None,
+        "attempts": None,
+    }
 
 
 def test_escalated_case_is_decided_refer(tmp_path):

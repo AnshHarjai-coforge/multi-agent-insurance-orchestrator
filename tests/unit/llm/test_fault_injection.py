@@ -2,7 +2,7 @@ import pytest
 
 from src.llm.errors import RetryableError
 from src.llm.fake import FakeLLMClient
-from src.llm.faults import FaultInjectingLLMClient
+from src.llm.faults import FaultInjectingLLMClient, parse_fault_flag
 from src.schemas.common import AgentName
 from src.schemas.scenario import FaultPlan
 from tests.helpers import SampleOutput
@@ -139,3 +139,43 @@ def test_fault_injector_other_agent_calls_do_not_use_up_planned_timeouts():
 
     with pytest.raises(RetryableError):
         _complete(client)
+
+
+# ---------- parse_fault_flag ----------
+
+
+def test_parse_fault_flag_agent_and_count_give_a_plan():
+    plan = parse_fault_flag("risk_scoring:2")
+
+    assert plan == FaultPlan(agent=AgentName.RISK_SCORING, timeouts=2)
+
+
+def test_parse_fault_flag_none_gives_no_plan():
+    plan = parse_fault_flag("none")
+
+    assert plan is None
+
+
+def test_parse_fault_flag_unknown_agent_raises_value_error():
+    with pytest.raises(ValueError):
+        parse_fault_flag("pricing:2")
+
+
+def test_parse_fault_flag_count_that_is_not_a_number_raises_value_error():
+    with pytest.raises(ValueError):
+        parse_fault_flag("risk_scoring:two")
+
+
+def test_parse_fault_flag_negative_count_raises_value_error():
+    with pytest.raises(ValueError):
+        parse_fault_flag("risk_scoring:-1")
+
+
+def test_parse_fault_flag_without_a_colon_raises_value_error():
+    with pytest.raises(ValueError):
+        parse_fault_flag("risk_scoring")
+
+
+def test_parse_fault_flag_non_ascii_digit_gets_the_usage_message():
+    with pytest.raises(ValueError, match="AGENT:TIMEOUTS"):
+        parse_fault_flag("risk_scoring:\u00b2")

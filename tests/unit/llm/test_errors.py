@@ -2,6 +2,7 @@ from src.llm.errors import (
     LLMRefusalError,
     NonRetryableError,
     RetryableError,
+    error_type_of,
     is_retryable,
 )
 
@@ -87,3 +88,30 @@ def test_refusal_error_keeps_billed_tokens():
     error = LLMRefusalError("the model declined", input_tokens=700, output_tokens=5)
 
     assert [error.input_tokens, error.output_tokens] == [700, 5]
+
+
+# ---------- error_type_of ----------
+
+
+def test_error_type_of_retryable_error_is_its_error_type():
+    error_type = error_type_of(RetryableError("timeout", "the call timed out"))
+
+    assert error_type == "timeout"
+
+
+def test_error_type_of_refusal_is_refusal():
+    error_type = error_type_of(LLMRefusalError("declined"))
+
+    assert error_type == "refusal"
+
+
+def test_error_type_of_non_retryable_error_is_its_error_type():
+    error_type = error_type_of(NonRetryableError("configuration", "bad key"))
+
+    assert error_type == "configuration"
+
+
+def test_error_type_of_error_from_outside_the_gateway_is_unexpected():
+    error_type = error_type_of(KeyError("intake"))
+
+    assert error_type == "unexpected"

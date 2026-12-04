@@ -351,3 +351,25 @@ def test_recorder_logs_one_line_per_event(caplog):
     recorder.attempt_started(AgentName.INTAKE, 1, RECEIVED)
 
     assert len(caplog.records) == 2
+
+
+# ---------- last attempt ----------
+
+
+def test_recorder_last_attempt_is_the_agents_latest_started_attempt():
+    recorder = _recorder([])
+    recorder.attempt_started(AgentName.RISK_SCORING, 1, RECEIVED)
+    recorder.attempt_started(AgentName.RISK_SCORING, 2, RECEIVED)
+    recorder.attempt_started(AgentName.RECOMMENDATION, 1, RECEIVED)
+
+    attempt = recorder.last_attempt(AgentName.RISK_SCORING)
+
+    assert attempt == 2
+
+
+def test_recorder_last_attempt_of_an_agent_that_never_started_raises_key_error():
+    recorder = _recorder([])
+    recorder.attempt_started(AgentName.INTAKE, 1, RECEIVED)
+
+    with pytest.raises(KeyError):
+        recorder.last_attempt(AgentName.ENRICHMENT)

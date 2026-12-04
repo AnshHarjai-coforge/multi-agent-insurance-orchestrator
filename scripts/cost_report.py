@@ -3,7 +3,8 @@
 Usage: uv run python scripts/cost_report.py --latest 13 [--markdown]
 Three tables: one row per case, one row per agent, and the totals. Only decided
 live (foundry) cases count; fake runs cost nothing and are left out. --markdown
-prints the same tables as Markdown, for docs/cost-latency-analysis.md.
+prints the same tables as Markdown, for docs/cost-latency-analysis.md. A timed-out
+attempt's tokens are unknown, so its cost is not included; a note says how many.
 Makes no LLM call.
 """
 
@@ -64,6 +65,10 @@ def case_table(rows: list[CaseCostRow]) -> list[list[str]]:
             "in tokens",
             "out tokens",
             "cost $",
+            "retries",
+            "retry s",
+            "retry $",
+            "unknown tokens",
         ]
     ]
     for row in rows:
@@ -82,9 +87,26 @@ def case_table(rows: list[CaseCostRow]) -> list[list[str]]:
                 str(row.input_tokens),
                 str(row.output_tokens),
                 dollars(row.cost_usd),
+                str(row.retries),
+                seconds(row.retry_overhead_ms),
+                dollars(row.retry_cost_usd),
+                str(row.unknown_token_attempts),
             ]
         )
     return lines
+
+
+def unknown_tokens_note(rows: list[CaseCostRow]) -> str | None:
+    """Return a note on attempts whose tokens are unknown, or None if there are none."""
+    count = 0
+    for row in rows:
+        count = count + row.unknown_token_attempts
+    if count == 0:
+        return None
+    return (
+        f"{count} failed attempts have unknown tokens (timeouts); their cost is "
+        "unknown and not included. Simulated timeouts cost nothing."
+    )
 
 
 def agent_table(rows: list[AgentCostRow]) -> list[list[str]]:
@@ -194,6 +216,9 @@ def main() -> None:
         all_rows.append(rows)
         case_rows.append(case_cost_row(case, rows))
     show(f"Per case ({len(cases)} live cases)", case_table(case_rows), args.markdown)
+    note = unknown_tokens_note(case_rows)
+    if note is not None:
+        print(f"{note}\n")
     show("Per agent", agent_table(agent_cost_rows(all_rows)), args.markdown)
     show("All cases", summary_table(cost_summary(cases, case_rows)), args.markdown)
 

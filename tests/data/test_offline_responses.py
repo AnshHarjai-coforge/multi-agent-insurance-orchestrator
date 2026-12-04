@@ -107,7 +107,8 @@ def _decided_by_agents():
     """Return the scenarios whose expected outcome comes from the four agents.
 
     SCN-08's REFER comes from escalation after every attempt fails, which the
-    agents alone cannot show; it is tested with the graph in Phase 8.
+    agents alone cannot show; it is tested with the graph in tests/e2e and
+    tests/failure.
     """
     scenarios = []
     for scenario in _processable_scenarios():

@@ -44,7 +44,8 @@ def answer_problems(
     """List why a case's answers should not replace a scenario's offline file.
 
     The answers must give the expected outcome and reason codes with nothing
-    rejected, because the end-to-end and offline-answer tests check exactly that.
+    rejected, because the end-to-end and offline-answer tests check exactly that,
+    and every agent that ran must have succeeded.
     An empty list means the answers can be saved.
     """
     if case.final_state is None:
@@ -58,6 +59,7 @@ def answer_problems(
             f"reason codes {', '.join(decision.reason_codes)}, "
             f"expected {', '.join(expected.reason_codes)}"
         )
+    problems.extend(failure_problems(case.final_state))
     problems.extend(rejection_problems(case.final_state))
     for event in events:
         if event.type != EventType.ATTEMPT_SUCCEEDED:
@@ -67,6 +69,25 @@ def answer_problems(
         if "deployment" in event.payload and "llm_output" not in event.payload:
             problems.append(f"{event.agent}: the model's answer was not saved")
     return problems
+
+
+def failure_problems(final_state: dict[str, JsonValue]) -> list[str]:
+    """Return a line when an agent failed for good, or no line otherwise.
+
+    SCN-08 is expected to end that way, but its file must still hold answers
+    for every agent: the offline tests and a run with --fault none replay them.
+    """
+    escalation = final_state["escalation"]
+    if not isinstance(escalation, dict):
+        return []
+    # Read as plain data, not as an Escalation: cases saved before Phase 8 hold
+    # only the reason code, and no agent failed in them.
+    if "failed_agent" not in escalation or escalation["failed_agent"] is None:
+        return []
+    return [
+        f"{escalation['failed_agent']} failed, so there is no answer for it "
+        "or the agents after it"
+    ]
 
 
 def rejection_problems(final_state: dict[str, JsonValue]) -> list[str]:

@@ -22,3 +22,12 @@ def setup_logging(log_path: Path, level: str) -> None:
         handlers=[logging.StreamHandler(), logging.FileHandler(log_path)],
         force=True,
     )
+    # LangGraph logs every retry at INFO with the whole traceback attached. The
+    # recorder already logs each failed attempt on one line, so only LangGraph's
+    # warnings and errors are kept, unless DEBUG asks for every line.
+    if level != "DEBUG":
+        logging.getLogger("langgraph").setLevel(logging.WARNING)
+    else:
+        # NOTSET makes it follow the root level again, in case an earlier setup
+        # in this process raised it.
+        logging.getLogger("langgraph").setLevel(logging.NOTSET)

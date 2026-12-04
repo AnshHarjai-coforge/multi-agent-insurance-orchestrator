@@ -2,10 +2,13 @@ import json
 
 import pytest
 
+from src.llm.faults import FaultInjectingLLMClient
 from src.schemas.case import CaseStatus
+from src.schemas.common import AgentName
 from src.schemas.recommendation import Outcome
+from src.schemas.scenario import FaultPlan
 from src.schemas.trace import EventType
-from src.service.build import build_llm
+from src.service.build import build_llm, choose_fault_plan
 from src.service.case_service import (
     SpendingCapError,
     get_case,
@@ -348,14 +351,14 @@ def test_submit_case_fake_mode_ignores_the_cap(tmp_path):
 
 
 def test_build_llm_fake_mode_answers_with_the_scenarios_offline_answers():
-    llm = build_llm(make_settings(llm_mode="fake"), "SCN-01")
+    llm = build_llm(make_settings(llm_mode="fake"), "SCN-01", None)
 
     assert llm.answers == offline_llm("SCN-01").answers
 
 
 def test_build_llm_fake_mode_without_a_scenario_raises_value_error():
     with pytest.raises(ValueError):
-        build_llm(make_settings(llm_mode="fake"), None)
+        build_llm(make_settings(llm_mode="fake"), None, None)
 
 
 def test_build_llm_foundry_mode_without_a_key_raises_value_error():
@@ -366,4 +369,59 @@ def test_build_llm_foundry_mode_without_a_key_raises_value_error():
     )
 
     with pytest.raises(ValueError):
-        build_llm(settings, "SCN-01")
+        build_llm(settings, "SCN-01", None)
+
+
+def test_build_llm_with_a_fault_plan_wraps_the_client_in_the_fault_injector():
+    plan = FaultPlan(agent=AgentName.RISK_SCORING, timeouts=2)
+
+    llm = build_llm(make_settings(llm_mode="fake"), "SCN-07", plan)
+
+    assert isinstance(llm, FaultInjectingLLMClient)
+
+
+def test_build_llm_with_a_fault_plan_keeps_the_plan():
+    plan = FaultPlan(agent=AgentName.RISK_SCORING, timeouts=2)
+
+    llm = build_llm(make_settings(llm_mode="fake"), "SCN-07", plan)
+
+    assert llm.plan == plan
+
+
+# ---------- choose_fault_plan ----------
+
+
+def test_choose_fault_plan_without_a_flag_uses_the_scenarios_plan():
+    plan = choose_fault_plan(SYNTHETIC_DIR, "SCN-08", None)
+
+    assert plan == FaultPlan(agent=AgentName.RISK_SCORING, timeouts=3)
+
+
+def test_choose_fault_plan_scenario_without_a_plan_gives_none():
+    plan = choose_fault_plan(SYNTHETIC_DIR, "SCN-01", None)
+
+    assert plan is None
+
+
+def test_choose_fault_plan_flag_replaces_the_scenarios_plan():
+    plan = choose_fault_plan(SYNTHETIC_DIR, "SCN-08", "enrichment:1")
+
+    assert plan == FaultPlan(agent=AgentName.ENRICHMENT, timeouts=1)
+
+
+def test_choose_fault_plan_flag_none_turns_the_scenarios_plan_off():
+    plan = choose_fault_plan(SYNTHETIC_DIR, "SCN-08", "none")
+
+    assert plan is None
+
+
+def test_choose_fault_plan_file_without_a_flag_gives_none():
+    plan = choose_fault_plan(SYNTHETIC_DIR, None, None)
+
+    assert plan is None
+
+
+def test_choose_fault_plan_file_with_a_flag_uses_the_flag():
+    plan = choose_fault_plan(SYNTHETIC_DIR, None, "intake:3")
+
+    assert plan == FaultPlan(agent=AgentName.INTAKE, timeouts=3)

@@ -12,6 +12,7 @@ from src.schemas.evidence import EvidenceStatus
 from src.schemas.recommendation import Outcome
 from src.schemas.scenario import Scenario
 from src.schemas.trace import CaseEvent, EventType
+from src.service.build import build_llm
 from src.service.case_service import get_case_events, submit_case, trace_rows
 from tests.helpers import (
     FIXED_TIME,
@@ -20,15 +21,8 @@ from tests.helpers import (
     load_scenarios,
     make_components,
     make_settings,
-    offline_llm,
 )
 
-# SCN-08 needs Phase 8: its fault plan makes risk scoring time out on every
-# attempt, so the case escalates. Without fault plans and retries it runs like
-# SCN-07 and is approved.
-PHASE_8 = pytest.mark.xfail(
-    strict=True, reason="Phase 8: fault plans, retries and the error handler"
-)
 ALL_AGENTS = [
     AgentName.INTAKE,
     AgentName.ENRICHMENT,
@@ -37,14 +31,11 @@ ALL_AGENTS = [
 ]
 
 
-def _scenario_params(pending_phase_8):
-    """Return every scenario as a test case; SCN-08 is marked xfail if pending."""
+def _scenario_params():
+    """Return every scenario as a test case."""
     params = []
     for scenario in load_scenarios():
-        if pending_phase_8 and scenario.scenario_id == "SCN-08":
-            params.append(pytest.param(scenario, marks=PHASE_8))
-        else:
-            params.append(pytest.param(scenario))
+        params.append(pytest.param(scenario))
     return params
 
 
@@ -63,15 +54,19 @@ def _scenario_id(scenario: Scenario) -> str:
 
 
 def _submit(tmp_path, scenario):
-    """Submit a scenario on its offline answers; return the case and its events."""
+    """Submit a scenario on its offline answers and its fault plan, if it has one.
+
+    Returns the case and its events.
+    """
     components = make_components(tmp_path)
     scenario_id = scenario.scenario_id
+    settings = make_settings()
     record = submit_case(
         load_scenario_raw(scenario_id),
         scenario_id,
-        offline_llm(scenario_id),
+        build_llm(settings, scenario_id, scenario.fault_plan),
         components,
-        make_settings(),
+        settings,
         FixedClock([FIXED_TIME] * 50),
     )
     return record, get_case_events(components.store, record.case_id)
@@ -104,13 +99,19 @@ def _gates_fired(record: CaseRecord) -> list[str]:
 
 
 def _agents_accounted_for(events: list[CaseEvent]) -> list[AgentName]:
-    """Return the agents that either succeeded or were skipped, in trace order."""
-    agents = []
+    """Return the agents that succeeded, failed or were skipped, in pipeline order."""
+    ended = []
     for event in events:
-        finished = event.type == EventType.ATTEMPT_SUCCEEDED
-        if finished or event.type == EventType.AGENT_SKIPPED:
-            if event.agent is not None:
-                agents.append(event.agent)
+        if event.type in [
+            EventType.ATTEMPT_SUCCEEDED,
+            EventType.ATTEMPT_FAILED,
+            EventType.AGENT_SKIPPED,
+        ]:
+            ended.append(event.agent)
+    agents = []
+    for agent in ALL_AGENTS:
+        if agent in ended:
+            agents.append(agent)
     return agents
 
 
@@ -147,23 +148,48 @@ def _llm_calls_with_tokens(events: list[CaseEvent]) -> int:
 
 
 def _expected_llm_calls(scenario: Scenario) -> int:
-    """Every agent calls the model once, except on an unusable application (none)."""
+    """Count the model calls that succeed in a scenario.
+
+    Every agent calls the model once, except on an unusable application (none),
+    and except when a fault plan makes an agent fail on every attempt: then only
+    the agents before it succeed.
+    """
     if scenario.expected.processability == "NONE":
         return 0
+    plan = scenario.fault_plan
+    if plan is not None and plan.timeouts >= make_settings().max_attempts:
+        return ALL_AGENTS.index(plan.agent)
     return 4
+
+
+def _scenario(scenario_id: str) -> Scenario:
+    """Return one scenario from the catalogue."""
+    for scenario in load_scenarios():
+        if scenario.scenario_id == scenario_id:
+            return scenario
+    raise AssertionError(f"no scenario {scenario_id}")
+
+
+def _risk_scoring_deployments(events: list[CaseEvent]) -> list[str | None]:
+    """Return the deployment each risk scoring attempt called, in order."""
+    deployments = []
+    for row in trace_rows(events):
+        if row.agent == AgentName.RISK_SCORING:
+            deployments.append(row.deployment)
+    return deployments
 
 
 # ---------- the decision ----------
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(True), ids=_scenario_id)
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
 def test_scenario_reaches_its_expected_outcome(tmp_path, scenario):
     record, _ = _submit(tmp_path, scenario)
 
     assert record.outcome == scenario.expected.outcome
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(True), ids=_scenario_id)
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
 def test_scenario_decision_gives_the_expected_reason_codes(tmp_path, scenario):
     record, _ = _submit(tmp_path, scenario)
 
@@ -172,7 +198,7 @@ def test_scenario_decision_gives_the_expected_reason_codes(tmp_path, scenario):
     )
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
 def test_scenario_intake_finds_the_expected_processability(tmp_path, scenario):
     record, _ = _submit(tmp_path, scenario)
 
@@ -181,14 +207,14 @@ def test_scenario_intake_finds_the_expected_processability(tmp_path, scenario):
     )
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(True), ids=_scenario_id)
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
 def test_scenario_risk_score_matches_the_hand_worked_score(tmp_path, scenario):
     record, _ = _submit(tmp_path, scenario)
 
     assert _score(record) == scenario.expected.score
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
 def test_scenario_fires_the_expected_gates(tmp_path, scenario):
     record, _ = _submit(tmp_path, scenario)
 
@@ -207,21 +233,21 @@ def test_scenario_approve_or_deny_cites_only_verified_evidence(tmp_path, scenari
 # ---------- the trace ----------
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
-def test_scenario_trace_shows_every_agent_as_run_or_skipped(tmp_path, scenario):
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
+def test_scenario_trace_shows_every_agent_as_run_failed_or_skipped(tmp_path, scenario):
     _, events = _submit(tmp_path, scenario)
 
     assert _agents_accounted_for(events) == ALL_AGENTS
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
 def test_scenario_trace_ends_with_the_decision(tmp_path, scenario):
     _, events = _submit(tmp_path, scenario)
 
     assert events[-1].type == EventType.CASE_DECIDED
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
 def test_scenario_every_attempt_records_what_it_received_and_produced(
     tmp_path, scenario
 ):
@@ -230,15 +256,45 @@ def test_scenario_every_attempt_records_what_it_received_and_produced(
     assert _attempts_missing_a_part(events) == []
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
-def test_scenario_every_attempt_finished_or_was_skipped(tmp_path, scenario):
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
+def test_scenario_no_attempt_is_left_unfinished(tmp_path, scenario):
     _, events = _submit(tmp_path, scenario)
 
-    assert set(_row_statuses(events)) <= {"succeeded", "skipped"}
+    assert "unfinished" not in _row_statuses(events)
 
 
-@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+@pytest.mark.parametrize("scenario", _scenario_params(), ids=_scenario_id)
 def test_scenario_every_llm_call_records_its_tokens(tmp_path, scenario):
     _, events = _submit(tmp_path, scenario)
 
     assert _llm_calls_with_tokens(events) == _expected_llm_calls(scenario)
+
+
+# ---------- the failure scenarios ----------
+
+
+def test_scn07_risk_scoring_recovers_on_its_third_attempt(tmp_path):
+    record, _ = _submit(tmp_path, _scenario("SCN-07"))
+
+    assert record.final_state["escalation"] == {}
+
+
+def test_scn07_third_risk_scoring_attempt_runs_on_the_fallback_model(tmp_path):
+    _, events = _submit(tmp_path, _scenario("SCN-07"))
+
+    assert _risk_scoring_deployments(events) == [
+        "claude-sonnet-5",
+        "claude-sonnet-5",
+        "claude-opus-5",
+    ]
+
+
+def test_scn08_escalation_names_risk_scoring_after_three_timeouts(tmp_path):
+    record, _ = _submit(tmp_path, _scenario("SCN-08"))
+
+    assert record.final_state["escalation"] == {
+        "reason_code": "PIPELINE_FAILURE",
+        "failed_agent": "risk_scoring",
+        "error_type": "timeout",
+        "attempts": 3,
+    }

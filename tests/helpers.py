@@ -17,7 +17,7 @@ from src.orchestration.context import RunContext
 from src.rules.intake_rules import run_intake_rules
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.schemas.application import NormalizedApplication
-from src.schemas.case import CaseRecord, CaseStatus
+from src.schemas.case import CaseRecord, CaseStatus, Escalation
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -301,6 +301,22 @@ def make_succeeded_event(
     )
 
 
+def make_failure_escalation(
+    agent: AgentName = AgentName.RISK_SCORING,
+    reason_code: ReasonCode = ReasonCode.PIPELINE_FAILURE,
+) -> Escalation:
+    """Return the escalation the error handler writes after an agent's 3 timeouts."""
+    error_type = "timeout"
+    if reason_code == ReasonCode.MODEL_REFUSAL:
+        error_type = "refusal"
+    return Escalation(
+        reason_code=reason_code,
+        failed_agent=agent,
+        error_type=error_type,
+        attempts=3,
+    )
+
+
 def make_settings(**changes) -> Settings:
     """Return settings with fixed values that no env file or variable can change.
 
@@ -327,6 +343,12 @@ def make_settings(**changes) -> Settings:
         "us_data_zone": False,
         "us_data_zone_price_multiplier": 1.1,
         "max_budget_usd": 350.0,
+        # No waits between retries, so retry tests stay fast.
+        "max_attempts": 3,
+        "retry_initial_seconds": 0.0,
+        "retry_backoff_factor": 2.0,
+        "retry_max_seconds": 10.0,
+        "retry_jitter": False,
         "policy_path": POLICY_PATH,
         "synthetic_data_dir": SYNTHETIC_DIR,
         "langsmith_tracing": False,
@@ -413,6 +435,23 @@ def submit_scenario(
 def offline_llm(scenario_id: str = "SCN-01") -> FakeLLMClient:
     """Return a fake client with a scenario's offline answers."""
     return FakeLLMClient(load_offline_answers(SYNTHETIC_DIR, scenario_id))
+
+
+class FailingLLMClient:
+    """Wraps an LLM client; one agent's first calls raise the given errors, in order.
+
+    Once the errors are used up, that agent's calls are passed on like the others.
+    """
+
+    def __init__(self, inner, agent, errors):
+        self.inner = inner
+        self.agent = agent
+        self.errors = list(errors)
+
+    def complete(self, agent, deployment, effort, system, user, output_type):
+        if agent == self.agent and self.errors:
+            raise self.errors.pop(0)
+        return self.inner.complete(agent, deployment, effort, system, user, output_type)
 
 
 class ExplodingLLMClient:

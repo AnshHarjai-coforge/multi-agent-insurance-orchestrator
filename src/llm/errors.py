@@ -71,6 +71,18 @@ def is_retryable(error: BaseException) -> bool:
     """Tell whether a failed attempt should be tried again.
 
     Only a RetryableError counts. Anything else, including a bug in our own code,
-    would fail the same way again. LangGraph's RetryPolicy calls this in Phase 8.
+    would fail the same way again. LangGraph's RetryPolicy calls this after each
+    failed attempt (src/orchestration/failure.py).
     """
     return isinstance(error, RetryableError)
+
+
+def error_type_of(error: BaseException) -> str:
+    """Return the error_type the trace and the escalation record for a failure.
+
+    Our LLM errors carry their own type ("timeout", "refusal" ...). Any other
+    exception is a bug in our code, recorded as "unexpected".
+    """
+    if isinstance(error, RetryableError) or isinstance(error, NonRetryableError):
+        return error.error_type
+    return "unexpected"

@@ -15,7 +15,7 @@ from src.agents.enrichment import enrichment_agent
 from src.agents.intake import intake_agent
 from src.agents.recommendation import recommendation_agent
 from src.agents.risk_scoring import risk_scoring_agent
-from src.config import deployment_for
+from src.config import deployment_for_attempt
 from src.llm.client import LLMClient, LLMResult
 from src.llm.errors import NonRetryableError
 from src.llm.recording import RecordingLLMClient
@@ -32,8 +32,10 @@ from src.schemas.risk import RiskAssessment
 ESCALATE = "escalate"
 RECORD_DECISION = "record_decision"
 
-# The agents that never run when Intake finds the application unusable.
-AGENTS_AFTER_INTAKE = [
+# agents_after needs the pipeline's order to know which agents an escalation
+# skips; the graph's edges alone cannot be read back from a node.
+PIPELINE_ORDER = [
+    AgentName.INTAKE,
     AgentName.ENRICHMENT,
     AgentName.RISK_SCORING,
     AgentName.RECOMMENDATION,
@@ -128,9 +130,10 @@ def intake_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
     """Run Intake on the submitted application and fill the intake slot."""
     settings = runtime.context.settings
     policy = runtime.context.policy
-    # The fallback to the other model on the last attempt comes with the
-    # RetryPolicy in Phase 8; until then every attempt uses the primary model.
-    deployment = deployment_for(settings, settings.model_intake)
+    # The last of several attempts uses the other model (ADR-0005).
+    deployment = deployment_for_attempt(
+        settings, settings.model_intake, attempt_number(runtime)
+    )
     application_raw = state["application_raw"]
 
     def call_agent(llm: LLMClient) -> BaseModel:
@@ -148,7 +151,9 @@ def enrichment_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState
     """Run Enrichment on the application and Intake's result; fill its slot."""
     context = runtime.context
     settings = context.settings
-    deployment = deployment_for(settings, settings.model_enrichment)
+    deployment = deployment_for_attempt(
+        settings, settings.model_enrichment, attempt_number(runtime)
+    )
     application_raw = state["application_raw"]
     intake_slot = state["intake"]
 
@@ -178,7 +183,9 @@ def risk_scoring_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseSta
     """Run Risk scoring on the application, Intake's and Enrichment's results."""
     context = runtime.context
     settings = context.settings
-    deployment = deployment_for(settings, settings.model_risk_scoring)
+    deployment = deployment_for_attempt(
+        settings, settings.model_risk_scoring, attempt_number(runtime)
+    )
     application_raw = state["application_raw"]
     intake_slot = state["intake"]
     enrichment_slot = state["enrichment"]
@@ -213,7 +220,9 @@ def recommendation_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseS
     """Run Recommendation on the application and the three earlier results."""
     context = runtime.context
     settings = context.settings
-    deployment = deployment_for(settings, settings.model_recommendation)
+    deployment = deployment_for_attempt(
+        settings, settings.model_recommendation, attempt_number(runtime)
+    )
     application_raw = state["application_raw"]
     intake_slot = state["intake"]
     enrichment_slot = state["enrichment"]
@@ -249,19 +258,46 @@ def recommendation_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseS
 
 
 def escalate_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
-    """Send an unusable application to a human: record the skipped agents and why.
+    """Send a case to a human: record the agents that never ran, and why.
 
-    In Phase 6 only Intake NONE leads here, so the three later agents never ran
-    and the reason is INVALID_APPLICATION. Phase 8's error handler also routes
-    here after an agent fails.
+    Two paths lead here. After an agent failed for good, the error handler has
+    already written the escalation, so only the agents after the failed one are
+    skipped and the slot is left as it is. After Intake NONE, the three later
+    agents never ran and the reason is INVALID_APPLICATION.
     """
     recorder = runtime.context.recorder
-    for agent in AGENTS_AFTER_INTAKE:
+    if state["escalation"]:
+        escalation = Escalation.model_validate(state["escalation"])
+        if escalation.failed_agent is None:
+            raise ValueError("an escalation already written must name its agent")
+        for agent in agents_after(escalation.failed_agent):
+            recorder.agent_skipped(agent)
+        recorder.case_escalated(state["escalation"])
+        # The slot is already filled; returning it again would change nothing.
+        return {}
+    for agent in agents_after(AgentName.INTAKE):
         recorder.agent_skipped(agent)
-    escalation = Escalation(reason_code=ReasonCode.INVALID_APPLICATION)
+    escalation = Escalation(
+        reason_code=ReasonCode.INVALID_APPLICATION,
+        failed_agent=None,
+        error_type=None,
+        attempts=None,
+    )
     slot: dict[str, JsonValue] = escalation.model_dump(mode="json")
     recorder.case_escalated(slot)
     return {"escalation": slot}
+
+
+def agents_after(agent: AgentName) -> list[AgentName]:
+    """Return the agents that run after the given one, in pipeline order."""
+    later = []
+    found = False
+    for name in PIPELINE_ORDER:
+        if found:
+            later.append(name)
+        if name == agent:
+            found = True
+    return later
 
 
 def record_decision_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:

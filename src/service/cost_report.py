@@ -1,7 +1,8 @@
 """The cost and latency report (PRD M.4): plain functions that return table rows.
 
 Everything comes from the trace rows (the case store's attempt events), so the
-report and the trace always agree. Percentiles use the nearest-rank method: sort
+report and the trace always agree. Retries are measured per agent from its attempt
+rows. Percentiles use the nearest-rank method: sort
 the values and take the one at position ceil(p / 100 x count), which is always one
 of the measured values.
 """
@@ -80,7 +81,76 @@ def case_cost_row(case: CaseRecord, rows: list[TraceRow]) -> CaseCostRow:
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         cost_usd=cost_usd,
+        retries=retry_count(rows),
+        retry_overhead_ms=retry_overhead_ms(rows),
+        retry_cost_usd=retry_cost_usd(rows),
+        unknown_token_attempts=unknown_token_attempts(rows),
     )
+
+
+def attempts_by_agent(rows: list[TraceRow]) -> dict[AgentName, list[TraceRow]]:
+    """Return each agent's attempt rows in the order they ran, leaving out skips."""
+    attempts: dict[AgentName, list[TraceRow]] = {}
+    for row in rows:
+        if row.attempt is None:
+            continue
+        if row.agent not in attempts:
+            attempts[row.agent] = []
+        attempts[row.agent].append(row)
+    return attempts
+
+
+def retry_count(rows: list[TraceRow]) -> int:
+    """Count the attempts beyond each agent's first, over all the agents."""
+    retries = 0
+    attempts = attempts_by_agent(rows)
+    for agent in attempts:
+        retries = retries + len(attempts[agent]) - 1
+    return retries
+
+
+def retry_overhead_ms(rows: list[TraceRow]) -> int:
+    """Return the time retries added: each agent's first to last attempt start.
+
+    That span holds the failed attempts and the waits between them, which an
+    agent that succeeds at once never spends.
+    """
+    overhead_ms = 0
+    attempts = attempts_by_agent(rows)
+    for agent in attempts:
+        first = attempts[agent][0]
+        last = attempts[agent][-1]
+        gap = last.started_at - first.started_at
+        overhead_ms = overhead_ms + round(gap.total_seconds() * 1000)
+    return overhead_ms
+
+
+def retry_cost_usd(rows: list[TraceRow]) -> float:
+    """Add up the measured cost of each agent's attempts before its last one.
+
+    A timed-out attempt has no cost (its tokens are unknown), so it adds nothing.
+    """
+    cost_usd = 0.0
+    attempts = attempts_by_agent(rows)
+    for agent in attempts:
+        for row in attempts[agent][:-1]:
+            if row.cost_usd is not None:
+                cost_usd = cost_usd + row.cost_usd
+    return cost_usd
+
+
+def unknown_token_attempts(rows: list[TraceRow]) -> int:
+    """Count the timed-out attempts, whose tokens and so cost are unknown (R7).
+
+    Only a timeout leaves the tokens unknown: an attempt that failed before any
+    call (for example a contract error) cost nothing, and other failed calls
+    carry their tokens on the error.
+    """
+    count = 0
+    for row in rows:
+        if row.status == "failed" and row.error_type == "timeout":
+            count = count + 1
+    return count
 
 
 def agent_cost_rows(all_rows: list[list[TraceRow]]) -> list[AgentCostRow]:

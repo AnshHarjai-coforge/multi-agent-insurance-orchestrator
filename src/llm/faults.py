@@ -47,3 +47,32 @@ class FaultInjectingLLMClient:
                     "timeout", "simulated timeout (fault plan)", None, None
                 )
         return self.inner.complete(agent, deployment, effort, system, user, output_type)
+
+
+def parse_fault_flag(text: str) -> FaultPlan | None:
+    """Read a --fault flag: "risk_scoring:2" is a plan, "none" is no fault.
+
+    "risk_scoring:2" makes risk scoring's first 2 LLM calls time out; with 3 (the
+    number of attempts) every attempt fails.
+
+    Raises:
+        ValueError: the text is not AGENT:TIMEOUTS or "none", the agent is
+            unknown, or the count is not a whole number of 0 or more.
+    """
+    if text == "none":
+        return None
+    usage = "use AGENT:TIMEOUTS, for example risk_scoring:2, or none"
+    parts = text.split(":")
+    if len(parts) != 2:
+        raise ValueError(f"--fault {text}: {usage}")
+    agent_names = []
+    for agent in AgentName:
+        agent_names.append(agent.value)
+    if parts[0] not in agent_names:
+        raise ValueError(
+            f"--fault {text}: unknown agent; use one of {', '.join(agent_names)}"
+        )
+    # isdigit alone accepts digits such as "²" that int() then refuses.
+    if not parts[1].isascii() or not parts[1].isdigit():
+        raise ValueError(f"--fault {text}: the count must be 0 or more; {usage}")
+    return FaultPlan(agent=AgentName(parts[0]), timeouts=int(parts[1]))

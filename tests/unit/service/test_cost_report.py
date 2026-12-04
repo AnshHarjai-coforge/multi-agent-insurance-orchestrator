@@ -107,6 +107,39 @@ def _two_cases_rows():
     return [case_a, case_b]
 
 
+def _attempt(attempt, status, started_s, tokens, cost_usd, error_type=None):
+    """A risk scoring attempt started started_s after the fixed time, 1 s long."""
+    input_tokens = None
+    output_tokens = None
+    if tokens is not None:
+        input_tokens = tokens[0]
+        output_tokens = tokens[1]
+    return TraceRow(
+        agent=AgentName.RISK_SCORING,
+        attempt=attempt,
+        status=status,
+        started_at=FIXED_TIME + timedelta(seconds=started_s),
+        duration_ms=1_000,
+        deployment="claude-sonnet-5",
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cost_usd=cost_usd,
+        llm_duration_ms=None,
+        error_type=error_type,
+    )
+
+
+def _retried_case_rows():
+    """Intake once; risk scoring times out at 10 s, breaks the schema at 13 s
+    (billed $0.0022), then succeeds at 17 s ($0.03)."""
+    return [
+        _row(AgentName.INTAKE, 2_000, 1_800, 2_600, 90, 0.0061),
+        _attempt(1, "failed", 10, None, None, "timeout"),
+        _attempt(2, "failed", 13, [900, 40], 0.0022, "output_invalid"),
+        _attempt(3, "succeeded", 17, [4_400, 900], 0.03),
+    ]
+
+
 def _agent_row(rows, agent):
     """Return the report row of one agent."""
     for row in rows:
@@ -210,6 +243,45 @@ def test_case_cost_row_takes_the_outcome_from_the_case():
     row = case_cost_row(_case(), _one_case_rows())
 
     assert row.outcome == Outcome.APPROVE
+
+
+def test_case_cost_row_counts_the_attempts_beyond_each_agents_first():
+    row = case_cost_row(_case(), _retried_case_rows())
+
+    assert row.retries == 2
+
+
+def test_case_cost_row_retry_overhead_runs_from_first_to_last_attempt_start():
+    row = case_cost_row(_case(), _retried_case_rows())
+
+    assert row.retry_overhead_ms == 7_000
+
+
+def test_case_cost_row_retry_cost_adds_up_the_attempts_before_the_last():
+    row = case_cost_row(_case(), _retried_case_rows())
+
+    assert row.retry_cost_usd == pytest.approx(0.0022)
+
+
+def test_case_cost_row_counts_failed_attempts_with_unknown_tokens():
+    row = case_cost_row(_case(), _retried_case_rows())
+
+    assert row.unknown_token_attempts == 1
+
+
+def test_case_cost_row_failure_before_any_call_is_not_unknown_tokens():
+    # A contract error while re-reading an earlier slot never reached the model.
+    rows = [_attempt(1, "failed", 10, None, None, "contract")]
+
+    row = case_cost_row(_case(), rows)
+
+    assert row.unknown_token_attempts == 0
+
+
+def test_case_cost_row_without_retries_has_no_retry_overhead():
+    row = case_cost_row(_case(), _one_case_rows())
+
+    assert [row.retries, row.retry_overhead_ms, row.retry_cost_usd] == [0, 0, 0.0]
 
 
 # ---------- agent_cost_rows ----------

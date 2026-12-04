@@ -1,7 +1,7 @@
 """The rows of the cost and latency report (PRD M.4): per case, per agent, and totals.
 
-Only decided live cases are measured. Retries and the tokens of timed-out calls
-arrive with Phase 8, which adds retries; until then no decided case has either.
+Only decided live cases are measured. A timed-out call's tokens are unknown, so
+its cost is not included; the report counts such attempts instead (R7).
 """
 
 from pydantic import BaseModel
@@ -26,6 +26,16 @@ class CaseCostRow(BaseModel):
     input_tokens: int
     output_tokens: int
     cost_usd: float
+    # Attempts beyond each agent's first, added up over the agents.
+    retries: int
+    # For each agent that retried, the time from its first attempt's start to
+    # its last attempt's start: the failed attempts and the waits between them.
+    retry_overhead_ms: int
+    # The measured cost of each agent's attempts before its last one.
+    retry_cost_usd: float
+    # Timed-out attempts: their tokens are unknown, so their cost is not in
+    # cost_usd.
+    unknown_token_attempts: int
 
 
 class AgentCostRow(BaseModel):
