@@ -18,7 +18,7 @@ from src.config import Effort
 from src.evidence.source_store import SourceStore
 from src.evidence.validator import check_refs, evidence_status
 from src.llm.client import LLMClient
-from src.rules.policy import Bands, UnderwritingPolicy
+from src.rules.policy import Bands, HistoryRules, UnderwritingPolicy
 from src.rules.scoring import score_facts
 from src.schemas.common import AgentName, Fact
 from src.schemas.enrichment import EnrichmentResult
@@ -80,7 +80,7 @@ def risk_scoring_agent(
         deployment,
         effort,
         RISK_SCORING_SYSTEM_PROMPT,
-        build_user_prompt(intake, enrichment, assessment, policy.bands),
+        build_user_prompt(intake, enrichment, assessment, policy.bands, policy.history),
         RiskNarrative,
         documents,
     )
@@ -174,6 +174,7 @@ def build_user_prompt(
     enrichment: EnrichmentResult,
     assessment: RiskAssessment,
     bands: Bands,
+    history: HistoryRules,
 ) -> str:
     """Build the user message: statement, records, facts and how the score was built.
 
