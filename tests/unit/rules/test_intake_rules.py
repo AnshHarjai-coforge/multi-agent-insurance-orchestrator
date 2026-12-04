@@ -112,3 +112,31 @@ def test_missing_insurance_section_gives_no_prior_insurance_fact():
     result = run_intake_rules(raw, make_policy())
 
     assert "has_prior_insurance" not in fact_values(result)
+
+
+def test_missing_field_gives_no_fact():
+    raw = load_application_raw("APP-1004")
+    del raw["vehicle"]["annual_mileage"]
+
+    result = run_intake_rules(raw, make_policy())
+
+    assert "annual_mileage" not in fact_values(result)
+
+
+def test_unknown_lapse_gives_no_prior_insurance_fact():
+    # Scoring then lists it as a missing input, which sends the case to a human.
+    raw = load_application_raw("APP-1004")
+    raw["prior_insurance"]["lapse_days"] = None
+
+    result = run_intake_rules(raw, make_policy())
+
+    assert "has_prior_insurance" not in fact_values(result)
+
+
+def test_no_disclosures_section_gives_no_disclosure_facts():
+    raw = load_application_raw("APP-1004")
+    del raw["disclosures"]
+
+    result = run_intake_rules(raw, make_policy())
+
+    assert "disclosed_accidents_5y" not in fact_values(result)

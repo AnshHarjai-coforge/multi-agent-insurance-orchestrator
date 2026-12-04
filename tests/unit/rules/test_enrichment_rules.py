@@ -124,3 +124,23 @@ def test_registry_zip_without_a_territory_is_a_data_gap():
 
     assert result.data_gaps[0].source_type == SourceType.TERRITORY
     assert result.data_gaps[0].reason == "no record found for {'zip': '99999'}"
+
+
+def test_no_vin_means_no_vehicle_record():
+    application = make_normalized_application("APP-1004")
+    application.vehicle.vin = None
+
+    result = run_enrichment_rules(application, make_source_store(), make_policy())
+
+    assert "VEH-1HGCV1F37LA012345" not in result.source_snapshots
+
+
+def test_no_garaging_zip_and_no_vin_means_no_territory_record():
+    # Without a VIN there is no registry ZIP to look up instead.
+    application = make_normalized_application("APP-1004")
+    application.vehicle.garaging_zip = None
+    application.vehicle.vin = None
+
+    result = run_enrichment_rules(application, make_source_store(), make_policy())
+
+    assert "TER-43215" not in result.source_snapshots

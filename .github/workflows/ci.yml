@@ -11,6 +11,11 @@ jobs:
       # CI never calls the real model and never sends traces: no secrets are needed.
       LLM_MODE: fake
       LANGSMITH_TRACING: "false"
+    defaults:
+      run:
+        # "shell: bash" adds pipefail, so a failing script before "| tee" still fails
+        # the step; GitHub's default shell would only see tee's exit code.
+        shell: bash
     steps:
       - uses: actions/checkout@v7
 
@@ -21,4 +26,37 @@ jobs:
       # uv reads .python-version and installs that Python.
       - run: uv sync --locked
 
-      - run: uv run python scripts/check.py
+      # Format, lint, types, then the tests with the coverage floor (85% of src/).
+      # It also writes reports/junit.xml.
+      - name: Checks
+        run: uv run python scripts/check.py
+
+      # The pipeline smoke run: all 13 scenarios through the real script, on the
+      # recorded answers. run_batch.py exits with code 1 if a case stops before a
+      # decision.
+      - name: Smoke run of all 13 scenarios
+        run: |
+          mkdir -p reports
+          uv run python scripts/run_batch.py --scenarios all --llm fake | tee reports/smoke.txt
+
+      # Each smoke case's trace, as the table and as every event in full, named by
+      # scenario so SCN-01, SCN-02 and SCN-04 are easy to find (PRD S). Each line
+      # of smoke.txt starts with the scenario and the case ID.
+      - name: Save the smoke cases' traces
+        env:
+          # rich fits its table to this width when it writes to a file.
+          COLUMNS: "160"
+        run: |
+          mkdir -p reports/traces
+          grep '^SCN-' reports/smoke.txt | while read -r scenario case_id rest; do
+            uv run python scripts/show_trace.py "$case_id" > "reports/traces/$scenario.txt"
+            uv run python scripts/show_trace.py "$case_id" --json > "reports/traces/$scenario.json"
+          done
+
+      # Kept even when a step failed, so the test results show what broke.
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: reports/

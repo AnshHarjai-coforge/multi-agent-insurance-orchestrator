@@ -57,6 +57,18 @@ markers = [
     "live: calls the real Foundry deployment (costs money, opt-in only)",
 ]
 
+# Coverage is measured over src/ only: scripts/ are thin, and tests/ are the tests.
+[tool.coverage.run]
+source = ["src"]
+
+[tool.coverage.report]
+# The checks fail below this share of src/ lines run by the tests. The plan said
+# about 85%; the owner raised it to 98% once the missing tests were added.
+fail_under = 98
+# The report lists only the files with lines no test runs, and which lines.
+show_missing = true
+skip_covered = true
+
 [dependency-groups]
 dev = [
     "mypy>=2.4.1",

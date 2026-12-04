@@ -1,11 +1,14 @@
 from datetime import date
 
+import pytest
+
 from src.rules.validation import (
     date_of_birth_problem,
     decide_processability,
     find_issues,
     licensed_date_problem,
     mileage_problem,
+    negative_problem,
     state_problem,
     vin_problem,
     zip_problem,
@@ -33,6 +36,10 @@ def test_short_vin_is_a_problem():
 
 def test_vin_with_letter_o_is_a_problem():
     assert "letter O" in vin_problem("1HGCV1F37LA01234O")
+
+
+def test_vin_with_a_symbol_is_a_problem():
+    assert "only hold letters and digits" in vin_problem("1HGCV1F37LA01234-")
 
 
 def test_five_letter_zip_is_a_problem():
@@ -180,3 +187,31 @@ def test_injection_phrase_written_in_capitals_still_matches():
     issues = find_issues(raw, policy.intake)
 
     assert issues[0].issue_type == IssueType.SUSPICIOUS_CONTENT
+
+
+def test_licensed_impossible_date_is_a_problem():
+    problem = licensed_date_problem("2010-02-30", SUBMITTED_ON)
+
+    assert problem == "2010-02-30 is not a real date"
+
+
+def test_negative_count_is_a_problem():
+    assert negative_problem(-1) == "-1 cannot be negative"
+
+
+# Each check skips a missing value: a missing field is reported once, as missing.
+MISSING_VALUE_CHECKS = {
+    "vin": lambda: vin_problem(None),
+    "zip": lambda: zip_problem(None),
+    "state": lambda: state_problem(None),
+    "licensed date": lambda: licensed_date_problem(None, SUBMITTED_ON),
+    "mileage": lambda: mileage_problem(None, make_policy().intake),
+    "negative": lambda: negative_problem(None),
+}
+
+
+@pytest.mark.parametrize(
+    "check", list(MISSING_VALUE_CHECKS.values()), ids=list(MISSING_VALUE_CHECKS)
+)
+def test_field_check_on_a_missing_value_finds_no_problem(check):
+    assert check() is None
