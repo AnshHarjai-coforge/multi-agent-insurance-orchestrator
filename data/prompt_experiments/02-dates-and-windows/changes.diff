@@ -1,0 +1,93 @@
+diff --git a/src/agents/prompts.py b/src/agents/prompts.py
+index 08da616..ca4909b 100644
+--- a/src/agents/prompts.py
++++ b/src/agents/prompts.py
+@@ -144,6 +144,7 @@ do not recommend an outcome; another step does that.
+ 
+ - `<applicant_statement>`: the applicant's own words.
+ - `<source_records>`: each outside record found, as JSON, keyed by its record ID.
++- The submission date and the lookback window of each kind of event.
+ - The facts the system worked out, each with its ID, value and evidence pointers.
+ - The score, the band limits, the risk factors applied (with their points, the
+   facts they came from and their evidence), the knockout and refer rules that
+@@ -186,9 +187,10 @@ the factors listed.
+ **considerations**: things that matter for underwriting but that the rule table
+ does not score, for example an accident about to fall out of a lookback window,
+ use of the car to earn money, or a statement that plays down a recorded event. Do
+-not repeat what a factor already scores. For each one, write a one-sentence
+-`summary` and set `warrants_human_review` to true if a human should look at it
+-before any decision.
++not repeat what a factor already scores. An event older than its lookback window
++is left out of the score on purpose, by policy; it is not a scoring mistake. For
++each one, write a one-sentence `summary` and set `warrants_human_review` to true
++if a human should look at it before any decision.
+ 
+ Each consideration needs `evidence`: pointers to the fields that support it. A
+ pointer has a `source_id`, which is a record ID from `<source_records>` or the
+diff --git a/src/agents/risk_scoring.py b/src/agents/risk_scoring.py
+index 1055c0b..fb63e15 100644
+--- a/src/agents/risk_scoring.py
++++ b/src/agents/risk_scoring.py
+@@ -18,7 +18,7 @@ from src.config import Effort
+ from src.evidence.source_store import SourceStore
+ from src.evidence.validator import check_refs, evidence_status
+ from src.llm.client import LLMClient
+-from src.rules.policy import Bands, UnderwritingPolicy
++from src.rules.policy import Bands, HistoryRules, UnderwritingPolicy
+ from src.rules.scoring import score_facts
+ from src.schemas.common import AgentName, Fact
+ from src.schemas.enrichment import EnrichmentResult
+@@ -80,7 +80,7 @@ def risk_scoring_agent(
+         deployment,
+         effort,
+         RISK_SCORING_SYSTEM_PROMPT,
+-        build_user_prompt(intake, enrichment, assessment, policy.bands),
++        build_user_prompt(intake, enrichment, assessment, policy.bands, policy.history),
+         RiskNarrative,
+         documents,
+     )
+@@ -169,11 +169,33 @@ def score_lines(assessment: RiskAssessment, bands: Bands) -> list[str]:
+     return lines
+ 
+ 
++def window_lines(intake: IntakeResult, history: HistoryRules) -> list[str]:
++    """Give the submission date and how far back each kind of event is counted.
++
++    Without them the model cannot tell an event the rules left out on purpose
++    (older than its window) from one they missed, and it guessed (Phase 7).
++    """
++    submitted = "unknown"
++    if intake.application is not None:
++        submitted = intake.application.submitted_at.date().isoformat()
++    return [
++        f"The application was submitted on {submitted}. Events count only inside "
++        "their lookback window, counted back from that date: "
++        f"minor violations {history.minor_violation_months} months, "
++        f"major violations {history.major_violation_months} months, "
++        f"DUIs {history.dui_months} months, "
++        f"at-fault accidents {history.at_fault_accident_months} months, "
++        f"other paid claims {history.other_claim_months} months. "
++        "An older event is left out of the score on purpose, by policy."
++    ]
++
++
+ def build_user_prompt(
+     intake: IntakeResult,
+     enrichment: EnrichmentResult,
+     assessment: RiskAssessment,
+     bands: Bands,
++    history: HistoryRules,
+ ) -> str:
+     """Build the user message: statement, records, facts and how the score was built.
+ 
+@@ -186,7 +208,9 @@ def build_user_prompt(
+     # ensure_ascii=False keeps letters such as "é" as they are. The default writes
+     # "é", which the privacy layer would not recognise as part of a name.
+     records = json.dumps(enrichment.source_snapshots, indent=2, ensure_ascii=False)
+-    lines = ["Facts the system worked out (the inputs to scoring):"]
++    lines = window_lines(intake, history)
++    lines.append("")
++    lines.append("Facts the system worked out (the inputs to scoring):")
+     lines = lines + fact_lines(intake.facts + enrichment.record_facts)
+     lines.append("")
+     lines = lines + score_lines(assessment, bands)

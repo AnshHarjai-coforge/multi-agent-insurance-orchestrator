@@ -72,16 +72,13 @@ class Settings(BaseSettings):
     batch_concurrency: int = 2
 
     # Prices in USD per million tokens, one set per model, because each call is
-    # priced by the deployment that answered it. Cache writes are the 5-minute rate.
+    # priced by the deployment that answered it. Cache prices return with prompt
+    # caching (add-on A5).
     # Source: platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-01)
     opus_price_input_per_mtok: float = 5.00
     opus_price_output_per_mtok: float = 25.00
-    opus_price_cache_write_per_mtok: float = 6.25
-    opus_price_cache_read_per_mtok: float = 0.50
     sonnet_price_input_per_mtok: float = 2.00
     sonnet_price_output_per_mtok: float = 10.00
-    sonnet_price_cache_write_per_mtok: float = 2.50
-    sonnet_price_cache_read_per_mtok: float = 0.20
     # US Data Zone deployments are billed above the standard prices.
     us_data_zone: bool = False
     us_data_zone_price_multiplier: float = 1.1

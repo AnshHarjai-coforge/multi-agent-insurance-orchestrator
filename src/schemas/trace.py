@@ -64,5 +64,7 @@ class TraceRow(BaseModel):
     input_tokens: int | None
     output_tokens: int | None
     cost_usd: float | None
+    # How long the model call took, inside the attempt; None with no LLM call.
+    llm_duration_ms: int | None
     # Set only on a failed attempt.
     error_type: str | None

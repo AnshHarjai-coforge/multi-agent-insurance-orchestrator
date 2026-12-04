@@ -1,0 +1,53 @@
+diff --git a/src/agents/prompts.py b/src/agents/prompts.py
+index ca4909b..2f0cc2d 100644
+--- a/src/agents/prompts.py
++++ b/src/agents/prompts.py
+@@ -187,10 +187,17 @@ the factors listed.
+ **considerations**: things that matter for underwriting but that the rule table
+ does not score, for example an accident about to fall out of a lookback window,
+ use of the car to earn money, or a statement that plays down a recorded event. Do
+-not repeat what a factor already scores. An event older than its lookback window
+-is left out of the score on purpose, by policy; it is not a scoring mistake. For
+-each one, write a one-sentence `summary` and set `warrants_human_review` to true
+-if a human should look at it before any decision.
++not repeat what a factor, a knockout rule or a refer rule already covers. An event
++older than its lookback window is left out of the score on purpose, by policy; it
++is not a scoring mistake. For each one, write a one-sentence `summary` and set
++`warrants_human_review`.
++
++Set `warrants_human_review` to true only when a human's answer could change the
++outcome the score and rules point to: for example, a fact that, if confirmed,
++would move the score into another band, or would remove or add a knockout. Set it
++to false for a point that only adds weight to what the score and rules already
++say, such as more risk on a case that is already in the deny band or already
++knocked out, or less risk on a case that is already in the approve band.
+ 
+ Each consideration needs `evidence`: pointers to the fields that support it. A
+ pointer has a `source_id`, which is a record ID from `<source_records>` or the
+@@ -219,12 +226,20 @@ recommendation a human underwriter will read.
+ - DENY: decline cover.
+ - REFER: send the case to a human underwriter to decide.
+ 
+-You must choose from the allowed outcomes you are given. You may always choose
+-REFER instead of APPROVE or DENY when something you see warrants a human look,
+-for example a consideration marked for human review. Never choose an outcome that
+-is not allowed; the system replaces it with REFER. An APPROVE or DENY also needs
+-cited evidence that passes the system's checks, and at least one citation must be
+-the evidence of one of your key factors, or the system replaces it with REFER.
++You must choose from the allowed outcomes you are given. Never choose an outcome
++that is not allowed; the system replaces it with REFER.
++
++When APPROVE or DENY is allowed, choose REFER instead only if an open point, once
++a human settles it, could change the outcome. A point that only adds to the
++reasons for the outcome is not a reason to refer: for example, a doubt about the
++applicant's honesty, or a driver nobody has assessed, makes a DENY stronger, not
++weaker. Writing the cover differently, such as with another named driver, would
++be a new application, not a reason to refer this one. A consideration marked for
++human review is a reason to apply this test, not a reason to refer by itself.
++
++An APPROVE or DENY also needs cited evidence that passes the system's checks, and
++at least one citation must be the evidence of one of your key factors, or the
++system replaces it with REFER.
+ 
+ ## The input
+ 

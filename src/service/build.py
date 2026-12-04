@@ -60,13 +60,7 @@ def build_llm(settings: Settings, scenario_id: str | None) -> LLMClient:
         return FakeLLMClient(
             load_offline_answers(settings.synthetic_data_dir, scenario_id)
         )
-    return make_foundry_client(
-        settings.auth_mode,
-        settings.anthropic_foundry_resource,
-        settings.anthropic_foundry_api_key,
-        settings.llm_timeout_seconds,
-        settings.llm_max_tokens,
-    )
+    return make_foundry_client(settings)
 
 
 def utc_now() -> datetime:

@@ -287,7 +287,30 @@ def _prompt(application_id):
     """Build the risk scoring user prompt for an application."""
     _, intake, enrichment = _inputs(application_id)
     assessment = _rules_score(application_id)
-    return build_user_prompt(intake, enrichment, assessment, make_policy().bands)
+    policy = make_policy()
+    return build_user_prompt(
+        intake, enrichment, assessment, policy.bands, policy.history
+    )
+
+
+def test_risk_scoring_prompt_shows_the_submission_date():
+    # The lookback windows count back from this date, so the model needs it.
+    prompt = _prompt("APP-1004")
+
+    assert "submitted on 2026-11-02" in prompt
+
+
+def test_risk_scoring_prompt_shows_the_minimum_paid_claim():
+    # Claims at or below the minimum are left out of the score on purpose too.
+    prompt = _prompt("APP-1004")
+
+    assert "claims that paid $1,000 or less are not counted" in prompt
+
+
+def test_risk_scoring_prompt_shows_the_lookback_windows():
+    prompt = _prompt("APP-1004")
+
+    assert "minor violations 36 months" in prompt
 
 
 def test_risk_scoring_prompt_shows_the_score_and_band():

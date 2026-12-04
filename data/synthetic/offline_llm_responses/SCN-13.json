@@ -3,52 +3,86 @@
     "facts": [],
     "issues": [],
     "clarification_questions": [],
-    "summary": "The applicant keeps the car at home in Dublin and drives it to work downtown."
+    "summary": "The statement indicates the vehicle is garaged at the applicant's home in [CITY_1] and used for commuting to work downtown, consistent with the form's stated commute use, with no mention of incidents, additional drivers, or modifications."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "The driving record shows a valid license and no violations.",
+        "summary": "Clean MVR with valid license, no violations, suspensions, or DUIs supports lower risk.",
         "direction": "DECREASES_RISK",
         "materiality": "MEDIUM",
         "evidence": [
           {
-            "source_id": "MVR-OH-EF337160",
+            "source_id": "MVR-OH-[LICENSE_1]",
             "field_path": "/license_status",
             "quote": null
           },
           {
-            "source_id": "MVR-OH-EF337160",
+            "source_id": "MVR-OH-[LICENSE_1]",
             "field_path": "/violations",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The claims history has no claims.",
+        "summary": "Claims history shows no at-fault accidents and only one small not-at-fault glass claim.",
         "direction": "DECREASES_RISK",
-        "materiality": "MEDIUM",
+        "materiality": "LOW",
         "evidence": [
           {
             "source_id": "CLM-55902",
-            "field_path": "/claims",
+            "field_path": "/claims/0/fault",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-55902",
+            "field_path": "/claims/0/claim_type",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The registry ZIP 44105 is in a high-risk territory, while the stated garaging ZIP 43017 is low risk.",
+        "summary": "Vehicle has a top safety rating and a below-average theft index, both favorable.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/ncap_overall_rating",
+            "quote": null
+          },
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The vehicle's registered ZIP falls in a high-risk territory, which is worse than the applicant's stated garaging ZIP's low-risk territory.",
         "direction": "INCREASES_RISK",
         "materiality": "HIGH",
         "evidence": [
           {
-            "source_id": "TER-44105",
+            "source_id": "TER-[ZIP_2]",
             "field_path": "/risk_tier",
             "quote": null
           },
           {
-            "source_id": "TER-43017",
+            "source_id": "TER-[ZIP_1]",
             "field_path": "/risk_tier",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "High horsepower (291 hp) in an SUV could increase severity risk despite other favorable factors.",
+        "direction": "INCREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/engine_hp",
             "quote": null
           }
         ]
@@ -57,31 +91,31 @@
     "conflict_notes": [
       {
         "conflict_id": "CF-01",
-        "possible_explanations": "The applicant may have moved to Dublin without updating the registration, or the car may really be kept at the registered address in a higher-risk area.",
-        "what_to_verify": "Ask for proof of where the car is kept overnight, such as a utility bill at the Dublin address, and check the registration date."
+        "possible_explanations": "The applicant may have recently moved and not yet updated vehicle registration, or the registered address may be a prior owner's address, a dealer/lienholder address, or a mailing address rather than the actual garaging location; alternatively, the applicant could be intentionally misstating the garaging ZIP to obtain a lower territorial rate.",
+        "what_to_verify": "Confirm the applicant's actual garaging address via proof of residence (utility bill, lease, registration update) and verify whether the vehicle is truly kept overnight at the stated ZIP [ZIP_1] rather than the registered ZIP [ZIP_2]."
       }
     ],
     "gap_notes": []
   },
   "risk_scoring": {
-    "explanation": "The score is 18, in the approve band: the base of 20, plus 8 for a high-risk territory (RF-02), minus 5 for the 5-star car (RF-01) and 5 for 60 months of continuous cover (RF-03). The territory scored is the one where the car is registered, not the lower-risk ZIP given on the form.",
+    "explanation": "The score starts at a base of 20 points and is adjusted by three matched risk factors: RF-01 (R-SAFETY-5-STAR) subtracts 5 points because the vehicle carries a 5-star overall NCAP crash-test rating (R-010); RF-02 (R-TERRITORY-HIGH) adds 8 points because the territory tied to the vehicle's registered ZIP is rated HIGH risk (R-012); and RF-03 (R-CONTINUOUS-COVERAGE) subtracts 5 points because the applicant has had 60 months of continuous prior coverage (F-008), which exceeds the 36-month threshold. 20 - 5 + 8 - 5 = 18, which falls within the APPROVE band (0-39). No knockout or refer rules were triggered, and no scoring inputs are missing.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "The car has a 5-star crash-test rating."
+        "comment": "The vehicle record shows a 5-star overall NCAP crash-test rating, which earns a 5-point safety discount."
       },
       {
         "factor_id": "RF-02",
-        "comment": "The registry ZIP is in a high-risk territory."
+        "comment": "The territory record tied to the vehicle's registered ZIP shows a HIGH risk tier, adding 8 points."
       },
       {
         "factor_id": "RF-03",
-        "comment": "The applicant has been insured without a break for 60 months."
+        "comment": "The application reports 60 months of continuous prior coverage, more than the 36-month threshold for the discount, earning a 5-point reduction."
       }
     ],
     "considerations": [
       {
-        "summary": "The car is registered in a high-risk ZIP but said to be kept in a low-risk one, which can be a sign of rate evasion.",
+        "summary": "The HIGH-risk territory factor (RF-02) is based on the vehicle's registered ZIP, while the application's disclosed garaging ZIP (F-007) sits in a different, LOW-risk territory, so an underwriter may want to confirm which ZIP actually reflects where the car is kept.",
         "evidence": [
           {
             "source_id": "APP-1013",
@@ -89,49 +123,97 @@
             "quote": null
           },
           {
-            "source_id": "VEH-5XYP6DHC2NG264017",
+            "source_id": "VEH-[VIN_1]",
             "field_path": "/registered_zip",
             "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/risk_tier",
+            "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_2]",
+            "field_path": "/risk_tier",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1013",
+            "field_path": "/applicant_statement",
+            "quote": "I keep the car at my house in [CITY_1] and drive it to work downtown."
           }
         ],
-        "warrants_human_review": true
+        "warrants_human_review": false
       }
     ]
   },
   "recommendation": {
     "proposed_outcome": "REFER",
-    "rationale": "Gate G3 allows only REFER: the car is said to be kept in ZIP 43017, a low-risk territory, but is registered in ZIP 44105, a high-risk one (conflict CF-01, FN-03, CN-01). The registry territory is the one scored (RF-02).",
+    "rationale": "Only REFER is allowed: gate G3 (MATERIAL_CONFLICT) fired on the unresolved HIGH conflict CF-01, a garaging ZIP mismatch between the stated ZIP [ZIP_1] and the registered ZIP [ZIP_2]. This conflict is material to rating: FN-04 and CN-01 show the territory factor RF-02 (+8, HIGH-risk territory from R-012) rests on the registered ZIP, while the stated garaging ZIP sits in a LOW-risk territory, so resolution would change the score and premium basis. The rest of the file is favorable \\u2014 FN-01 (clean MVR, valid license), FN-02 (no at-fault claims), FN-03 (5-star safety, low theft index) and RF-03 (60 months continuous coverage) \\u2014 with only FN-05 (291 hp) as a minor severity concern, and the score of 18 falls in the APPROVE band, but the territorial basis cannot be confirmed without a human.",
     "key_factors": [
+      "FN-04",
+      "CN-01",
       "RF-02",
-      "FN-03",
-      "CN-01"
+      "FN-01",
+      "FN-03"
     ],
     "cited_evidence": [
+      {
+        "source_id": "TER-[ZIP_2]",
+        "field_path": "/risk_tier",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
+        "field_path": "/risk_tier",
+        "quote": null
+      },
       {
         "source_id": "APP-1013",
         "field_path": "/vehicle/garaging_zip",
         "quote": null
       },
       {
-        "source_id": "VEH-5XYP6DHC2NG264017",
+        "source_id": "VEH-[VIN_1]",
         "field_path": "/registered_zip",
         "quote": null
       },
       {
-        "source_id": "TER-44105",
-        "field_path": "/risk_tier",
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/license_status",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/violations",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-[VIN_1]",
+        "field_path": "/ncap_overall_rating",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-[VIN_1]",
+        "field_path": "/theft_index",
         "quote": null
       }
     ],
     "unresolved_issues": [
-      "Conflict CF-01: the garaging ZIP and the registry ZIP differ."
+      "CF-01: The vehicle's stated garaging ZIP [ZIP_1] conflicts with the registered ZIP [ZIP_2]; which ZIP reflects the actual overnight garaging location is undetermined.",
+      "Whether the correct territory tier is HIGH (registered ZIP) or LOW (stated ZIP), which affects RF-02 and the final score."
     ],
     "limitations": [
-      "The score and rules are illustrative, not actuarial."
+      "The score of 18 assumes the HIGH-risk territory from the registered ZIP [ZIP_2]; if the stated ZIP [ZIP_1] is correct, RF-02 (+8) would not apply and the score would be lower.",
+      "No proof of residence or garaging documentation was available in the record set.",
+      "No assessment of any additional household drivers was in scope."
     ],
     "reviewer_checklist": [
-      "Ask for proof of where the car is kept overnight.",
-      "Check whether the registration has been updated."
+      "Obtain proof of residence (utility bill, lease, or updated registration) showing where the Kia Telluride is kept overnight.",
+      "Confirm whether ZIP [ZIP_2] is a prior owner, dealer, lienholder, or mailing address rather than the garaging location.",
+      "Re-rate the territory factor RF-02 once the correct garaging ZIP is established and recompute the score.",
+      "Ask the applicant to explain the discrepancy between the stated garaging ZIP [ZIP_1] and the registered ZIP [ZIP_2], and check for any misrepresentation.",
+      "Confirm the clean MVR (FN-01) and claims history (FN-02) are current as of the decision date."
     ]
   }
 }

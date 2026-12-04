@@ -3,74 +3,120 @@
     "facts": [],
     "issues": [],
     "clarification_questions": [],
-    "summary": "The applicant is a college student who drives to campus daily. The statement mentions a few tickets and one accident last year, and says they are listed on the form."
+    "summary": "The applicant describes using the vehicle to commute to campus as a college student and states that the tickets and the one accident mentioned occurred last year, which are reflected in the form's disclosures."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "The driving record shows three violations since 2024, including reckless operation (M84), a major violation.",
+        "summary": "The MVR shows a reckless operation conviction, a major violation, contradicting the applicant's characterization of 'a few tickets' as minor.",
         "direction": "INCREASES_RISK",
         "materiality": "HIGH",
         "evidence": [
           {
-            "source_id": "MVR-OH-TB774520",
-            "field_path": "/violations/0/acd_code",
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations/2/description",
             "quote": null
           },
           {
-            "source_id": "MVR-OH-TB774520",
-            "field_path": "/violations/1/acd_code",
-            "quote": null
-          },
-          {
-            "source_id": "MVR-OH-TB774520",
-            "field_path": "/violations/2/acd_code",
-            "quote": null
+            "source_id": "APP-1002",
+            "field_path": "/applicant_statement",
+            "quote": "I got a few tickets and had one accident last year, all listed above."
           }
         ]
       },
       {
-        "summary": "The claims history shows an at-fault collision on 2025-06-28 that paid $9,200.",
+        "summary": "The applicant has three violations and one at-fault collision claim within the last two years, indicating an active pattern of risky driving.",
         "direction": "INCREASES_RISK",
         "materiality": "HIGH",
         "evidence": [
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations",
+            "quote": null
+          },
           {
             "source_id": "CLM-20417",
             "field_path": "/claims/0/fault",
             "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The insured vehicle is a high-horsepower 2019 Chevrolet Camaro SS (455 hp), a performance vehicle associated with elevated accident severity.",
+        "direction": "INCREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/engine_hp",
+            "quote": null
           },
           {
-            "source_id": "CLM-20417",
-            "field_path": "/claims/0/amount_paid",
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/trim",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The vehicle has a 455 hp engine and a very high theft index.",
+        "summary": "The vehicle has a theft index of 310, far above the average of 100, indicating significantly elevated theft risk.",
         "direction": "INCREASES_RISK",
-        "materiality": "MEDIUM",
+        "materiality": "HIGH",
         "evidence": [
           {
-            "source_id": "VEH-1G1FH1R75K0118842",
-            "field_path": "/engine_hp",
-            "quote": null
-          },
-          {
-            "source_id": "VEH-1G1FH1R75K0118842",
+            "source_id": "VEH-[VIN_1]",
             "field_path": "/theft_index",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The car is garaged in a high-risk territory.",
+        "summary": "The garaging territory has a relativity of 1.34 and is rated HIGH risk tier, well above the state average.",
         "direction": "INCREASES_RISK",
         "materiality": "MEDIUM",
         "evidence": [
           {
-            "source_id": "TER-44105",
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/relativity",
+            "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_1]",
             "field_path": "/risk_tier",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The vehicle has a top safety rating of 5 stars, which may reduce injury severity in a crash.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/ncap_overall_rating",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The applicant has no DUI history and a valid, non-suspended license, consistent with the application disclosures.",
+        "direction": "NEUTRAL",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/license_status",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/suspension_type",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1002",
+            "field_path": "/disclosures/dui_ever",
             "quote": null
           }
         ]
@@ -80,54 +126,65 @@
     "gap_notes": []
   },
   "risk_scoring": {
-    "explanation": "The score is 90, in the deny band: the base of 20, plus 8 for a driver aged 21 (RF-01), 12 for two minor violations (RF-02), 20 for a major violation (RF-03), 12 for an at-fault accident (RF-04), 10 for a 455 hp engine (RF-05), 5 for a high theft index (RF-07) and 8 for a high-risk territory (RF-08), minus 5 for the 5-star rating (RF-06).",
+    "explanation": "The score starts from a base of 20 points and adds the points for each matched risk factor: RF-01 adds 8 for the driver being aged 21 to 24, RF-02 adds 12 for two minor violations within the 36-month lookback, RF-03 adds 20 for one major violation (reckless operation) within the 60-month lookback, RF-04 adds 12 for one at-fault accident within the 36-month lookback, RF-05 adds 10 for the vehicle being high-performance (455 hp), RF-06 subtracts 5 for the vehicle's 5-star crash-test rating, RF-07 adds 5 for the vehicle's high theft index (310), and RF-08 adds 8 for the garaging territory being high-risk. Summing 20 + 8 + 12 + 20 + 12 + 10 - 5 + 5 + 8 gives 90, which places the case in the DENY band (65 and above). No knockout or refer rules matched.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "The driver is 21 at submission."
+        "comment": "The driver's date of birth and the application submission date show the driver is 21, within the 21-to-24 age bracket."
       },
       {
         "factor_id": "RF-02",
-        "comment": "Speeding in 2024 and an unsafe lane change in 2025, both within 36 months."
+        "comment": "The MVR shows two minor violations (speeding in 2024 and unsafe lane change in 2025) within the 36-month lookback window."
       },
       {
         "factor_id": "RF-03",
-        "comment": "Reckless operation in October 2025 is a major violation."
+        "comment": "The MVR shows a reckless operation conviction in 2025, a major violation within the 60-month lookback window."
       },
       {
         "factor_id": "RF-04",
-        "comment": "An at-fault collision in June 2025 paid $9,200."
+        "comment": "The claims record shows one at-fault collision claim from 2025 within the 36-month lookback window."
       },
       {
         "factor_id": "RF-05",
-        "comment": "The engine is rated at 455 hp."
+        "comment": "The vehicle record shows the Camaro SS has a 455 hp engine, well above the 400 hp threshold for high performance."
       },
       {
         "factor_id": "RF-06",
-        "comment": "The car still has a 5-star crash-test rating."
+        "comment": "The vehicle record shows a 5-star overall NCAP crash-test rating, earning a point reduction."
       },
       {
         "factor_id": "RF-07",
-        "comment": "A theft index of 310 is about three times the average."
+        "comment": "The vehicle record shows a theft index of 310, above the 200 threshold for frequently stolen vehicles."
       },
       {
         "factor_id": "RF-08",
-        "comment": "The car is garaged in a high-risk territory."
+        "comment": "The territory record for the garaging ZIP shows a HIGH risk tier."
       }
     ],
     "considerations": [
       {
-        "summary": "The three violations all fall within the last two years, the most recent one month before the application, so the pattern is recent and continuing.",
+        "summary": "The applicant's statement calls the MVR-documented violations \"a few tickets,\" which understates that one of the three violations is a reckless operation conviction classified as a major violation, a discrepancy worth a human's attention even though it would not change the already-DENY outcome.",
         "evidence": [
           {
-            "source_id": "MVR-OH-TB774520",
-            "field_path": "/violations/0/violation_date",
-            "quote": null
+            "source_id": "APP-1002",
+            "field_path": "/applicant_statement",
+            "quote": "I got a few tickets and had one accident last year, all listed above."
           },
           {
-            "source_id": "MVR-OH-TB774520",
-            "field_path": "/violations/2/violation_date",
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations/2/description",
             "quote": null
+          }
+        ],
+        "warrants_human_review": true
+      },
+      {
+        "summary": "The applicant describes routine daily commuting to campus as a college student, with no indication of rideshare or commercial use, which is a mitigating context the rule table does not score but does not materially change a case already in the deny band.",
+        "evidence": [
+          {
+            "source_id": "APP-1002",
+            "field_path": "/applicant_statement",
+            "quote": "I'm a college student and drive to campus every day."
           }
         ],
         "warrants_human_review": false
@@ -136,30 +193,32 @@
   },
   "recommendation": {
     "proposed_outcome": "DENY",
-    "rationale": "No REFER gate fired and the score of 90 is in the deny band. The driver has two minor violations (RF-02) and a major one for reckless operation (RF-03) within two years, an at-fault collision that paid $9,200 (RF-04), and drives a 455 hp car (RF-05) with a high theft index, garaged in a high-risk territory. The applicant disclosed all of it honestly, and the pattern is recent (CN-01).",
+    "rationale": "No knockout or refer rules matched and no conflicts or data gaps are open, but the scored risk places this case firmly in the DENY band (90 vs. a 65 threshold). The score is driven by RF-03 (major violation, reckless operation, +20), RF-02 (two minor violations, +12), RF-04 (one at-fault accident, +12), RF-01 (driver aged 21-24, +8), RF-05 (455 hp performance vehicle, +10), RF-07 (high theft index, +5) and RF-08 (high-risk territory, +8), offset only slightly by RF-06 (5-star safety, -5). Findings FN-01 and FN-02 confirm an active recent pattern of risky driving, and FN-03, FN-04 and FN-05 confirm the vehicle and territory exposure. CN-01 (the applicant's description of a reckless operation conviction as 'a few tickets') only reinforces the denial and is flagged for a human's attention; CN-02 is mitigating context that does not move a case this far into the deny band. No open point could change the outcome, so REFER is not warranted.",
     "key_factors": [
-      "RF-02",
       "RF-03",
+      "RF-02",
       "RF-04",
       "RF-05",
+      "RF-07",
+      "RF-08",
       "FN-01",
       "FN-02",
-      "CN-01"
+      "FN-04"
     ],
     "cited_evidence": [
       {
-        "source_id": "MVR-OH-TB774520",
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/violations/2",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
         "field_path": "/violations/0",
         "quote": null
       },
       {
-        "source_id": "MVR-OH-TB774520",
+        "source_id": "MVR-OH-[LICENSE_1]",
         "field_path": "/violations/1",
-        "quote": null
-      },
-      {
-        "source_id": "MVR-OH-TB774520",
-        "field_path": "/violations/2",
         "quote": null
       },
       {
@@ -168,22 +227,51 @@
         "quote": null
       },
       {
-        "source_id": "VEH-1G1FH1R75K0118842",
+        "source_id": "VEH-[VIN_1]",
         "field_path": "/engine_hp",
         "quote": null
       },
       {
-        "source_id": "TER-44105",
+        "source_id": "VEH-[VIN_1]",
+        "field_path": "/theft_index",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
         "field_path": "/risk_tier",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/violations/2/description",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1002",
+        "field_path": "/applicant_statement",
+        "quote": "I got a few tickets and had one accident last year, all listed above."
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/violations",
+        "quote": null
+      },
+      {
+        "source_id": "CLM-20417",
+        "field_path": "/claims/0/fault",
         "quote": null
       }
     ],
     "unresolved_issues": [],
     "limitations": [
-      "The score and rules are illustrative, not actuarial."
+      "The scoring model does not credit unscored mitigating context such as CN-02 (routine student commuting with no commercial or rideshare use).",
+      "The recommendation relies on the MVR, claims, vehicle and territory records as retrieved; no independent verification beyond those records was performed."
     ],
     "reviewer_checklist": [
-      "Check that the reckless operation conviction on 2025-10-21 is final."
+      "Confirm the reckless operation conviction on MVR-OH-[LICENSE_1] (/violations/2) and its date within the 60-month lookback before issuing the declination.",
+      "Review CN-01: note for the file that the applicant's statement described the major violation as 'a few tickets' and decide whether a misrepresentation note is warranted.",
+      "Verify the at-fault determination on claim record CLM-20417 (/claims/0/fault).",
+      "Ensure the adverse action notice cites the correct reasons (driving record, at-fault accident, vehicle type and territory) in line with state requirements."
     ]
   }
 }

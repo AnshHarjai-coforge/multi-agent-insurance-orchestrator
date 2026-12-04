@@ -4,32 +4,95 @@
     "issues": [
       {
         "issue_type": "AMBIGUOUS",
-        "message": "The applicant will send the license number later but gives no date.",
-        "quote": "I'll send the number later",
-        "field_path": "/applicant/license_number"
+        "message": "The applicant states they could not locate their license number, leaving licensing details unverified.",
+        "quote": "couldn't find my license while filling this out",
+        "field_path": "/applicant/license_state"
       }
     ],
     "clarification_questions": [
-      "When will you send your driver's license number?"
+      "Can you provide your driver's license number for verification?"
     ],
-    "summary": "The applicant recently moved to Columbus for a new job and could not find their license while filling in the application."
+    "summary": "The statement indicates the applicant recently relocated to [CITY_1] for a new job and does not mention any accidents, violations, additional drivers, commercial use, or vehicle modifications; it only notes difficulty locating a license number to be provided later."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "The vehicle has a 4-star safety rating and an average theft index.",
-        "direction": "NEUTRAL",
+        "summary": "Vehicle has a below-average theft index of 95, slightly lowering theft-related risk.",
+        "direction": "DECREASES_RISK",
         "materiality": "LOW",
         "evidence": [
           {
-            "source_id": "VEH-3N1AB7APXGY254871",
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "Vehicle has a strong 4-star NCAP safety rating, suggesting lower injury severity risk.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
             "field_path": "/ncap_overall_rating",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "Garaging territory has an above-average relativity of 1.12 and a MEDIUM risk tier, indicating somewhat elevated expected losses for the area.",
+        "direction": "INCREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/relativity",
             "quote": null
           },
           {
-            "source_id": "VEH-3N1AB7APXGY254871",
-            "field_path": "/theft_index",
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/risk_tier",
             "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "Applicant disclosed no accidents or violations in the past 5 years and no suspensions or DUIs, but this cannot be verified without MVR and claims lookups.",
+        "direction": "NEUTRAL",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "APP-1003",
+            "field_path": "/disclosures/accidents_5y",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1003",
+            "field_path": "/disclosures/violations_5y",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1003",
+            "field_path": "/disclosures/license_suspended_ever",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1003",
+            "field_path": "/disclosures/dui_ever",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "Applicant could not provide a license number, citing a recent move and inability to locate it, which prevents verification of driving history.",
+        "direction": "INCREASES_RISK",
+        "materiality": "HIGH",
+        "evidence": [
+          {
+            "source_id": "APP-1003",
+            "field_path": "/applicant_statement",
+            "quote": "Just moved to [CITY_1] for a new job and couldn't find my license while filling this out. I'll send the number later."
           }
         ]
       }
@@ -38,60 +101,136 @@
     "gap_notes": [
       {
         "gap_id": "DG-01",
-        "impact": "Without the license number the driving record could not be checked, so violations and license status are unknown."
+        "impact": "Without the license number and state, the applicant's motor vehicle record cannot be pulled, so actual violations, suspensions, or DUI history cannot be confirmed or refuted."
       },
       {
         "gap_id": "DG-02",
-        "impact": "Without the license number and date of birth the claims history could not be checked, so past accidents and claims are unknown."
+        "impact": "Without the license number and date of birth, the applicant's claims history cannot be retrieved, so prior accidents or claims cannot be confirmed or refuted."
       }
     ]
   },
   "risk_scoring": {
-    "explanation": "The score is 23, in the approve band: the base of 20 plus 3 for a medium-risk territory (RF-01). It is incomplete: without the license number and date of birth, the driver's age and driving history could not be checked, so nine scoring inputs are missing and could hide risk points.",
+    "explanation": "The score starts from a base of 20 points and adds the only factor that applied, RF-01, which contributes +3 points for the garaging territory (TER-[ZIP_1]) being rated MEDIUM risk (relativity 1.12), bringing the total to 23 points, which falls within the APPROVE band (0 to 39). No other risk factors, knockouts, or refer rules matched, largely because several scoring inputs tied to driving history (at-fault accidents, violations, DUIs, license status) are missing from this application.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "The car is garaged in a medium-risk territory."
+        "comment": "The vehicle's garaging territory (ZIP [ZIP_1], Ohio) is rated MEDIUM risk with a relativity of 1.12, which triggered the +3 point territory factor."
       }
     ],
     "considerations": [
       {
-        "summary": "The applicant says they could not find their license and will send the number later, so the driving record and claims history are still unknown.",
+        "summary": "The applicant could not provide a driver's license number, so license status, license_suspended_administrative, license_suspended_for_driving, and driver_age inputs are all missing, meaning key eligibility and risk factors (e.g., suspension knockouts) could not be evaluated at all.",
         "evidence": [
           {
             "source_id": "APP-1003",
             "field_path": "/applicant_statement",
-            "quote": "couldn't find my license while filling this out"
+            "quote": "Just moved to [CITY_1] for a new job and couldn't find my license while filling this out. I'll send the number later."
           }
         ],
         "warrants_human_review": true
+      },
+      {
+        "summary": "Self-reported disclosures show zero accidents and zero violations in the past five years, but with no license number provided, these self-reported figures could not be cross-checked against an MVR or CLUE record, leaving at_fault_accidents, major_violations, minor_violations, dui_convictions, and other_paid_claims as missing/unverified scoring inputs.",
+        "evidence": [
+          {
+            "source_id": "APP-1003",
+            "field_path": "/disclosures/accidents_5y",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1003",
+            "field_path": "/disclosures/violations_5y",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1003",
+            "field_path": "/disclosures/dui_ever",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": true
+      },
+      {
+        "summary": "The applicant mentions a recent move to [CITY_1], which may affect garaging address stability and warrants confirmation that the registered ZIP on file still matches actual garaging location going forward.",
+        "evidence": [
+          {
+            "source_id": "APP-1003",
+            "field_path": "/applicant_statement",
+            "quote": "Just moved to [CITY_1] for a new job"
+          }
+        ],
+        "warrants_human_review": false
       }
     ]
   },
   "recommendation": {
     "proposed_outcome": "REFER",
-    "rationale": "Gates G1 and G4 allow only REFER: the license number and date of birth are missing, so the driving record and claims history could not be pulled and nine scoring inputs are missing. The score of 23 is therefore incomplete; the applicant says they will send the license number later (CN-01).",
+    "rationale": "Only REFER is allowed. Gate G1 CRITICAL_DATA_MISSING fired because /applicant/date_of_birth and /applicant/license_number are missing (intake issues I-001, I-002, with I-003 leaving licensing details ambiguous), and gate G4 INSUFFICIENT_EVIDENCE fired because neither the MVR (DG-01) nor the claims record (DG-02) could be pulled, leaving at_fault_accidents, driver_age, dui_convictions, license_status, suspension flags, major/minor violations and other_paid_claims unscored. FN-05 and CN-01 capture that the missing license number blocks verification of driving history and prevents suspension/DUI knockouts from even being evaluated, and CN-02 notes the clean self-reported disclosures in FN-04 could not be cross-checked. The nominal score of 23 (band APPROVE) driven only by RF-01 (medium-risk territory, FN-03) is therefore not a meaningful read of risk; favourable vehicle findings FN-01 and FN-02 do not offset the gaps. A human must obtain the license number and date of birth, run the MVR and claims lookups, and also confirm the garaging ZIP given the recent move (CN-03).",
     "key_factors": [
+      "FN-05",
+      "CN-01",
+      "CN-02",
+      "FN-04",
       "RF-01",
-      "CN-01"
+      "FN-03"
     ],
     "cited_evidence": [
       {
         "source_id": "APP-1003",
         "field_path": "/applicant_statement",
-        "quote": "couldn't find my license while filling this out"
+        "quote": "Just moved to [CITY_1] for a new job and couldn't find my license while filling this out. I'll send the number later."
+      },
+      {
+        "source_id": "APP-1003",
+        "field_path": "/disclosures/accidents_5y",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1003",
+        "field_path": "/disclosures/violations_5y",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1003",
+        "field_path": "/disclosures/license_suspended_ever",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1003",
+        "field_path": "/disclosures/dui_ever",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
+        "field_path": "/risk_tier",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
+        "field_path": "/relativity",
+        "quote": null
       }
     ],
     "unresolved_issues": [
-      "The license number and date of birth are missing.",
-      "No driving record or claims history was checked."
+      "Applicant's driver's license number is missing (I-002), so license state and status cannot be verified.",
+      "Applicant's date of birth is missing (I-001), so driver age cannot be determined.",
+      "MVR not obtained (DG-01): violations, suspensions and DUI history unconfirmed.",
+      "Claims/CLUE record not obtained (DG-02): prior accidents and paid claims unconfirmed.",
+      "Whether the garaging ZIP [ZIP_1] still reflects the actual garaging location after the applicant's move to [CITY_1] (CN-03)."
     ],
     "limitations": [
-      "The driver's age and driving history are unknown."
+      "No MVR or claims data was available, so the score reflects only territory and vehicle data.",
+      "Missing scoring inputs: at_fault_accidents, driver_age, dui_convictions, license_status, license_suspended_administrative, license_suspended_for_driving, major_violations, minor_violations, other_paid_claims.",
+      "Self-reported clean history (FN-04) is unverified and was not treated as confirmed.",
+      "Suspension and DUI knockout rules could not be evaluated at all (CN-01)."
     ],
     "reviewer_checklist": [
-      "Get the license number and date of birth from the applicant.",
-      "Pull the driving record and claims history, then re-run the case."
+      "Obtain the applicant's driver's license number and issuing state, and record the date of birth.",
+      "Order the MVR once the license number and state are available (DG-01).",
+      "Order the claims/CLUE report once the license number and date of birth are available (DG-02).",
+      "Compare MVR and claims results against the applicant's zero-accident, zero-violation, no-suspension, no-DUI disclosures (FN-04, CN-02).",
+      "Confirm the garaging address and ZIP [ZIP_1] after the move to [CITY_1] (CN-03).",
+      "Re-run scoring once the missing inputs are supplied before any approval decision."
     ]
   }
 }

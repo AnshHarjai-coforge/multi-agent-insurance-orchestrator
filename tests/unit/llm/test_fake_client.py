@@ -3,7 +3,7 @@ import json
 import pytest
 
 from src.llm.errors import RetryableError
-from src.llm.fake import FakeLLMClient, load_offline_answers
+from src.llm.fake import FakeLLMClient, load_offline_answers, write_offline_answers
 from src.schemas.common import AgentName
 from tests.helpers import SampleOutput
 
@@ -149,3 +149,15 @@ def test_load_offline_answers_missing_scenario_raises_file_not_found(tmp_path):
 
     with pytest.raises(FileNotFoundError):
         load_offline_answers(tmp_path, "SCN-99")
+
+
+# ---------- write_offline_answers ----------
+
+
+def test_write_offline_answers_can_be_read_back(tmp_path):
+    (tmp_path / "offline_llm_responses").mkdir()
+    answers = {AgentName.INTAKE: INTAKE_ANSWER, AgentName.RISK_SCORING: RISK_ANSWER}
+
+    write_offline_answers(tmp_path, "SCN-01", answers)
+
+    assert load_offline_answers(tmp_path, "SCN-01") == answers

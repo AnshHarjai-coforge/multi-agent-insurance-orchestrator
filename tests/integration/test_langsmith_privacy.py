@@ -162,7 +162,7 @@ class _FakeSDK:
 
 def _traced_foundry_call(client):
     """Make one Foundry call through a fake SDK with LangSmith tracing on."""
-    llm = FoundryLLMClient(_FakeSDK(), max_tokens=1000)
+    llm = FoundryLLMClient(_FakeSDK(), make_settings())
     with langsmith.tracing_context(enabled=True, client=client, project_name="test"):
         llm.complete(
             AgentName.INTAKE,
@@ -246,6 +246,19 @@ def test_traced_foundry_call_sends_its_token_usage(stand_in, hiding_client):
     _traced_foundry_call(hiding_client)
 
     assert '"total_tokens"' in _sent_text(stand_in, hiding_client)
+
+
+def test_traced_foundry_call_sends_its_input_cost(stand_in, hiding_client):
+    # R6: LangSmith cannot price our deployment names, so we send the cost.
+    _traced_foundry_call(hiding_client)
+
+    assert '"input_cost"' in _sent_text(stand_in, hiding_client)
+
+
+def test_traced_foundry_call_sends_its_output_cost(stand_in, hiding_client):
+    _traced_foundry_call(hiding_client)
+
+    assert '"output_cost"' in _sent_text(stand_in, hiding_client)
 
 
 def test_traced_foundry_call_sends_the_labelled_prompt(stand_in, hiding_client):

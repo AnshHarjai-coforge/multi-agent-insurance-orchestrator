@@ -13,8 +13,8 @@ from pydantic import JsonValue
 
 from src.config import Settings
 from src.llm.client import LLMResult
+from src.llm.cost import call_cost_usd
 from src.llm.errors import NonRetryableError, RetryableError
-from src.observability.cost import call_cost_usd
 from src.schemas.common import AgentName
 from src.schemas.trace import CaseEvent, EventType
 
@@ -114,6 +114,9 @@ class TraceRecorder:
             payload["llm_duration_ms"] = call.duration_ms
             payload["stop_reason"] = call.stop_reason
             payload["request_id"] = call.request_id
+            # The model's answer before Python's checks, still labelled (ADR-0006),
+            # so a live run can become the offline answers fake mode replays.
+            payload["llm_output"] = call.output.model_dump(mode="json")
         self.record(EventType.ATTEMPT_SUCCEEDED, agent, attempt, payload)
 
     def attempt_failed(

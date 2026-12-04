@@ -11,7 +11,7 @@ from pathlib import Path
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from src.schemas.application import RawApplication
-from src.schemas.scenario import ScenarioCatalogue
+from src.schemas.scenario import Scenario, ScenarioCatalogue
 from src.schemas.sources import ClaimsRecord, MvrRecord, TerritoryRecord, VehicleRecord
 
 # Each source file, and the shape every record in it must have.
@@ -161,13 +161,25 @@ def load_scenario_application(
     Raises:
         ValueError: no scenario has this ID.
     """
-    path = synthetic_data_dir / "scenarios.json"
-    catalogue = ScenarioCatalogue.model_validate_json(path.read_text())
-    for scenario in catalogue.scenarios:
+    scenario = load_scenario(synthetic_data_dir, scenario_id)
+    application_path = synthetic_data_dir / "applications" / scenario.application_file
+    application: dict[str, JsonValue] = json.loads(application_path.read_text())
+    return application
+
+
+def load_scenario(synthetic_data_dir: Path, scenario_id: str) -> Scenario:
+    """Return one scenario from the catalogue, with its expected result.
+
+    Raises:
+        ValueError: no scenario has this ID.
+    """
+    for scenario in load_catalogue(synthetic_data_dir).scenarios:
         if scenario.scenario_id == scenario_id:
-            application_path = (
-                synthetic_data_dir / "applications" / scenario.application_file
-            )
-            application: dict[str, JsonValue] = json.loads(application_path.read_text())
-            return application
+            return scenario
     raise ValueError(f"unknown scenario {scenario_id}")
+
+
+def load_catalogue(synthetic_data_dir: Path) -> ScenarioCatalogue:
+    """Return the whole scenario catalogue, data/synthetic/scenarios.json."""
+    path = synthetic_data_dir / "scenarios.json"
+    return ScenarioCatalogue.model_validate_json(path.read_text())

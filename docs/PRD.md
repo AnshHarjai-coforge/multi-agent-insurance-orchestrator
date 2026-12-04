@@ -557,7 +557,7 @@ A `[history]` section holds the lookback windows, the major and DUI violation co
 | `submit_case(payload, origin, scenario_id=None, fault_plan=None, listener=None) -> CaseRecord` | Create a case and run it synchronously; `listener` receives live events |
 | `get_case(case_id) -> CaseRecord` / `list_cases(status=None) -> list[CaseRecord]` | Read a case; `CaseRecord` is one row of the `cases` table |
 | `get_case_events(case_id, after_seq=0) -> list[CaseEvent]` | Timeline and polling-style reads |
-| `build_cost_report(case_ids)` | Cost and latency analysis: plain functions that return the report's table rows, with no report class |
+| `latest_live_cases(latest)`, then `case_cost_row`, `agent_cost_rows`, `cost_summary` (in `cost_report.py`) | Cost and latency analysis: plain functions that return the report's table rows, with no report class (Phase 7; replaces the planned `build_cost_report(case_ids)`) |
 
 ### J.2 Event payload (`case_events`)
 
@@ -719,7 +719,7 @@ The case records its `llm_mode` (foundry or fake), so fake runs can be left out 
 ### M.5 Project spending cap (decided 2026-12-01)
 
 - **Cap:** `max_budget_usd = 350.0`, a `Settings` field (and a line in `.env.example`). It is sized as if **every agent used Opus 5**, the most capable provisioned model, so it still holds if the eval moves agents back to Opus.
-- **Enforcement:** before each live case, the case service adds up the measured cost of every live LLM call recorded in the SQLite case store. If the total has reached the cap, it refuses to start the case with a clear error. Fake and replayed runs cost nothing and are not counted. A case that starts under the cap may finish slightly over it (one case at most, about $1 typically and $4.80 in the worst case).
+- **Enforcement:** before each live case, the case service adds up the measured cost of every live LLM call recorded in the SQLite case store. If the total has reached the cap, it refuses to start the case with a clear error. Fake and replayed runs cost nothing and are not counted. A case that starts under the cap may finish slightly over it (about $1 typically and $4.80 in the worst case per case). A batch runs several cases at once, and each passes the check before any of them records its cost, so the total can pass the cap by up to one case per case running (`--concurrency`, default 2; noted after the Phase 7 code review).
 - **Where it lives:** in `src/service/`, because only the service and orchestration layers may read the case store (P.3). The LLM gateway stays unaware of budgets.
 - **Planning estimate behind the number:**
   - about $0.40–0.45 per typical case (pessimistic ≈ $1)
@@ -819,8 +819,8 @@ sequenceDiagram
 | Unit: deterministic core | `tests/unit/rules/test_validation.py`, `test_normalization.py`, `test_intake_rules.py`, `test_record_facts.py`, `test_conflicts.py`, `test_enrichment_rules.py`, `test_scoring.py`, `test_decision_gates.py`, `test_policy_loading.py`, `test_deterministic_scenarios.py` | Every rule, gate, band edge, knockout and conflict type; every scenario's hand-computed result; every pointer Python builds passes the validator |
 | Unit: evidence | `tests/evidence/test_validator.py` (the JSON Pointer reader is tested here too), `test_source_store.py` | Valid ref; unknown source ID; unknown field path; value mismatch; quote not found; **record from another applicant**; **another application's ID**; one bad ref makes the claim UNVERIFIED |
 | Unit: agents (lab Part 2) | `tests/unit/agents/test_intake_agent.py`, `test_enrichment_agent.py`, `test_risk_scoring_agent.py`, `test_recommendation_agent.py`, `test_privacy.py`, `test_no_personal_data.py` | Hard-coded known inputs (`tests/fixtures/agent_io/…`) + `FakeLLMClient` scripted outputs; assertions on accepted, rejected and overridden behaviour; no prompt any agent sends, for any scenario, holds a personal value of its case |
-| Unit: LLM gateway | `tests/unit/llm/test_errors.py` (with `is_retryable`), `test_foundry_client.py` (with the error mapping), `test_fake_client.py` (with the offline answer loader), `test_fault_injection.py`, `test_recording_client.py` | Mapping, retryable classification, fault plans |
-| Unit: observability | `tests/unit/observability/test_recorder.py`, `test_cost.py`, `test_redaction.py` | Event ordering, cost math against hand-computed values, masking |
+| Unit: LLM gateway | `tests/unit/llm/test_errors.py` (with `is_retryable`), `test_foundry_client.py` (with the error mapping), `test_fake_client.py` (with the offline answer loader), `test_fault_injection.py`, `test_recording_client.py`, `test_cost.py` | Mapping, retryable classification, fault plans, cost math against hand-computed values |
+| Unit: observability | `tests/unit/observability/test_recorder.py`, `test_redaction.py` | Event ordering, masking |
 | Integration | `tests/integration/test_handoffs.py`, `test_state_ownership.py`, `test_routing.py`, `test_case_isolation.py` | Two-agent handoff, then full chain; each node writes only its own slot; write-once violations raise; routes for NONE, REFER and APPROVE; concurrent cases don't mix |
 | Failure | `tests/failure/test_retry_then_escalate.py` | Transient timeout recovers (`attempts == 3`, outcome unchanged, attempt 3 called the fallback deployment); refusal does not trigger the fallback; persistent timeout escalates (REFER, recommendation never called, no exception); refusal escalates after 1 attempt; malformed output retried; SDK retries disabled; **no path yields APPROVE or DENY with a missing upstream slot** |
 | E2E | `tests/e2e/test_scenarios.py` | All 13 scenarios through the compiled graph with the fake LLM loaded with outputs recorded from live runs: expected outcome, reason codes, evidence statuses, trace completeness (every agent attempt has received, produced, duration and tokens) |
@@ -854,6 +854,7 @@ multi-agent-insurance-orchestrator/
 │   ├── run_batch.py              # run many scenarios (cost/latency measurement)
 │   ├── show_trace.py             # print a case's trace as a table (or --json)
 │   ├── cost_report.py            # cost & latency tables for docs/cost-latency-analysis.md
+│   ├── save_offline_answers.py   # rebuild the offline answers from the latest live cases
 │   └── run_app.py                # start the Streamlit app (src/ui/app.py)
 │
 ├── src/                          # ALL code. Each sub-folder is a Python package with one job.
@@ -866,13 +867,14 @@ multi-agent-insurance-orchestrator/
 │   │                             #   policy · validation · normalization · facts · intake_rules · record_facts
 │   │                             #   · conflicts · enrichment_rules · scoring · decision_gates
 │   ├── evidence/                 # dataset (checks the synthetic data) · source_store · validator (with its JSON Pointer reader)
-│   ├── llm/                      # client (LLMClient interface + Foundry client) · fake · faults · recording · errors
+│   ├── llm/                      # client (LLMClient interface + Foundry client) · fake · faults · recording · errors · cost
 │   ├── agents/                   # intake · enrichment · risk_scoring · recommendation · privacy
 │   │                             #   · prompts (one system prompt variable per agent)
 │   ├── orchestration/            # state · context · nodes · failure · graph   (the ONLY LangGraph code)
-│   ├── observability/            # recorder · logging_setup · cost · redaction · langsmith_setup
+│   ├── observability/            # recorder · logging_setup · langsmith_setup
 │   ├── storage/                  # case_store (SQLite: cases + case_events)
 │   ├── service/                  # build.py (wires real components from Settings) · case_service.py (J.1)
+│   │                             #   · batch · cost_report · offline_answers (Phase 7)
 │   └── ui/                       # app.py · pages/ · components/  (Streamlit; talks only to src/service)
 │
 ├── data/
@@ -961,7 +963,7 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 | **4 Four standalone agents** (lab Part 2) | Each agent works in isolation | 4a intake → 4b enrichment → 4c risk scoring → 4d recommendation, each with prompt, LLM model, post-LLM checks; `scripts/run_agent.py --agent <name> --scenario …` | 2, 3 | Four agents + unit tests + golden agent-IO fixtures | Each agent's unit tests pass with the fake LLM; each runs live on SCN-01 and SCN-04 with sensible output | `tests/unit/agents/*` (screenshot 2) | L |
 | **5 Two-agent pipeline + tracing** (lab steps 3–4) | Prove handoff and trace before adding more | `orchestration/state.py` (the write-once reducer), `context.py`, `nodes.py` (intake, enrichment), `graph.py`, `observability/recorder.py`, `logging_setup.py`, `storage/case_store.py`, LangSmith setup, `scripts/run_case.py`, `scripts/show_trace.py` | 4a, 4b | intake → enrichment graph with a full local + LangSmith trace | The trace shows received, produced, duration and tokens per agent; enrichment receives a validated `IntakeResult` | `test_handoffs` (2-agent), `test_state_ownership`, recorder tests | M |
 | **6 Full four-agent pipeline** | Complete the workflow with routing | risk and recommendation nodes, `record_decision`, `escalate` (invalid-input path), conditional routing, `src/service/` (`build.py`, `case_service.py`) | 5, 4c, 4d | End-to-end graph; e2e with the fake LLM replaying recorded outputs | All 13 scenarios reach the expected outcome offline (failure scenarios pending Phase 8) | `test_routing`, `test_case_isolation`, `tests/e2e/*` | M |
-| **7 Live runs and cost/latency** (Parts 3–4) | Real traces and measured economics | `observability/cost.py`, `scripts/cost_report.py`, `scripts/run_batch.py`, saving live outputs for the fake LLM to replay, `docs/cost-latency-analysis.md` | 6 | Traces for SCN-01, SCN-02, SCN-04 (+ all others), cost tables, written conclusion | Measured per-agent and per-case cost and latency; conclusion against the M.4 criteria | Cost math tests; recorded outputs regenerated from live runs | M |
+| **7 Live runs and cost/latency** (Parts 3–4) | Real traces and measured economics | `llm/cost.py` (moved from `observability/` in Phase 7), `scripts/cost_report.py`, `scripts/run_batch.py`, saving live outputs for the fake LLM to replay, `docs/cost-latency-analysis.md` | 6 | Traces for SCN-01, SCN-02, SCN-04 (+ all others), cost tables, written conclusion | Measured per-agent and per-case cost and latency; conclusion against the M.4 criteria | Cost math tests; recorded outputs regenerated from live runs | M |
 | **8 Failure handling** (Part 5) | Retry, then escalate, with no crash and no silent answer | `RetryPolicy`, `is_retryable`, `error_handler` → escalate, fault plans in scenarios + a `--fault` flag on `scripts/run_case.py` | 6 | SCN-07 recovers; SCN-08 escalates, live and offline; terminal output captured | No exception escapes; REFER with `PIPELINE_FAILURE`; attempts visible in both traces | `tests/failure/*` | M |
 | **9 Streamlit app** | A usable, explanatory UI | Section L pages and components; listener-driven progress | 6 (8 for retry visuals) | Three pages | Each FR-1…FR-11 can be demonstrated; offline mode works without credentials | `tests/ui/test_streamlit_smoke.py` | L |
 | **10 CI hardening and submission pack** (Part 6) | A passing pipeline and a ready PDF | Coverage gate (≈85% of `src/`), JUnit + trace artifacts, `live.yml`, `docs/submission/checklist.md`, README demo guide | all | Green GitHub Actions run; screenshot checklist | All rubric rows in S have evidence | Whole suite | S |
@@ -1122,6 +1124,53 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
   - Live spend in the case store: $0.185. The deleted Phase 5 file's $0.046 is no longer counted by the cap; Azure Cost Management remains the backstop.
 - **Known limit:** `escalate` and `record_decision` do not go through `run_attempt`, so a malformed `recommendation` or `escalation` slot would raise a plain Pydantic error, not a contract error. Both slots are written one step earlier by our own nodes from validated models, so this cannot happen without a bug.
 
+**Phase 7 decisions (2026-12-04):**
+
+- **The cost of one call moved to `src/llm/cost.py`** (owner's decision). The gateway needs it to send each call's cost to LangSmith, and the gateway may not import `src/observability/`. The recorder already imported from `src/llm/`, so no import rule changed. A new `call_cost_parts_usd` returns the input and output cost apart, because LangSmith shows them apart; `call_cost_usd` adds the two.
+- **The gateway sends cost to LangSmith (R6):** `usage_metadata` now holds `input_cost`, `output_cost` and `total_cost` next to the token counts. `FoundryLLMClient` keeps the `Settings` for the prices, so `make_foundry_client` now takes `Settings` alone instead of five of its values.
+- **The four cache price fields are gone** from `Settings` and `.env.example`; they return with add-on A5.
+- **The model's answer is saved on each successful attempt** (`llm_output` in the `agent.attempt_succeeded` payload; J.2, M.2). It is the answer before Python's checks, still labelled by the privacy layer (ADR-0006).
+  - It lives in the event's JSON payload, so the `cases` and `case_events` tables did not change.
+  - Cases recorded before Phase 7 have no `llm_output`.
+- **Offline answers are recorded from live runs** (owner's decision), with `scripts/save_offline_answers.py --latest N` and `src/service/offline_answers.py`.
+  - For each scenario among the latest N decided live cases, the newest case that reached the scenario's expected outcome and reason codes, with nothing rejected by any agent, replaces `offline_llm_responses/<scenario>.json`.
+  - If no case qualifies, the file is kept and the reason is printed, so one off run cannot break the end-to-end tests.
+  - The saved answers keep their labels (owner's decision): replay works because the same inputs give the same prompt and the same labels, and the files hold no personal values. A prompt edit that moves the labels would show as a failing offline-answer test.
+  - `write_offline_answers` sits next to `load_offline_answers` in `src/llm/fake.py`, so the file format is in one place. `load_scenario` and `load_catalogue` were added to `src/evidence/dataset.py`.
+- **`scripts/run_batch.py`** (`--scenarios all | SCN-01,SCN-04`, `--repeat N`, `--concurrency`, `--llm`) calls `run_batch` in `src/service/batch.py`.
+  - The cases run on a thread pool of `BATCH_CONCURRENCY` threads (default 2), each one an ordinary `submit_case`, so the spending cap is checked before every live case.
+  - `--repeat` runs the whole list again (A, B, A, B), so repeats are spread over the batch.
+  - A case that stops does not stop the batch: its line says why, and the case stays RUNNING.
+- **`scripts/cost_report.py --latest N [--markdown]`** prints three tables from plain functions in `src/service/cost_report.py`: per case (`case_cost_row`), per agent (`agent_cost_rows`) and totals (`cost_summary`). The rows are `CaseCostRow`, `AgentCostRow` and `CostSummary` in `src/schemas/cost_report.py`.
+  - Only decided live cases are read (`latest_live_cases` in `case_service.py`).
+  - Everything comes from `trace_rows`, so the report always agrees with the trace. `TraceRow` gained `llm_duration_ms` for the LLM-versus-Python time split.
+  - Percentiles use the nearest-rank method.
+  - Retries, retry overhead and the tokens of timed-out calls are not in the report yet: nothing can retry until Phase 8, and an attempt that fails today stops its case, so no decided case has any of them.
+- **Live measurement (2026-12-04, owner-approved).** 25 live cases: all 13 scenarios once, then SCN-01, SCN-02 and SCN-04 four more times each, two at a time, with LangSmith on. No attempt failed. Results are in `docs/cost-latency-analysis.md`:
+  - Mean $0.0975 per case ($0.1016 over the 24 that called the model) and p95 $0.13. Wall-clock p95 50.3 s (mean 35.1 s). 199 cases per hour at 2 at a time. Python's own work is about 20 ms per case.
+  - Verdicts: not suitable for real-time (p95 under 10 s), suitable for near-real-time async (p95 under 3 min) and for overnight batch.
+  - Total spend of the two batches: $2.44.
+- **What the live runs showed beyond cost.** Opus chose REFER inside the allowed outcomes more often than the catalogue expects: SCN-02 in 2 of 5 runs, SCN-10 once, and SCN-08 (run without its fault plan), each time after Risk scoring marked a consideration for human review. On SCN-08 the reason was a misreading: Opus thought a 2022 speeding ticket should have been scored, though it is outside the 36-month window. 7 of the 25 runs had 8 rejected model items between them (a quote on a field that is not text, an invented `APPLICANT_STATEMENT` source, a citation with no field), each caught by the evidence check. The owner then chose to tighten the prompts (see the prompt changes below).
+- **Offline answers after the live run:** 9 files were replaced by recorded answers (SCN-01 to SCN-07, SCN-11 and SCN-12), and SCN-09's stays `{}`. SCN-08, SCN-10 and SCN-13 keep their hand-written files, because no run qualified. The whole suite passes on the recorded answers.
+- **Prompt changes after the live measurement (owner's decision, 2026-12-04).** One change per round, each measured on the same 18 live cases (SCN-01, SCN-02, SCN-04, SCN-07, SCN-10 and SCN-13, three times each). The logs, diffs and tables are in `data/prompt_experiments/`.
+  - First, the sentence "All applications and records are synthetic test data" was removed from the four system prompts (owner's decision). It would be false in production, and the runs should show how the model behaves on what it is told is real work. Round 1 (the baseline) used these prompts.
+  - **(c) Dates and windows:** the risk prompt now gives the submission date and each lookback window (`window_lines` in `src/agents/risk_scoring.py`; `build_user_prompt` takes `HistoryRules`). The system prompt says an event older than its window is left out on purpose. SCN-07 went from 2 of 3 to 3 of 3.
+  - **(a, b) When to refer:** the recommender chooses REFER over an allowed APPROVE or DENY only if an open point, once settled, could change the outcome, and Risk scoring marks `warrants_human_review` only for such points. Matched runs rose from 15 to 18 of 18, and review flags fell from 21 to 10. SCN-10 went from 1 of 3 to 3 of 3.
+  - **(d) Citation rules** in the enrichment and risk prompts: no rule, fact, factor, finding or conflict ID as a source; the statement is cited with the application ID and `/applicant_statement`; a `field_path` starts with `/`; quotes only on free text. In the recommendation prompt, a conflict is not a key factor. Rejected items fell from 5 to 1, but Risk scoring's output tokens rose by about 31%.
+  - **All 13 scenarios on the final prompts:** 12 of 13 matched, with 0 rejected items, $0.092 per case and p95 46.5 s. SCN-08 is approved as it should be without its Phase 8 fault plan.
+  - The offline answers were re-recorded from runs on the final prompts (12 files; SCN-09 stays `{}`; SCN-08 copies SCN-07's). The five rounds cost $8.76.
+- **The outcome report** (`scripts/outcome_report.py --latest N [--markdown]`, `scenario_outcome_rows` in `src/service/outcome_report.py`, `ScenarioOutcomeRow` in `src/schemas/outcome_report.py`) gives one row per scenario: the expected outcome, each run's outcome, the runs that matched the expected outcome and reason codes, the review flags, and the rejected items. It exists to compare prompt changes.
+- **Code review fixes (2026-12-04):**
+  - A batch case that fails with any error, not only our LLM errors (for example a bug or a locked database), now ends with a "stopped (unexpected …)" line, and the rest of the batch still runs and prints.
+  - The risk prompt also says that claims paying $1,000 or less (`min_claim_paid_usd`) are not counted, since that rule also leaves events out on purpose. It was not re-measured live: the line only states a rule the code already applies.
+  - `cost_summary` with no cases raises `ValueError`, as its docstring says.
+  - The outcome report's totals come from `outcome_totals` in `src/service/outcome_report.py`, not from the script. `ScenarioOutcomeRow.runs` is gone, because it is the length of `outcomes`.
+  - `FoundryLLMClient` takes only the SDK client and `Settings`, so the output limit has one source (`llm_max_tokens`).
+  - The tests share one `submit_scenario` helper in `tests/helpers.py`.
+  - The spending cap's wording (M.5, `check_spending_cap`, `run_batch.py`) says a batch can pass the cap by up to one case per case running at once. The offline-answer docstrings say each file comes from the newest case that met its expectation.
+  - `outcome_report.py` and `save_offline_answers.py` print a short message, not a traceback, for a case whose scenario is no longer in the catalogue.
+  - **Kept:** `cost_report.py` still works out "Python ms" as `agent_ms − llm_ms` when it prints. Storing it on `CaseCostRow` would add a field that can be worked out from two others, which "Keeping shapes small" forbids; the subtraction is display, not business logic.
+
 **Optional add-ons (only after the project is complete; each is standalone):**
 
 - **A1 Human review loop.**
@@ -1150,9 +1199,9 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | R1 | **This week's course material is not in the repo** (trace format, integration article, state article) | **Resolved: assume common best practice (your instruction).** **Trace:** one record per agent attempt with case ID, agent, attempt number, start and end time, duration, what it received, what it produced, input and output tokens, cost, status and error. This is the span-like shape tracing tools use. **Retry-then-escalate:** retry only temporary errors, a small fixed number of attempts with growing waits and random jitter, never retry errors that will fail the same way again, then hand the case to a human with the error and any partial results. **State:** a written decision record before any code |
 | R2 | `messages.parse` behaviour on `AnthropicFoundry` and its JSON-schema limits | **Decided in Phase 3:** `messages.create` + `output_config.format` + `model_validate_json`, so `stop_reason` is checked first (section Q, Phase 3 decisions). Verified in the live smoke test. LLM-facing models are kept simple |
 | R3 | LangGraph 1.2-only features (`error_handler`, `set_node_defaults`, `execution_info.node_attempt`) | Pin `langgraph>=1.2,<2` (latest seen: 1.2.24). Attempts are counted one way only: `node_attempt` if Phase 5 confirms it works, otherwise the recorder's own count, never both. **Resolved in Phase 5:** `node_attempt` works on 1.2.25 and is the only counter |
-| R4 | Opus 5 latency with adaptive thinking (default effort `high`) | Per-agent `effort` in settings (start: intake `low`, enrichment `low`, risk `medium`, recommendation `medium`); tuned with measurements in Phase 7. Thinking is not disabled (the SDK guidance warns of failure modes) |
+| R4 | Opus 5 latency with adaptive thinking (default effort `high`) | Per-agent `effort` in settings (start: intake `low`, enrichment `low`, risk `medium`, recommendation `medium`); tuned with measurements in Phase 7. Thinking is not disabled (the SDK guidance warns of failure modes). **Measured in Phase 7:** Risk scoring has the longest tail (p50 8.5 s, p95 19.9 s) and Recommendation the most time (mean 16.6 s); no effort change was measured, so the settings stay as they are |
 | R5 | Foundry quota (TPM/RPM) gives 429s in batch | Retry policy + `batch --concurrency` default 2; rate-limit headers are absent on Foundry, so monitor in Azure |
-| R6 | LangSmith may not price `claude-opus-5` or custom deployment names | We push explicit `input_cost` and `output_cost` from our pricing table |
+| R6 | LangSmith may not price `claude-opus-5` or custom deployment names | We push explicit `input_cost` and `output_cost` from our pricing table. **Done in Phase 7:** each traced model call carries `input_cost`, `output_cost` and `total_cost` in `usage_metadata` |
 | R7 | Timed-out attempts' token usage is unknowable | Reported as "unknown, not included" in the analysis |
 | R8 | Refusals: the SDK suggests a client-side fallback middleware for Opus 5 | Deliberately escalate instead (ADR-0003). The model fallback added in ADR-0005 covers only retryable errors, runs inside LangGraph's retry, and records the deployment on every attempt, so nothing switches silently |
 | R9 | Streamlit blocks the session during a run (~tens of seconds to minutes) | Live progress via the listener; the A3 worker is the upgrade path |
@@ -1176,7 +1225,7 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | Pipeline connects all four with the chosen state pattern (15) | `src/orchestration/*`, `src/service/` | Phases 5–6 | `test_handoffs`, `test_state_ownership`, e2e; screenshot 3: `state.py`, `nodes.py`, `graph.py` |
 | Tracing captures agent, I/O, duration, tokens per step (15) | `recorder.py`, gateway `@traceable`, `case_store.py` | Phase 5 (extended in 7–8) | Recorder tests + e2e trace-completeness assertion; screenshot 4: recorder code + LangSmith tree |
 | Traces legible for three applications (8) | `scripts/show_trace.py`, Case Detail trace tab, LangSmith | Phase 7 | Screenshot 5: SCN-01 (APPROVE), SCN-02 (DENY), SCN-04 (REFER) full traces |
-| Cost/latency analysis accurate with a justified conclusion (12) | `src/observability/cost.py`, `scripts/cost_report.py`, prices in `Settings` | Phase 7 | `test_cost.py`; screenshot 6: report tables + `docs/cost-latency-analysis.md` |
+| Cost/latency analysis accurate with a justified conclusion (12) | `src/llm/cost.py`, `scripts/cost_report.py`, prices in `Settings` | Phase 7 | `test_cost.py`; screenshot 6: report tables + `docs/cost-latency-analysis.md` |
 | Failure handled: retry, then escalate, no crash, no silent wrong answer (17) | `failure.py`, `faults.py`, `errors.py`, escalate and record_decision nodes | Phase 8 | `tests/failure/*`; screenshot 7: fault code, handler code, live terminal run of SCN-08 (+ SCN-07 recovery) |
 | Submitted and passing through the pipeline (10) | `.github/workflows/ci.yml` | Phases 0 → 10 | Screenshot 8: green Actions run (lint, types, tests, pipeline smoke with artifacts) |
 

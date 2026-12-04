@@ -10,6 +10,7 @@ LLM_CALL = {
     "input_tokens": 2_600,
     "output_tokens": 90,
     "cost_usd": 0.0061,
+    "llm_duration_ms": 1_800,
 }
 TIMEOUT = {
     "error_type": "timeout",
@@ -73,6 +74,12 @@ def test_trace_rows_success_has_succeeded_status():
     rows = trace_rows(_succeeded_attempt())
 
     assert rows[0].status == "succeeded"
+
+
+def test_trace_rows_success_takes_the_model_call_time_from_its_payload():
+    rows = trace_rows(_succeeded_attempt())
+
+    assert rows[0].llm_duration_ms == 1_800
 
 
 def test_trace_rows_success_takes_tokens_from_its_payload():
@@ -145,6 +152,7 @@ def test_trace_rows_give_a_skipped_agent_one_skipped_row_with_no_attempt():
             input_tokens=None,
             output_tokens=None,
             cost_usd=None,
+            llm_duration_ms=None,
             error_type=None,
         )
     ]

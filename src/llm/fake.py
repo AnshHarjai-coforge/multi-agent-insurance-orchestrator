@@ -60,8 +60,8 @@ def load_offline_answers(
     """Read one scenario's scripted answers for an offline run.
 
     The file is data/synthetic/offline_llm_responses/<scenario_id>.json and maps
-    each agent name to its answer, for example {"intake": {...}}. The answers are
-    hand-written until Phase 7 replaces them with ones recorded from live runs.
+    each agent name to its answer, for example {"intake": {...}}. Since Phase 7
+    the answers are recorded from live runs (write_offline_answers).
 
     Raises:
         FileNotFoundError: the scenario has no offline answers file.
@@ -73,3 +73,18 @@ def load_offline_answers(
     for agent_name in data:
         answers[AgentName(agent_name)] = data[agent_name]
     return answers
+
+
+def write_offline_answers(
+    synthetic_data_dir: Path, scenario_id: str, answers: dict[AgentName, JsonValue]
+) -> None:
+    """Write one scenario's answers in the file load_offline_answers reads.
+
+    The file is replaced if it exists. It is indented, so a change shows clearly
+    in a git diff.
+    """
+    data: dict[str, JsonValue] = {}
+    for agent in answers:
+        data[str(agent)] = answers[agent]
+    path = synthetic_data_dir / "offline_llm_responses" / f"{scenario_id}.json"
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")

@@ -10,6 +10,7 @@ from src.service.case_service import (
     SpendingCapError,
     get_case,
     get_case_events,
+    latest_live_cases,
     list_cases,
     submit_case,
     validate_application_payload,
@@ -26,22 +27,12 @@ from tests.helpers import (
     make_succeeded_event,
     offline_llm,
     scenario_ids,
+    submit_scenario,
 )
 
 # Structurally wrong: the applicant is a name instead of a section, and the
 # mileage is a word. It holds the name "Jordan Reyes".
 WRONG_TYPES = json.loads((SYNTHETIC_DIR / "invalid/wrong_types.json").read_text())
-
-
-def _submit(components, settings=None, llm=None, scenario_id="SCN-01"):
-    """Submit a scenario's application with a fixed clock; return the case."""
-    if settings is None:
-        settings = make_settings()
-    if llm is None:
-        llm = offline_llm(scenario_id)
-    clock = FixedClock([FIXED_TIME] * 50)
-    raw = load_scenario_raw(scenario_id)
-    return submit_case(raw, scenario_id, llm, components, settings, clock)
 
 
 def _spend_up_to(components, cost_usd):
@@ -79,7 +70,7 @@ def _event_types(components, case_id):
 def test_submit_case_saves_the_final_state(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.final_state["enrichment"] != {}
 
@@ -87,7 +78,7 @@ def test_submit_case_saves_the_final_state(tmp_path):
 def test_submit_case_records_case_submitted_before_the_agents(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert _event_types(components, record.case_id)[0] == EventType.CASE_SUBMITTED
 
@@ -95,7 +86,7 @@ def test_submit_case_records_case_submitted_before_the_agents(tmp_path):
 def test_submit_case_stores_the_application_id(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert get_case(components.store, record.case_id).application_id == "APP-1001"
 
@@ -103,7 +94,7 @@ def test_submit_case_stores_the_application_id(tmp_path):
 def test_submit_case_stores_the_scenario_id(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.scenario_id == "SCN-01"
 
@@ -111,7 +102,7 @@ def test_submit_case_stores_the_scenario_id(tmp_path):
 def test_submit_case_stores_the_llm_mode(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.llm_mode == "fake"
 
@@ -119,16 +110,16 @@ def test_submit_case_stores_the_llm_mode(tmp_path):
 def test_submit_case_case_id_starts_with_c_and_the_date(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.case_id.startswith("C-20261203-")
 
 
 def test_submit_case_gives_each_submission_its_own_case_id(tmp_path):
     components = make_components(tmp_path)
-    first = _submit(components)
+    first = submit_scenario(components)
 
-    second = _submit(components)
+    second = submit_scenario(components)
 
     assert second.case_id != first.case_id
 
@@ -136,7 +127,7 @@ def test_submit_case_gives_each_submission_its_own_case_id(tmp_path):
 def test_submit_case_with_langsmith_off_stores_no_run_id(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.langsmith_run_id is None
 
@@ -144,7 +135,7 @@ def test_submit_case_with_langsmith_off_stores_no_run_id(tmp_path):
 def test_submit_case_marks_the_case_decided(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.status == CaseStatus.DECIDED
 
@@ -152,7 +143,7 @@ def test_submit_case_marks_the_case_decided(tmp_path):
 def test_submit_case_stores_the_outcome_of_an_approved_case(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.outcome == Outcome.APPROVE
 
@@ -160,7 +151,7 @@ def test_submit_case_stores_the_outcome_of_an_approved_case(tmp_path):
 def test_submit_case_stores_refer_for_an_escalated_case(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components, scenario_id="SCN-09")
+    record = submit_scenario(components, "SCN-09")
 
     assert record.outcome == Outcome.REFER
 
@@ -168,7 +159,7 @@ def test_submit_case_stores_refer_for_an_escalated_case(tmp_path):
 def test_submit_case_stores_the_decision_time(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.decided_at == FIXED_TIME
 
@@ -176,7 +167,7 @@ def test_submit_case_stores_the_decision_time(tmp_path):
 def test_submit_case_saves_the_decision_in_the_final_state(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.final_state["system_decision"]["outcome"] == "APPROVE"
 
@@ -184,7 +175,7 @@ def test_submit_case_saves_the_decision_in_the_final_state(tmp_path):
 def test_submit_case_records_case_decided_last(tmp_path):
     components = make_components(tmp_path)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert _event_types(components, record.case_id)[-1] == EventType.CASE_DECIDED
 
@@ -265,8 +256,8 @@ def test_validate_application_payload_missing_id_is_a_problem():
 
 def test_list_cases_returns_every_submitted_case(tmp_path):
     components = make_components(tmp_path)
-    first = _submit(components)
-    second = _submit(components, scenario_id="SCN-09")
+    first = submit_scenario(components)
+    second = submit_scenario(components, "SCN-09")
 
     records = list_cases(components.store, None)
 
@@ -275,11 +266,50 @@ def test_list_cases_returns_every_submitted_case(tmp_path):
 
 def test_list_cases_running_leaves_out_decided_cases(tmp_path):
     components = make_components(tmp_path)
-    _submit(components)
+    submit_scenario(components)
 
     records = list_cases(components.store, CaseStatus.RUNNING)
 
     assert records == []
+
+
+# ---------- latest_live_cases ----------
+
+
+def _stored_case(components, case_id, llm_mode="foundry", decided=True):
+    """Store a case directly, decided (APPROVE) unless asked otherwise."""
+    components.store.create_case(make_case_record(case_id, llm_mode))
+    if decided:
+        components.store.finish_case(case_id, {}, Outcome.APPROVE, FIXED_TIME)
+
+
+def test_latest_live_cases_leaves_fake_cases_out(tmp_path):
+    components = make_components(tmp_path)
+    _stored_case(components, "C-1", llm_mode="fake")
+
+    records = latest_live_cases(components.store, 5)
+
+    assert records == []
+
+
+def test_latest_live_cases_leaves_unfinished_cases_out(tmp_path):
+    components = make_components(tmp_path)
+    _stored_case(components, "C-1", decided=False)
+
+    records = latest_live_cases(components.store, 5)
+
+    assert records == []
+
+
+def test_latest_live_cases_keeps_the_latest_ones_oldest_first(tmp_path):
+    components = make_components(tmp_path)
+    _stored_case(components, "C-1")
+    _stored_case(components, "C-2")
+    _stored_case(components, "C-3")
+
+    records = latest_live_cases(components.store, 2)
+
+    assert _case_ids(records) == ["C-2", "C-3"]
 
 
 # ---------- spending cap ----------
@@ -292,7 +322,7 @@ def test_submit_case_live_at_the_cap_raises_spending_cap_error(tmp_path):
 
     with pytest.raises(SpendingCapError):
         # The exploding client proves no LLM call is made once the cap is hit.
-        _submit(components, settings, ExplodingLLMClient())
+        submit_scenario(components, llm=ExplodingLLMClient(), settings=settings)
 
 
 def test_submit_case_live_under_the_cap_runs_the_case(tmp_path):
@@ -300,7 +330,7 @@ def test_submit_case_live_under_the_cap_runs_the_case(tmp_path):
     _spend_up_to(components, 349.0)
     settings = make_settings(llm_mode="foundry")
 
-    record = _submit(components, settings)
+    record = submit_scenario(components, settings=settings)
 
     assert record.final_state["enrichment"] != {}
 
@@ -309,7 +339,7 @@ def test_submit_case_fake_mode_ignores_the_cap(tmp_path):
     components = make_components(tmp_path)
     _spend_up_to(components, 350.0)
 
-    record = _submit(components)
+    record = submit_scenario(components)
 
     assert record.final_state["enrichment"] != {}
 

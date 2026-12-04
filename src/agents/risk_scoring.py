@@ -18,7 +18,7 @@ from src.config import Effort
 from src.evidence.source_store import SourceStore
 from src.evidence.validator import check_refs, evidence_status
 from src.llm.client import LLMClient
-from src.rules.policy import Bands, UnderwritingPolicy
+from src.rules.policy import Bands, HistoryRules, UnderwritingPolicy
 from src.rules.scoring import score_facts
 from src.schemas.common import AgentName, Fact
 from src.schemas.enrichment import EnrichmentResult
@@ -80,7 +80,7 @@ def risk_scoring_agent(
         deployment,
         effort,
         RISK_SCORING_SYSTEM_PROMPT,
-        build_user_prompt(intake, enrichment, assessment, policy.bands),
+        build_user_prompt(intake, enrichment, assessment, policy.bands, policy.history),
         RiskNarrative,
         documents,
     )
@@ -169,11 +169,35 @@ def score_lines(assessment: RiskAssessment, bands: Bands) -> list[str]:
     return lines
 
 
+def window_lines(intake: IntakeResult, history: HistoryRules) -> list[str]:
+    """Give the submission date, each lookback window and the smallest claim counted.
+
+    Without them the model cannot tell an event the rules left out on purpose
+    (older than its window) from one they missed, and it guessed (Phase 7).
+    """
+    submitted = "unknown"
+    if intake.application is not None:
+        submitted = intake.application.submitted_at.date().isoformat()
+    return [
+        f"The application was submitted on {submitted}. Events count only inside "
+        "their lookback window, counted back from that date: "
+        f"minor violations {history.minor_violation_months} months, "
+        f"major violations {history.major_violation_months} months, "
+        f"DUIs {history.dui_months} months, "
+        f"at-fault accidents {history.at_fault_accident_months} months, "
+        f"other paid claims {history.other_claim_months} months; claims that "
+        f"paid ${history.min_claim_paid_usd:,} or less are not counted. "
+        "An older event or a smaller claim is left out of the score on purpose, "
+        "by policy."
+    ]
+
+
 def build_user_prompt(
     intake: IntakeResult,
     enrichment: EnrichmentResult,
     assessment: RiskAssessment,
     bands: Bands,
+    history: HistoryRules,
 ) -> str:
     """Build the user message: statement, records, facts and how the score was built.
 
@@ -186,7 +210,9 @@ def build_user_prompt(
     # ensure_ascii=False keeps letters such as "é" as they are. The default writes
     # "é", which the privacy layer would not recognise as part of a name.
     records = json.dumps(enrichment.source_snapshots, indent=2, ensure_ascii=False)
-    lines = ["Facts the system worked out (the inputs to scoring):"]
+    lines = window_lines(intake, history)
+    lines.append("")
+    lines.append("Facts the system worked out (the inputs to scoring):")
     lines = lines + fact_lines(intake.facts + enrichment.record_facts)
     lines.append("")
     lines = lines + score_lines(assessment, bands)

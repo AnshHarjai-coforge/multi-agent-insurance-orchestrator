@@ -1,6 +1,6 @@
 """The case service: the functions scripts and the UI call to run and read cases (J.1).
 
-The cost report (build_cost_report) arrives with Phase 7.
+The cost report is in src/service/cost_report.py, and batches in batch.py.
 """
 
 import uuid
@@ -33,7 +33,9 @@ class SpendingCapError(Exception):
 def check_spending_cap(store: CaseStore, max_budget_usd: float) -> None:
     """Refuse to start a live case once measured live spend reaches the cap (M.5).
 
-    A case that starts under the cap may finish slightly over it.
+    A case that starts under the cap may finish slightly over it. Cases that run
+    at the same time (a batch) each pass this check before any of them records
+    its cost, so the total can pass the cap by up to one case per case running.
 
     Raises:
         SpendingCapError: the recorded live spend is at or above the cap.
@@ -217,13 +219,36 @@ def get_case(store: CaseStore, case_id: str) -> CaseRecord:
     return store.load_case(case_id)
 
 
+def latest_live_cases(store: CaseStore, latest: int) -> list[CaseRecord]:
+    """Return the latest decided live (foundry) cases, at most `latest`, oldest first.
+
+    Fake cases are left out, because they cost nothing and their timings mean
+    nothing (M.4); so are unfinished cases, which have no decision time.
+    """
+    live_cases = []
+    for case in store.list_cases(CaseStatus.DECIDED):
+        if case.llm_mode == "foundry":
+            live_cases.append(case)
+    first = len(live_cases) - latest
+    if first < 0:
+        first = 0
+    return live_cases[first:]
+
+
 def get_case_events(store: CaseStore, case_id: str) -> list[CaseEvent]:
     """Return a case's timeline in order, for the trace view and the UI."""
     return store.load_events(case_id)
 
 
 # The payload fields a finished attempt copies onto its row, when present.
-ROW_FIELDS = ["deployment", "input_tokens", "output_tokens", "cost_usd", "error_type"]
+ROW_FIELDS = [
+    "deployment",
+    "input_tokens",
+    "output_tokens",
+    "cost_usd",
+    "llm_duration_ms",
+    "error_type",
+]
 
 
 def trace_rows(events: list[CaseEvent]) -> list[TraceRow]:
@@ -264,6 +289,7 @@ def new_row(
         input_tokens=None,
         output_tokens=None,
         cost_usd=None,
+        llm_duration_ms=None,
         error_type=None,
     )
 

@@ -185,6 +185,18 @@ def test_recorder_attempt_succeeded_records_what_the_agent_produced():
     assert events[0].payload["produced"] == PRODUCED
 
 
+def test_recorder_attempt_succeeded_records_the_models_answer():
+    events = []
+    recorder = _recorder(events)
+
+    recorder.attempt_succeeded(AgentName.INTAKE, 1, PRODUCED, make_llm_result())
+
+    assert events[0].payload["llm_output"] == {
+        "summary": "Clean record.",
+        "flagged": False,
+    }
+
+
 def test_recorder_attempt_succeeded_records_the_llm_call_tokens():
     events = []
     recorder = _recorder(events)
