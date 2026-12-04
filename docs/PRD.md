@@ -1271,6 +1271,19 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
   - **Not changed:** the pass-throughs `list_scenarios` and `scenario_application` stay as recorded above (the UI may not import `src/evidence/`). Case Detail still draws an old case's score against the loaded policy's bands; there is one policy version today, so nothing differs yet.
   - No table changed: `retryable` has been in every failed event's payload since Phase 5, so existing cases show the right status.
 
+**Phase 10 decisions (2026-12-04), the CI part:**
+
+- **No `live.yml`** (owner's decision): CI never calls Foundry. The live runs of Phases 7 to 9 are the evidence for the cost criterion, and no Foundry key is stored in GitHub.
+- **Coverage floor:** `scripts/check.py` runs pytest with coverage over `src/`, and `[tool.coverage.report] fail_under = 85` in `pyproject.toml` fails the checks below it. Coverage was 96% when the floor was added. The report lists only the files with lines no test runs. Local runs and CI stay the same command.
+- **JUnit file:** the same pytest run writes `reports/junit.xml`. `reports/` is git-ignored.
+- **The smoke run can fail.** `run_batch` returns one `BatchCaseResult` per case (`src/schemas/batch.py`): the line it printed before, and `decided`. `run_batch.py` exits with code 1 when a case stopped before a decision. Before this, a stopped case printed "stopped" and the script still passed. An escalated case counts as decided, because REFER is a complete outcome. The expected outcomes stay checked by `tests/e2e/test_scenarios.py`.
+- **`ci.yml` adds three steps** after the checks:
+  - the smoke run of all 13 scenarios on the recorded answers, saved as `reports/smoke.txt`;
+  - each case's trace, as the table and as full JSON, in `reports/traces/<scenario>.txt` and `.json`;
+  - the upload of `reports/` as one artifact, kept even when a step failed.
+- The job runs its steps with `shell: bash`, which adds `pipefail`, so the smoke run's exit code is not hidden by `tee`.
+- **Verified locally:** the floor fails the checks when set to 99%; the smoke run decided all 13 scenarios with their catalogue outcomes; a scenario with its recorded answers removed made the script exit with code 1.
+
 **Optional add-ons (only after the project is complete; each is standalone):**
 
 - **A1 Human review loop.**
