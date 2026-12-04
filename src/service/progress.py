@@ -115,8 +115,26 @@ def key_result(agent: AgentName, slot: dict[str, JsonValue]) -> str:
 
 
 def agent_key_results(events: list[CaseEvent]) -> dict[AgentName, str]:
-    """Return each agent's key result line, read from its succeeded event."""
-    raise NotImplementedError
+    """Return each agent's key result line, read from its succeeded event.
+
+    The succeeded event holds the slot the agent produced, so the same lines can
+    be shown while a case runs and after it is decided. An agent with no
+    success (pending, failed or skipped) has "no result".
+    """
+    results = {}
+    for agent in AgentName:
+        results[agent] = "no result"
+    for event in events:
+        if event.type != EventType.ATTEMPT_SUCCEEDED or event.agent is None:
+            continue
+        produced = event.payload["produced"]
+        if not isinstance(produced, dict):
+            raise ValueError(f"{event.agent} produced no slot")
+        slot = produced[event.agent]
+        if not isinstance(slot, dict):
+            raise ValueError(f"{event.agent} produced a slot that is not an object")
+        results[event.agent] = key_result(event.agent, slot)
+    return results
 
 
 def counted(count: int, word: str) -> str:
