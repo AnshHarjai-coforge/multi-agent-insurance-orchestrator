@@ -6,16 +6,43 @@ spending cap is checked before every live case.
 """
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
 from src.config import Settings
-from src.service.build import Components
+from src.evidence.dataset import load_catalogue, load_scenario_application
+from src.llm.errors import NonRetryableError, RetryableError
+from src.schemas.case import SystemDecision
+from src.service.build import Components, build_llm
+from src.service.case_service import SpendingCapError, submit_case
 
 
 def batch_scenario_ids(synthetic_data_dir: Path, choice: str, repeat: int) -> list[str]:
-    """Return the scenario IDs to run, in order, from "all" or "SCN-01,SCN-04"."""
-    raise NotImplementedError
+    """Return the scenario IDs to run, in order, from "all" or "SCN-01,SCN-04".
+
+    With repeat 2 the whole list runs twice (A, B, A, B), so repeats of one
+    scenario are spread over the batch instead of running back to back.
+
+    Raises:
+        ValueError: a scenario is not in the catalogue, or repeat is below 1.
+    """
+    if repeat < 1:
+        raise ValueError("repeat must be 1 or more")
+    known = []
+    for scenario in load_catalogue(synthetic_data_dir).scenarios:
+        known.append(scenario.scenario_id)
+    if choice == "all":
+        chosen = known
+    else:
+        chosen = choice.split(",")
+    for scenario_id in chosen:
+        if scenario_id not in known:
+            raise ValueError(f"unknown scenario {scenario_id}")
+    ids = []
+    for _ in range(repeat):
+        ids.extend(chosen)
+    return ids
 
 
 def run_batch(
@@ -25,5 +52,54 @@ def run_batch(
     clock: Callable[[], datetime],
     concurrency: int,
 ) -> list[str]:
-    """Run each scenario as a case; return one line per case, in the same order."""
-    raise NotImplementedError
+    """Run each scenario as a case; return one line per case, in the same order.
+
+    `concurrency` cases run at once, each on its own thread; a low number keeps
+    a live batch inside the Foundry rate limits (R5). A case that stops does not
+    stop the others: its line says why.
+    """
+    futures = []
+    with ThreadPoolExecutor(max_workers=concurrency) as executor:
+        for scenario_id in scenario_ids:
+            futures.append(
+                executor.submit(
+                    run_batch_case, scenario_id, components, settings, clock
+                )
+            )
+    # Read in the order submitted, whichever case finished first.
+    lines = []
+    for future in futures:
+        lines.append(future.result())
+    return lines
+
+
+def run_batch_case(
+    scenario_id: str,
+    components: Components,
+    settings: Settings,
+    clock: Callable[[], datetime],
+) -> str:
+    """Run one scenario as a case and describe how it ended in one line."""
+    try:
+        application = load_scenario_application(
+            settings.synthetic_data_dir, scenario_id
+        )
+        llm = build_llm(settings, scenario_id)
+        record = submit_case(application, scenario_id, llm, components, settings, clock)
+    except (
+        SpendingCapError,
+        ValueError,
+        OSError,
+        RetryableError,
+        NonRetryableError,
+    ) as error:
+        # The failed attempt is in the trace; the case stays RUNNING in the store.
+        return f"{scenario_id} stopped: {error}"
+    if record.final_state is None or record.decided_at is None:
+        return f"{scenario_id} {record.case_id} has no decision"
+    decision = SystemDecision.model_validate(record.final_state["system_decision"])
+    seconds = (record.decided_at - record.submitted_at).total_seconds()
+    return (
+        f"{scenario_id} {record.case_id} {decision.outcome} "
+        f"({', '.join(decision.reason_codes)}) in {seconds:.1f} s"
+    )

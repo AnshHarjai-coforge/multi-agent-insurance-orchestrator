@@ -173,9 +173,13 @@ def load_scenario(synthetic_data_dir: Path, scenario_id: str) -> Scenario:
     Raises:
         ValueError: no scenario has this ID.
     """
-    path = synthetic_data_dir / "scenarios.json"
-    catalogue = ScenarioCatalogue.model_validate_json(path.read_text())
-    for scenario in catalogue.scenarios:
+    for scenario in load_catalogue(synthetic_data_dir).scenarios:
         if scenario.scenario_id == scenario_id:
             return scenario
     raise ValueError(f"unknown scenario {scenario_id}")
+
+
+def load_catalogue(synthetic_data_dir: Path) -> ScenarioCatalogue:
+    """Return the whole scenario catalogue, data/synthetic/scenarios.json."""
+    path = synthetic_data_dir / "scenarios.json"
+    return ScenarioCatalogue.model_validate_json(path.read_text())
