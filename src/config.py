@@ -119,8 +119,28 @@ def deployment_for(settings: Settings, model: str) -> str:
 
 
 def deployment_for_attempt(settings: Settings, model: str, attempt: int) -> str:
-    """Return the deployment one attempt of an agent calls (ADR-0005)."""
-    raise NotImplementedError
+    """Return the deployment one attempt of an agent calls (ADR-0005).
+
+    Every attempt uses the agent's own model, except the last of several, which
+    uses the other model, so one slow or overloaded deployment does not fail the
+    case. With max_attempts 1 the only attempt is a first try, not a retry, so it
+    uses the agent's own model.
+
+    Args:
+        settings: the deployment names and max_attempts.
+        model: the agent's primary model, "sonnet" or "opus".
+        attempt: LangGraph's attempt number for the node: 1, 2, 3 ...
+
+    Raises:
+        ValueError: the model is neither "sonnet" nor "opus".
+    """
+    if attempt == 1 or attempt < settings.max_attempts:
+        return deployment_for(settings, model)
+    if model == "sonnet":
+        return settings.opus_deployment
+    if model == "opus":
+        return settings.sonnet_deployment
+    raise ValueError(f"unknown model {model}; use sonnet or opus")
 
 
 def load_settings() -> Settings:
