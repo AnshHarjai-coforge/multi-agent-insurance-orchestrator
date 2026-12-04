@@ -173,11 +173,14 @@ class CaseStore:
 
     def list_cases(self, status: CaseStatus | None) -> list[CaseRecord]:
         """Return every case, or only those with the given status, oldest first."""
+        # SQLite promises no order for rows with the same submitted_at, so rowid
+        # (the order the rows were added) breaks the tie.
         if status is None:
-            rows = self.read("SELECT * FROM cases ORDER BY submitted_at", [])
+            rows = self.read("SELECT * FROM cases ORDER BY submitted_at, rowid", [])
         else:
             rows = self.read(
-                "SELECT * FROM cases WHERE status = ? ORDER BY submitted_at", [status]
+                "SELECT * FROM cases WHERE status = ? ORDER BY submitted_at, rowid",
+                [status],
             )
         records = []
         for row in rows:
