@@ -6,6 +6,8 @@ writes the escalation and sends the case to escalate. No exception leaves the
 graph, and the earlier agents' results stay in the state.
 """
 
+import logging
+
 from langgraph.errors import NodeError
 from langgraph.runtime import Runtime
 from langgraph.types import Command, RetryPolicy
@@ -19,6 +21,8 @@ from src.orchestration.state import CaseState
 from src.schemas.case import Escalation
 from src.schemas.common import AgentName
 from src.schemas.recommendation import ReasonCode
+
+logger = logging.getLogger(__name__)
 
 
 def retry_policy(settings: Settings) -> RetryPolicy:
@@ -68,13 +72,41 @@ def escalate_on_agent_failure(
             attempt number, since NodeError does not carry it.
     """
     agent = AgentName(error.node)
+    error_type = error_type_of(error.error)
+    recorder = runtime.context.recorder
+    log_failure(recorder.case_id, agent, error_type, error.error)
     escalation = Escalation(
         reason_code=escalation_reason(error.error),
         failed_agent=agent,
-        error_type=error_type_of(error.error),
-        attempts=runtime.context.recorder.last_attempt(agent),
+        error_type=error_type,
+        attempts=recorder.last_attempt(agent),
     )
     slot: dict[str, JsonValue] = escalation.model_dump(mode="json")
     # Command lets one return value both update the state and name the next
     # node, which is how an error handler leaves the failed node's normal path.
     return Command(update={"escalation": slot}, goto=ESCALATE)
+
+
+def log_failure(
+    case_id: str, agent: AgentName, error_type: str, error: BaseException
+) -> None:
+    """Log an ERROR for a failure that a person must fix (PRD N).
+
+    A bad setting, a contract error and a bug in our code fail the same way on
+    every case, so the case alone is not enough: the log says so, with a fix
+    hint for settings and the traceback for a bug, which is the only place it
+    is kept. Timeouts, rate limits and refusals are left to the trace.
+    """
+    if error_type == "configuration":
+        logger.error(
+            "case %s: %s cannot reach the model; check ANTHROPIC_FOUNDRY_RESOURCE, "
+            "ANTHROPIC_FOUNDRY_API_KEY and the deployment names",
+            case_id,
+            agent,
+        )
+    elif error_type == "contract":
+        logger.error("case %s: %s broke a data contract (a bug)", case_id, agent)
+    elif error_type == "unexpected":
+        logger.error(
+            "case %s: %s failed with a bug in our code", case_id, agent, exc_info=error
+        )

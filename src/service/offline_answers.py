@@ -15,7 +15,7 @@ from pydantic import JsonValue
 
 from src.evidence.dataset import load_scenario
 from src.llm.fake import write_offline_answers
-from src.schemas.case import CaseRecord, Escalation, SystemDecision
+from src.schemas.case import CaseRecord, SystemDecision
 from src.schemas.common import AgentName
 from src.schemas.scenario import ScenarioExpectation
 from src.schemas.trace import CaseEvent, EventType
@@ -77,14 +77,15 @@ def failure_problems(final_state: dict[str, JsonValue]) -> list[str]:
     SCN-08 is expected to end that way, but its file must still hold answers
     for every agent: the offline tests and a run with --fault none replay them.
     """
-    escalation_slot = final_state["escalation"]
-    if not isinstance(escalation_slot, dict) or escalation_slot == {}:
+    escalation = final_state["escalation"]
+    if not isinstance(escalation, dict):
         return []
-    escalation = Escalation.model_validate(escalation_slot)
-    if escalation.failed_agent is None:
+    # Read as plain data, not as an Escalation: cases saved before Phase 8 hold
+    # only the reason code, and no agent failed in them.
+    if "failed_agent" not in escalation or escalation["failed_agent"] is None:
         return []
     return [
-        f"{escalation.failed_agent} failed, so there is no answer for it "
+        f"{escalation['failed_agent']} failed, so there is no answer for it "
         "or the agents after it"
     ]
 

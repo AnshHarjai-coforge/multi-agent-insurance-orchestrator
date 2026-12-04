@@ -140,10 +140,15 @@ def retry_cost_usd(rows: list[TraceRow]) -> float:
 
 
 def unknown_token_attempts(rows: list[TraceRow]) -> int:
-    """Count the failed attempts with no token count, whose cost is unknown (R7)."""
+    """Count the timed-out attempts, whose tokens and so cost are unknown (R7).
+
+    Only a timeout leaves the tokens unknown: an attempt that failed before any
+    call (for example a contract error) cost nothing, and other failed calls
+    carry their tokens on the error.
+    """
     count = 0
     for row in rows:
-        if row.status == "failed" and row.input_tokens is None:
+        if row.status == "failed" and row.error_type == "timeout":
             count = count + 1
     return count
 

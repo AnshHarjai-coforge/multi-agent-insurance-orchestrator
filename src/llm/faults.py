@@ -72,6 +72,7 @@ def parse_fault_flag(text: str) -> FaultPlan | None:
         raise ValueError(
             f"--fault {text}: unknown agent; use one of {', '.join(agent_names)}"
         )
-    if not parts[1].isdigit():
+    # isdigit alone accepts digits such as "²" that int() then refuses.
+    if not parts[1].isascii() or not parts[1].isdigit():
         raise ValueError(f"--fault {text}: the count must be 0 or more; {usage}")
     return FaultPlan(agent=AgentName(parts[0]), timeouts=int(parts[1]))

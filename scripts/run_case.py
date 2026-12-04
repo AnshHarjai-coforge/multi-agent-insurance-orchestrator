@@ -129,21 +129,35 @@ def agent_line(agent: AgentName, slot: dict) -> str:
     )
 
 
-def print_failed_agents_attempts(rows: list[TraceRow], max_attempts: int) -> None:
-    """Print every attempt of each agent that had a failed attempt, in order."""
+def print_failed_agents_attempts(
+    rows: list[TraceRow], max_attempts: int, failed_agent: str | None
+) -> None:
+    """Print every attempt of each agent that had a failed attempt, in order.
+
+    failed_agent is the agent the case escalated on, or None. Its last attempt
+    is marked "not retried" when it came before max_attempts, because the error
+    (a refusal, a bad setting, a bug) was not worth another try.
+    """
     agents_with_failures = []
     for row in rows:
         if row.status == "failed" and row.agent not in agents_with_failures:
             agents_with_failures.append(row.agent)
-    for row in rows:
-        if row.agent in agents_with_failures and row.attempt is not None:
-            error = ""
-            if row.error_type is not None:
-                error = f" ({row.error_type})"
-            print(
-                f"{row.agent} attempt {row.attempt}/{max_attempts}: "
-                f"{row.status}{error} on {row.deployment}"
-            )
+    for index in range(len(rows)):
+        row = rows[index]
+        if row.agent not in agents_with_failures or row.attempt is None:
+            continue
+        error = ""
+        if row.error_type is not None:
+            error = f" ({row.error_type})"
+        line = (
+            f"{row.agent} attempt {row.attempt}/{max_attempts}: "
+            f"{row.status}{error} on {row.deployment}"
+        )
+        last_of_agent = index == len(rows) - 1 or rows[index + 1].agent != row.agent
+        stopped_early = row.attempt < max_attempts and row.status == "failed"
+        if row.agent == failed_agent and last_of_agent and stopped_early:
+            line = f"{line}, not retried"
+        print(line)
 
 
 def print_escalation(escalation_slot: dict) -> None:
@@ -164,7 +178,10 @@ def print_summary(record: CaseRecord, rows: list[TraceRow], max_attempts: int) -
     if record.final_state is None:
         fail("the case has no final state")
     print_agents(record.final_state)
-    print_failed_agents_attempts(rows, max_attempts)
+    failed_agent = None
+    if record.final_state["escalation"] != {}:
+        failed_agent = record.final_state["escalation"]["failed_agent"]
+    print_failed_agents_attempts(rows, max_attempts, failed_agent)
     if record.final_state["escalation"] != {}:
         print_escalation(record.final_state["escalation"])
     decision = SystemDecision.model_validate(record.final_state["system_decision"])
@@ -177,7 +194,7 @@ def print_summary(record: CaseRecord, rows: list[TraceRow], max_attempts: int) -
 
 def describe_fault_plan(plan: FaultPlan | None) -> str:
     """Return one line saying which simulated timeouts the case will meet."""
-    if plan is None:
+    if plan is None or plan.timeouts == 0:
         return "fault plan: none"
     return f"fault plan: the first {plan.timeouts} {plan.agent} calls time out"
 

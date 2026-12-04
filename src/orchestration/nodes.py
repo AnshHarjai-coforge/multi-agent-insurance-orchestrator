@@ -32,7 +32,8 @@ from src.schemas.risk import RiskAssessment
 ESCALATE = "escalate"
 RECORD_DECISION = "record_decision"
 
-# The four agents in the order the pipeline runs them.
+# agents_after needs the pipeline's order to know which agents an escalation
+# skips; the graph's edges alone cannot be read back from a node.
 PIPELINE_ORDER = [
     AgentName.INTAKE,
     AgentName.ENRICHMENT,

@@ -47,7 +47,8 @@ class TraceRecorder:
         # Passed in, so tests can fix the time.
         self.clock = clock
         self.last_seq = 0
-        # Each agent's latest attempt number, as the node passed it in.
+        # The error handler reads these: LangGraph's NodeError carries no
+        # attempt number.
         self.last_attempts: dict[AgentName, int] = {}
 
     def record(

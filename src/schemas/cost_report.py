@@ -33,8 +33,8 @@ class CaseCostRow(BaseModel):
     retry_overhead_ms: int
     # The measured cost of each agent's attempts before its last one.
     retry_cost_usd: float
-    # Failed attempts with no token count (a timeout); their cost is unknown and
-    # is not in cost_usd.
+    # Timed-out attempts: their tokens are unknown, so their cost is not in
+    # cost_usd.
     unknown_token_attempts: int
 
 
