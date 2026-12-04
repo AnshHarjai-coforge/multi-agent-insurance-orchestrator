@@ -1192,6 +1192,14 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
   - SCN-08: Risk scoring timed out on all three attempts (attempt 3 on Opus 5); Recommendation was skipped and the case ended REFER (`PIPELINE_FAILURE`) with the escalation naming `risk_scoring`, `timeout` and 3 attempts. Exit code 0, no exception. Cost $0.025 (Intake and Enrichment), 13.9 s.
   - The two cases cost $0.159.
   - **Known limit seen in the report:** the per-agent table counts every finished attempt, so simulated timeouts (0 s) pull Risk scoring's mean and p50 down (p50 0.0 s over 6 attempts). A real timeout would last the full `llm_timeout_seconds`. Left as it is for the owner to decide.
+- **Code review fixes (2026-12-04):**
+  - `failure_problems` reads the escalation as plain data. Cases saved before Phase 8 hold only the reason code, and validating them as `Escalation` made `save_offline_answers.py` fail on the existing store (4 such cases).
+  - A failure a person must fix is logged at ERROR by the error handler (`log_failure`), as table N asks: a configuration error with a fix hint (the Foundry resource, the API key and the deployment names), a contract error, and a bug in our own code with its traceback. Before Phase 8 a bug crashed with a traceback; without this line it would have been kept nowhere. Timeouts, rate limits and refusals stay in the trace only.
+  - `unknown_token_attempts` counts only timeouts. An attempt that failed before any call (a contract error) cost nothing, and other failed calls carry their tokens.
+  - With `LOG_LEVEL=DEBUG`, LangGraph's own lines are kept.
+  - `--fault` refuses a count written with a non-ASCII digit with the usage message.
+  - `run_case.py` adds "not retried" to the last attempt of an agent that failed before `max_attempts` (a refusal, a bad setting, a bug), and prints "fault plan: none" for a plan of 0 timeouts.
+  - Two comments now say why their line exists.
 - **No table changed:** the new escalation fields live in the final state's JSON and the new event details in the payload JSON, so the existing case store and its recorded live spend are kept.
 
 **Optional add-ons (only after the project is complete; each is standalone):**
