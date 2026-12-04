@@ -67,12 +67,6 @@ def test_scenario_outcome_rows_one_row_per_scenario_by_id(tmp_path):
     assert [rows[0].scenario_id, rows[1].scenario_id] == ["SCN-01", "SCN-04"]
 
 
-def test_scenario_outcome_rows_count_the_runs_of_a_scenario(tmp_path):
-    rows = _two_scn01_runs_and_one_scn04(tmp_path)
-
-    assert rows[0].runs == 2
-
-
 def test_scenario_outcome_rows_take_the_expected_outcome_from_the_catalogue(tmp_path):
     rows = _two_scn01_runs_and_one_scn04(tmp_path)
 

@@ -65,7 +65,6 @@ def scenario_outcome_row(
     return ScenarioOutcomeRow(
         scenario_id=scenario_id,
         expected_outcome=expected.outcome,
-        runs=len(outcomes),
         outcomes=outcomes,
         matched=matched,
         review_flags=review_flags,

@@ -15,8 +15,7 @@ class ScenarioOutcomeRow(BaseModel):
 
     scenario_id: str
     expected_outcome: Outcome
-    runs: int
-    # Each run's outcome, oldest first.
+    # Each run's outcome, oldest first; its length is the number of runs.
     outcomes: list[Outcome]
     # Runs whose outcome and reason codes both equal the expected ones.
     matched: int

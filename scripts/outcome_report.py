@@ -59,7 +59,7 @@ def table_lines(rows: list[ScenarioOutcomeRow]) -> list[list[str]]:
                 row.scenario_id,
                 row.expected_outcome,
                 ", ".join(outcomes),
-                f"{row.matched}/{row.runs}",
+                f"{row.matched}/{len(row.outcomes)}",
                 str(row.review_flags),
                 str(row.rejected_items),
             ]
