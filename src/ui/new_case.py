@@ -36,6 +36,9 @@ from src.ui.widgets import (
 
 SOURCES = ["Scenario", "Upload a file", "Paste JSON"]
 
+# Session-state key, present when a finished case has passed on a held rerun.
+DROP_RUN_CLICK = "drop_run_click"
+
 
 def show_new_case(
     settings: Settings, components: Components, case_detail: StreamlitPage
@@ -48,6 +51,8 @@ def show_new_case(
         case_detail: the Case Detail page, which the outcome banner links to.
     """
     st.title("New Case")
+    # Taken before any early return, so it is always gone after one run.
+    drop_run_click = take_drop_run_click()
     source = st.radio("Application", SOURCES, horizontal=True)
     scenario_id = None
     if source == "Scenario":
@@ -69,10 +74,25 @@ def show_new_case(
     reason = why_not_runnable(settings, problems, scenario_id)
     if reason is not None:
         st.caption(reason)
-    if st.button("Run", type="primary", disabled=reason is not None):
+    clicked = st.button("Run", type="primary", disabled=reason is not None)
+    if clicked and not drop_run_click:
         run_case(settings, components, payload, scenario_id, fault_flag)
     if "last_case_id" in st.session_state:
         show_last_case(components, st.session_state["last_case_id"], case_detail)
+
+
+def take_drop_run_click() -> bool:
+    """Say whether this run must ignore a Run click, and clear that note.
+
+    A rerun asked for during a live case is held until the case is saved
+    (LiveProgress). If the user clicked Run again meanwhile, that rerun replays
+    the click, which would start a second billed case. So run_case notes it,
+    and the next run of this page ignores Run once.
+    """
+    if DROP_RUN_CLICK not in st.session_state:
+        return False
+    del st.session_state[DROP_RUN_CLICK]
+    return True
 
 
 def choose_scenario(settings: Settings) -> str | None:
@@ -216,6 +236,9 @@ def run_case(
         return
     st.session_state["last_case_id"] = record.case_id
     if progress.signal is not None:
+        if isinstance(progress.signal, RerunException):
+            # The rerun may carry a Run click made during the case.
+            st.session_state[DROP_RUN_CLICK] = True
         # The case is saved, so now Streamlit may stop or rerun as it asked.
         raise progress.signal
     # The finished case's feed is shown under its outcome banner instead.
