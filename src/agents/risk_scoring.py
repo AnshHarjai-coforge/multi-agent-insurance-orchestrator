@@ -169,6 +169,27 @@ def score_lines(assessment: RiskAssessment, bands: Bands) -> list[str]:
     return lines
 
 
+def window_lines(intake: IntakeResult, history: HistoryRules) -> list[str]:
+    """Give the submission date and how far back each kind of event is counted.
+
+    Without them the model cannot tell an event the rules left out on purpose
+    (older than its window) from one they missed, and it guessed (Phase 7).
+    """
+    submitted = "unknown"
+    if intake.application is not None:
+        submitted = intake.application.submitted_at.date().isoformat()
+    return [
+        f"The application was submitted on {submitted}. Events count only inside "
+        "their lookback window, counted back from that date: "
+        f"minor violations {history.minor_violation_months} months, "
+        f"major violations {history.major_violation_months} months, "
+        f"DUIs {history.dui_months} months, "
+        f"at-fault accidents {history.at_fault_accident_months} months, "
+        f"other paid claims {history.other_claim_months} months. "
+        "An older event is left out of the score on purpose, by policy."
+    ]
+
+
 def build_user_prompt(
     intake: IntakeResult,
     enrichment: EnrichmentResult,
@@ -187,7 +208,9 @@ def build_user_prompt(
     # ensure_ascii=False keeps letters such as "é" as they are. The default writes
     # "é", which the privacy layer would not recognise as part of a name.
     records = json.dumps(enrichment.source_snapshots, indent=2, ensure_ascii=False)
-    lines = ["Facts the system worked out (the inputs to scoring):"]
+    lines = window_lines(intake, history)
+    lines.append("")
+    lines.append("Facts the system worked out (the inputs to scoring):")
     lines = lines + fact_lines(intake.facts + enrichment.record_facts)
     lines.append("")
     lines = lines + score_lines(assessment, bands)

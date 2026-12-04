@@ -144,6 +144,7 @@ do not recommend an outcome; another step does that.
 
 - `<applicant_statement>`: the applicant's own words.
 - `<source_records>`: each outside record found, as JSON, keyed by its record ID.
+- The submission date and the lookback window of each kind of event.
 - The facts the system worked out, each with its ID, value and evidence pointers.
 - The score, the band limits, the risk factors applied (with their points, the
   facts they came from and their evidence), the knockout and refer rules that
@@ -186,9 +187,10 @@ the factors listed.
 **considerations**: things that matter for underwriting but that the rule table
 does not score, for example an accident about to fall out of a lookback window,
 use of the car to earn money, or a statement that plays down a recorded event. Do
-not repeat what a factor already scores. For each one, write a one-sentence
-`summary` and set `warrants_human_review` to true if a human should look at it
-before any decision.
+not repeat what a factor already scores. An event older than its lookback window
+is left out of the score on purpose, by policy; it is not a scoring mistake. For
+each one, write a one-sentence `summary` and set `warrants_human_review` to true
+if a human should look at it before any decision.
 
 Each consideration needs `evidence`: pointers to the fields that support it. A
 pointer has a `source_id`, which is a record ID from `<source_records>` or the
