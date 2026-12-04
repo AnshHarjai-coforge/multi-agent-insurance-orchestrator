@@ -17,12 +17,12 @@ from tests.helpers import (
 )
 
 
-def _run(tmp_path, ids, settings=None, fault_flag=None):
-    """Run a batch of scenarios two at a time; return the store and the lines."""
+def _results(tmp_path, ids, settings=None, fault_flag=None):
+    """Run a batch of scenarios two at a time; return the store and the results."""
     if settings is None:
         settings = make_settings()
     components = make_components(tmp_path)
-    lines = run_batch(
+    results = run_batch(
         ids,
         components,
         settings,
@@ -30,7 +30,16 @@ def _run(tmp_path, ids, settings=None, fault_flag=None):
         concurrency=2,
         fault_flag=fault_flag,
     )
-    return components.store, lines
+    return components.store, results
+
+
+def _run(tmp_path, ids, settings=None, fault_flag=None):
+    """Run a batch of scenarios two at a time; return the store and the lines."""
+    store, results = _results(tmp_path, ids, settings, fault_flag)
+    lines = []
+    for result in results:
+        lines.append(result.line)
+    return store, lines
 
 
 def _copied_data_settings(tmp_path):
@@ -179,3 +188,35 @@ def test_run_batch_fault_flag_applies_to_every_case(tmp_path):
     _, lines = _run(tmp_path, ["SCN-01", "SCN-04"], fault_flag="intake:3")
 
     assert [lines[0].split()[2], lines[1].split()[2]] == ["REFER", "REFER"]
+
+
+# ---------- run_batch: decided or not ----------
+
+
+def test_run_batch_decided_case_is_marked_decided(tmp_path):
+    _, results = _results(tmp_path, ["SCN-01"])
+
+    assert results[0].decided is True
+
+
+def test_run_batch_escalated_case_is_marked_decided(tmp_path):
+    # An escalated case ends REFER, a complete outcome (PRD S, check d).
+    _, results = _results(tmp_path, ["SCN-08"])
+
+    assert results[0].decided is True
+
+
+def test_run_batch_stopped_case_is_marked_not_decided(tmp_path):
+    settings = _missing_scn01_answers_settings(tmp_path)
+
+    _, results = _results(tmp_path, ["SCN-01"], settings)
+
+    assert results[0].decided is False
+
+
+def test_run_batch_unexpected_error_case_is_marked_not_decided(tmp_path):
+    settings = _unreadable_scn01_answers_settings(tmp_path)
+
+    _, results = _results(tmp_path, ["SCN-01"], settings)
+
+    assert results[0].decided is False
