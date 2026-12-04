@@ -1,6 +1,7 @@
 """Case Detail tabs: Decision, Risk, Application & Facts and Cost (PRD L)."""
 
 import html
+import re
 
 import streamlit as st
 from pydantic import JsonValue
@@ -313,15 +314,66 @@ def show_statement(final_state: dict[str, JsonValue], intake: IntakeResult) -> N
     quotes = []
     for item in model_items(AgentName.INTAKE, as_object(final_state["intake"])):
         for ref in item.evidence:
-            if ref.quote is not None and ref.quote in statement:
+            if ref.quote is not None:
                 quotes.append(ref.quote)
-    text = html.escape(statement)
-    for quote in quotes:
-        escaped = html.escape(quote)
-        text = text.replace(escaped, "<mark>" + escaped + "</mark>")
+    text = marked_statement(statement, quotes)
     st.markdown("**The applicant's statement** (quotes the model used are marked)")
-    # The statement is escaped above, so the applicant cannot add HTML.
+    # marked_statement escapes the statement, so the applicant cannot add HTML.
     st.html(f"<blockquote>{text}</blockquote>")
+
+
+def marked_statement(statement: str, quotes: list[str]) -> str:
+    """Return the statement as HTML, with every place a quote matches marked.
+
+    A quote matches as Python's evidence check compares text: ignoring case and
+    how many spaces or line breaks sit between words. Matches that overlap are
+    joined, so each part of the statement is marked once.
+    """
+    spans = []
+    for quote in quotes:
+        for span in quote_spans(statement, quote):
+            spans.append(span)
+    return html_with_marks(statement, merged_spans(spans))
+
+
+def quote_spans(statement: str, quote: str) -> list[list[int]]:
+    """Return the [start, end] of each place in the statement the quote matches."""
+    words = quote.split()
+    if not words:
+        return []
+    escaped_words = []
+    for word in words:
+        # Escaped, so a "$" or "(" in the quote is matched as written.
+        escaped_words.append(re.escape(word))
+    # Any run of spaces and line breaks between two words counts as one gap.
+    pattern = r"\s+".join(escaped_words)
+    spans = []
+    for match in re.finditer(pattern, statement, re.IGNORECASE):
+        spans.append([match.start(), match.end()])
+    return spans
+
+
+def merged_spans(spans: list[list[int]]) -> list[list[int]]:
+    """Return the spans in order, with overlapping or touching ones joined."""
+    merged: list[list[int]] = []
+    for span in sorted(spans):
+        if merged and span[0] <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], span[1])
+        else:
+            merged.append([span[0], span[1]])
+    return merged
+
+
+def html_with_marks(text: str, spans: list[list[int]]) -> str:
+    """Return the text escaped as HTML, with each span wrapped in <mark>."""
+    parts = []
+    start = 0
+    for span in spans:
+        parts.append(html.escape(text[start : span[0]]))
+        parts.append("<mark>" + html.escape(text[span[0] : span[1]]) + "</mark>")
+        start = span[1]
+    parts.append(html.escape(text[start:]))
+    return "".join(parts)
 
 
 def show_issues(final_state: dict[str, JsonValue], intake: IntakeResult) -> None:
