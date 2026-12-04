@@ -373,3 +373,34 @@ def test_recorder_last_attempt_of_an_agent_that_never_started_raises_key_error()
 
     with pytest.raises(KeyError):
         recorder.last_attempt(AgentName.ENRICHMENT)
+
+
+# ---------- listener ----------
+
+
+def test_recorder_with_a_listener_passes_it_each_event():
+    heard = []
+    recorder = TraceRecorder(
+        [].append, "C-1", make_settings(), FixedClock([FIXED_TIME] * 3), heard.append
+    )
+
+    recorder.case_submitted()
+    recorder.attempt_started(AgentName.INTAKE, 1, RECEIVED)
+
+    assert _seqs(heard) == [1, 2]
+
+
+def test_recorder_listener_hears_an_event_only_after_it_is_saved():
+    saved = []
+    saved_counts = []
+
+    def listener(event):
+        saved_counts.append(len(saved))
+
+    recorder = TraceRecorder(
+        saved.append, "C-1", make_settings(), FixedClock([FIXED_TIME]), listener
+    )
+
+    recorder.case_submitted()
+
+    assert saved_counts == [1]
