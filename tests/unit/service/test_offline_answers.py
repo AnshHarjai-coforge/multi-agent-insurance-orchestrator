@@ -192,6 +192,22 @@ def test_save_offline_answers_looks_only_at_the_latest_cases(tmp_path):
     assert not (synthetic_dir / "offline_llm_responses" / "SCN-01.json").exists()
 
 
+def test_save_offline_answers_uses_the_newest_case_that_met_its_expectation(
+    tmp_path,
+):
+    components = make_components(tmp_path)
+    good = _submit(components, "SCN-01")
+    # A newer SCN-01 case where the model proposed REFER, which the gates allow.
+    answers = load_offline_answers(SYNTHETIC_DIR, "SCN-01")
+    answers[AgentName.RECOMMENDATION]["proposed_outcome"] = "REFER"
+    _submit(components, "SCN-01", llm=FakeLLMClient(answers))
+    synthetic_dir = _synthetic_dir(tmp_path)
+
+    lines = save_offline_answers(components.store, synthetic_dir, 2)
+
+    assert lines == [f"SCN-01: saved from case {good.case_id}"]
+
+
 def test_save_offline_answers_returns_one_line_per_scenario(tmp_path):
     components = make_components(tmp_path)
     _submit(components, "SCN-01")
