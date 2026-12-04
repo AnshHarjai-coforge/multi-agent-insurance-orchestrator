@@ -105,7 +105,11 @@ def main() -> None:
     except (ValueError, OSError, PolicyError) as error:
         fail(f"settings problem: {error}")
     cases = latest_live_cases(components.store, args.latest)
-    rows = scenario_outcome_rows(cases, settings.synthetic_data_dir)
+    try:
+        rows = scenario_outcome_rows(cases, settings.synthetic_data_dir)
+    except ValueError as error:
+        # A case's scenario is no longer in scenarios.json.
+        fail(f"{error}; it is not in data/synthetic/scenarios.json")
     if not rows:
         fail("no decided live cases from a scenario in the case store")
     lines = table_lines(rows)

@@ -4,7 +4,9 @@ Usage: uv run python scripts/run_batch.py --scenarios all [--llm fake|foundry]
        uv run python scripts/run_batch.py --scenarios SCN-01,SCN-02,SCN-04 --repeat 4
 --repeat runs the whole list that many times. --concurrency sets how many cases run
 at once (default BATCH_CONCURRENCY). --llm foundry calls Claude and costs money;
-each case checks the spending cap (MAX_BUDGET_USD) before it starts.
+each case checks the spending cap (MAX_BUDGET_USD) before it starts. Cases running
+at once all pass that check before any records its cost, so a batch can end up to
+--concurrency cases over the cap.
 Then: uv run python scripts/cost_report.py --latest <number of cases>
 """
 

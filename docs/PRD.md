@@ -719,7 +719,7 @@ The case records its `llm_mode` (foundry or fake), so fake runs can be left out 
 ### M.5 Project spending cap (decided 2026-12-01)
 
 - **Cap:** `max_budget_usd = 350.0`, a `Settings` field (and a line in `.env.example`). It is sized as if **every agent used Opus 5**, the most capable provisioned model, so it still holds if the eval moves agents back to Opus.
-- **Enforcement:** before each live case, the case service adds up the measured cost of every live LLM call recorded in the SQLite case store. If the total has reached the cap, it refuses to start the case with a clear error. Fake and replayed runs cost nothing and are not counted. A case that starts under the cap may finish slightly over it (one case at most, about $1 typically and $4.80 in the worst case).
+- **Enforcement:** before each live case, the case service adds up the measured cost of every live LLM call recorded in the SQLite case store. If the total has reached the cap, it refuses to start the case with a clear error. Fake and replayed runs cost nothing and are not counted. A case that starts under the cap may finish slightly over it (about $1 typically and $4.80 in the worst case per case). A batch runs several cases at once, and each passes the check before any of them records its cost, so the total can pass the cap by up to one case per case running (`--concurrency`, default 2; noted after the Phase 7 code review).
 - **Where it lives:** in `src/service/`, because only the service and orchestration layers may read the case store (P.3). The LLM gateway stays unaware of budgets.
 - **Planning estimate behind the number:**
   - about $0.40–0.45 per typical case (pessimistic ≈ $1)
@@ -1160,6 +1160,16 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
   - **All 13 scenarios on the final prompts:** 12 of 13 matched, with 0 rejected items, $0.092 per case and p95 46.5 s. SCN-08 is approved as it should be without its Phase 8 fault plan.
   - The offline answers were re-recorded from runs on the final prompts (12 files; SCN-09 stays `{}`; SCN-08 copies SCN-07's). The five rounds cost $8.76.
 - **The outcome report** (`scripts/outcome_report.py --latest N [--markdown]`, `scenario_outcome_rows` in `src/service/outcome_report.py`, `ScenarioOutcomeRow` in `src/schemas/outcome_report.py`) gives one row per scenario: the expected outcome, each run's outcome, the runs that matched the expected outcome and reason codes, the review flags, and the rejected items. It exists to compare prompt changes.
+- **Code review fixes (2026-12-04):**
+  - A batch case that fails with any error, not only our LLM errors (for example a bug or a locked database), now ends with a "stopped (unexpected …)" line, and the rest of the batch still runs and prints.
+  - The risk prompt also says that claims paying $1,000 or less (`min_claim_paid_usd`) are not counted, since that rule also leaves events out on purpose. It was not re-measured live: the line only states a rule the code already applies.
+  - `cost_summary` with no cases raises `ValueError`, as its docstring says.
+  - The outcome report's totals come from `outcome_totals` in `src/service/outcome_report.py`, not from the script. `ScenarioOutcomeRow.runs` is gone, because it is the length of `outcomes`.
+  - `FoundryLLMClient` takes only the SDK client and `Settings`, so the output limit has one source (`llm_max_tokens`).
+  - The tests share one `submit_scenario` helper in `tests/helpers.py`.
+  - The spending cap's wording (M.5, `check_spending_cap`, `run_batch.py`) says a batch can pass the cap by up to one case per case running at once. The offline-answer docstrings say each file comes from the newest case that met its expectation.
+  - `outcome_report.py` and `save_offline_answers.py` print a short message, not a traceback, for a case whose scenario is no longer in the catalogue.
+  - **Kept:** `cost_report.py` still works out "Python ms" as `agent_ms − llm_ms` when it prints. Storing it on `CaseCostRow` would add a field that can be worked out from two others, which "Keeping shapes small" forbids; the subtraction is display, not business logic.
 
 **Optional add-ons (only after the project is complete; each is standalone):**
 

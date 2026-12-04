@@ -3,8 +3,10 @@
 Each live attempt event keeps the model's answer, still labelled by the privacy
 layer (ADR-0006). Replaying a labelled answer works because the same inputs give
 the same prompt, and so the same labels. A scenario's offline file is rebuilt from
-its newest live case, but only when that case reached the scenario's expected
-result with nothing rejected, so one off run cannot break the end-to-end tests.
+its newest live case that reached the scenario's expected result with nothing
+rejected, so one off run cannot break the end-to-end tests; when none did, the
+file is kept. The answers belong to the prompts they were given, so the cases
+read should all have run on the current prompts.
 """
 
 from pathlib import Path

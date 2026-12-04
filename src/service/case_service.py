@@ -33,7 +33,9 @@ class SpendingCapError(Exception):
 def check_spending_cap(store: CaseStore, max_budget_usd: float) -> None:
     """Refuse to start a live case once measured live spend reaches the cap (M.5).
 
-    A case that starts under the cap may finish slightly over it.
+    A case that starts under the cap may finish slightly over it. Cases that run
+    at the same time (a batch) each pass this check before any of them records
+    its cost, so the total can pass the cap by up to one case per case running.
 
     Raises:
         SpendingCapError: the recorded live spend is at or above the cap.
