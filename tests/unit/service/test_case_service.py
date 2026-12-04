@@ -443,7 +443,9 @@ def test_submit_case_with_a_listener_passes_it_every_event_of_the_case(tmp_path)
     components = make_components(tmp_path)
     heard = []
 
-    record = _submit_listening(components, "SCN-01", offline_llm("SCN-01"), heard.append)
+    record = _submit_listening(
+        components, "SCN-01", offline_llm("SCN-01"), heard.append
+    )
 
     assert heard == get_case_events(components.store, record.case_id)
 

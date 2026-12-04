@@ -35,17 +35,21 @@ class TraceRecorder:
         case_id: str,
         settings: Settings,
         clock: Callable[[], datetime],
+        listener: Callable[[CaseEvent], None] | None = None,
     ) -> None:
         """Keep where to save events, which case this is, the prices and the clock.
 
         save_event is the case store's append_event in a real run. It is passed
         in as a function because this layer may not import the storage layer.
+        listener, when given, hears each event once it is saved; the app uses it
+        to show progress live, failed attempts included (PRD L).
         """
         self.save_event = save_event
         self.case_id = case_id
         self.settings = settings
         # Passed in, so tests can fix the time.
         self.clock = clock
+        self.listener = listener
         self.last_seq = 0
         # The error handler reads these: LangGraph's NodeError carries no
         # attempt number.
@@ -74,6 +78,9 @@ class TraceRecorder:
             payload=payload,
         )
         self.save_event(event)
+        # Only after the save, so whatever the listener shows is already stored.
+        if self.listener is not None:
+            self.listener(event)
         logger.info(
             "case %s event %s %s agent=%s attempt=%s",
             self.case_id,

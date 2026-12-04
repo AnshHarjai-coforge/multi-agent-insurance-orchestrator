@@ -120,6 +120,7 @@ def submit_case(
     components: Components,
     settings: Settings,
     clock: Callable[[], datetime],
+    listener: Callable[[CaseEvent], None] | None = None,
 ) -> CaseRecord:
     """Create a case, run the pipeline on it, save its decision and return it.
 
@@ -135,6 +136,8 @@ def submit_case(
         components: the case store, records and policy.
         settings: prices, models, effort and the spending cap.
         clock: returns the current time; tests pass a fixed one.
+        listener: hears each event of the case as it is saved, on this thread;
+            the app passes one to show progress live. None for scripts.
 
     Raises:
         ValueError: the application's structure is wrong (see
@@ -168,7 +171,9 @@ def submit_case(
         decided_at=None,
     )
     components.store.create_case(record)
-    recorder = TraceRecorder(components.store.append_event, case_id, settings, clock)
+    recorder = TraceRecorder(
+        components.store.append_event, case_id, settings, clock, listener
+    )
     recorder.case_submitted()
     context = RunContext(llm, components.sources, components.policy, recorder, settings)
     policy_version = components.policy.meta.policy_version
