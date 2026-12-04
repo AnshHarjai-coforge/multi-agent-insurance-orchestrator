@@ -83,6 +83,21 @@ FORBIDDEN_IMPORTS = {
         "src.ui",
     ],
     "src/service": ["streamlit", "src.ui"],
+    # The app talks only to the service (PRD L); it may also read the shapes the
+    # service returns (src.schemas) and the settings (src.config).
+    "src/ui": [
+        "langgraph",
+        "sqlite3",
+        "anthropic",
+        "langsmith",
+        "src.storage",
+        "src.observability",
+        "src.orchestration",
+        "src.agents",
+        "src.rules",
+        "src.evidence",
+        "src.llm",
+    ],
     # Configuration sits at the bottom, so it may not import anything from the project.
     "src/config.py": ["src"],
 }
