@@ -16,10 +16,10 @@ from rich.table import Table
 
 from src.config import load_settings
 from src.rules.policy import PolicyError
-from src.schemas.outcome_report import ScenarioOutcomeRow
+from src.schemas.outcome_report import OutcomeTotals, ScenarioOutcomeRow
 from src.service.build import build_components
 from src.service.case_service import latest_live_cases
-from src.service.outcome_report import scenario_outcome_rows
+from src.service.outcome_report import outcome_totals, scenario_outcome_rows
 
 
 def fail(message: str) -> NoReturn:
@@ -67,20 +67,11 @@ def table_lines(rows: list[ScenarioOutcomeRow]) -> list[list[str]]:
     return lines
 
 
-def totals_line(rows: list[ScenarioOutcomeRow]) -> str:
+def totals_line(totals: OutcomeTotals) -> str:
     """Return one line with the totals over every scenario."""
-    runs = 0
-    matched = 0
-    review_flags = 0
-    rejected_items = 0
-    for row in rows:
-        runs = runs + row.runs
-        matched = matched + row.matched
-        review_flags = review_flags + row.review_flags
-        rejected_items = rejected_items + row.rejected_items
     return (
-        f"matched {matched} of {runs} runs; {review_flags} review flags; "
-        f"{rejected_items} rejected items"
+        f"matched {totals.matched} of {totals.runs} runs; "
+        f"{totals.review_flags} review flags; {totals.rejected_items} rejected items"
     )
 
 
@@ -119,9 +110,9 @@ def main() -> None:
         fail("no decided live cases from a scenario in the case store")
     lines = table_lines(rows)
     if args.markdown:
-        print_markdown(lines, totals_line(rows))
+        print_markdown(lines, totals_line(outcome_totals(rows)))
     else:
-        print_rich(lines, totals_line(rows))
+        print_rich(lines, totals_line(outcome_totals(rows)))
 
 
 if __name__ == "__main__":

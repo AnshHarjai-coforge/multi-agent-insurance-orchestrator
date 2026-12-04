@@ -170,7 +170,7 @@ def score_lines(assessment: RiskAssessment, bands: Bands) -> list[str]:
 
 
 def window_lines(intake: IntakeResult, history: HistoryRules) -> list[str]:
-    """Give the submission date and how far back each kind of event is counted.
+    """Give the submission date, each lookback window and the smallest claim counted.
 
     Without them the model cannot tell an event the rules left out on purpose
     (older than its window) from one they missed, and it guessed (Phase 7).
@@ -185,8 +185,10 @@ def window_lines(intake: IntakeResult, history: HistoryRules) -> list[str]:
         f"major violations {history.major_violation_months} months, "
         f"DUIs {history.dui_months} months, "
         f"at-fault accidents {history.at_fault_accident_months} months, "
-        f"other paid claims {history.other_claim_months} months. "
-        "An older event is left out of the score on purpose, by policy."
+        f"other paid claims {history.other_claim_months} months; claims that "
+        f"paid ${history.min_claim_paid_usd:,} or less are not counted. "
+        "An older event or a smaller claim is left out of the score on purpose, "
+        "by policy."
     ]
 
 

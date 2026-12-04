@@ -105,4 +105,18 @@ def rejected_item_count(final_state: dict[str, JsonValue]) -> int:
 
 def outcome_totals(rows: list[ScenarioOutcomeRow]) -> OutcomeTotals:
     """Add up every scenario's runs, matches, review flags and rejected items."""
-    raise NotImplementedError
+    matched = 0
+    runs = 0
+    review_flags = 0
+    rejected_items = 0
+    for row in rows:
+        matched = matched + row.matched
+        runs = runs + len(row.outcomes)
+        review_flags = review_flags + row.review_flags
+        rejected_items = rejected_items + row.rejected_items
+    return OutcomeTotals(
+        matched=matched,
+        runs=runs,
+        review_flags=review_flags,
+        rejected_items=rejected_items,
+    )

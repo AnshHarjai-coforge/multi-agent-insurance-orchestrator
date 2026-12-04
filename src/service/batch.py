@@ -79,7 +79,10 @@ def run_batch_case(
     settings: Settings,
     clock: Callable[[], datetime],
 ) -> str:
-    """Run one scenario as a case and describe how it ended in one line."""
+    """Run one scenario as a case and describe how it ended in one line.
+
+    Any error ends only this case: the line says it stopped and why.
+    """
     try:
         application = load_scenario_application(
             settings.synthetic_data_dir, scenario_id
@@ -95,6 +98,10 @@ def run_batch_case(
     ) as error:
         # The failed attempt is in the trace; the case stays RUNNING in the store.
         return f"{scenario_id} stopped: {error}"
+    except Exception as error:
+        # Anything else (a bug, a locked database) must not stop the other cases
+        # or lose their lines, so it is reported here too, by its kind.
+        return f"{scenario_id} stopped (unexpected {type(error).__name__}): {error}"
     if record.final_state is None or record.decided_at is None:
         return f"{scenario_id} {record.case_id} has no decision"
     decision = SystemDecision.model_validate(record.final_state["system_decision"])

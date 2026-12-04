@@ -154,6 +154,8 @@ def cost_summary(cases: list[CaseRecord], case_rows: list[CaseCostRow]) -> CostS
     Raises:
         ValueError: there are no cases.
     """
+    if not case_rows:
+        raise ValueError("no cases")
     walls: list[float] = []
     costs: list[float] = []
     for row in case_rows:
