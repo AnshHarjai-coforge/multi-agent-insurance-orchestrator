@@ -140,8 +140,9 @@ def submit_case(
         ValueError: the application's structure is wrong (see
             validate_application_payload); no case is created.
         SpendingCapError: a live case would start with the cap already reached.
-        RetryableError, NonRetryableError: an agent failed (no retries until
-            Phase 8); its failed attempt is already recorded.
+
+    An agent that fails for good does not raise: the error handler escalates the
+    case, which is decided REFER with the failure recorded in its escalation.
     """
     problems = validate_application_payload(application_raw)
     if problems:

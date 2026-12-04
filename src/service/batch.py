@@ -12,9 +12,8 @@ from pathlib import Path
 
 from src.config import Settings
 from src.evidence.dataset import load_catalogue, load_scenario_application
-from src.llm.errors import NonRetryableError, RetryableError
 from src.schemas.case import SystemDecision
-from src.service.build import Components, build_llm
+from src.service.build import Components, build_llm, choose_fault_plan
 from src.service.case_service import SpendingCapError, submit_case
 
 
@@ -57,14 +56,20 @@ def run_batch(
 
     `concurrency` cases run at once, each on its own thread; a low number keeps
     a live batch inside the Foundry rate limits (R5). A case that stops does not
-    stop the others: its line says why.
+    stop the others: its line says why. Each case uses its scenario's fault
+    plan, unless fault_flag (the --fault text) replaces it for every case.
     """
     futures = []
     with ThreadPoolExecutor(max_workers=concurrency) as executor:
         for scenario_id in scenario_ids:
             futures.append(
                 executor.submit(
-                    run_batch_case, scenario_id, components, settings, clock
+                    run_batch_case,
+                    scenario_id,
+                    components,
+                    settings,
+                    clock,
+                    fault_flag,
                 )
             )
     # Read in the order submitted, whichever case finished first.
@@ -79,25 +84,24 @@ def run_batch_case(
     components: Components,
     settings: Settings,
     clock: Callable[[], datetime],
+    fault_flag: str | None,
 ) -> str:
     """Run one scenario as a case and describe how it ended in one line.
 
-    Any error ends only this case: the line says it stopped and why.
+    An agent that fails for good escalates the case, which then ends REFER like
+    any other. Any error outside the agents ends only this case: the line says
+    it stopped and why.
     """
     try:
         application = load_scenario_application(
             settings.synthetic_data_dir, scenario_id
         )
-        llm = build_llm(settings, scenario_id, None)
+        fault_plan = choose_fault_plan(
+            settings.synthetic_data_dir, scenario_id, fault_flag
+        )
+        llm = build_llm(settings, scenario_id, fault_plan)
         record = submit_case(application, scenario_id, llm, components, settings, clock)
-    except (
-        SpendingCapError,
-        ValueError,
-        OSError,
-        RetryableError,
-        NonRetryableError,
-    ) as error:
-        # The failed attempt is in the trace; the case stays RUNNING in the store.
+    except (SpendingCapError, ValueError, OSError) as error:
         return f"{scenario_id} stopped: {error}"
     except Exception as error:
         # Anything else (a bug, a locked database) must not stop the other cases

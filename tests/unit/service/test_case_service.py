@@ -392,36 +392,36 @@ def test_build_llm_with_a_fault_plan_keeps_the_plan():
 
 
 def test_choose_fault_plan_without_a_flag_uses_the_scenarios_plan():
-    plan = choose_fault_plan(make_settings(), "SCN-08", None)
+    plan = choose_fault_plan(SYNTHETIC_DIR, "SCN-08", None)
 
     assert plan == FaultPlan(agent=AgentName.RISK_SCORING, timeouts=3)
 
 
 def test_choose_fault_plan_scenario_without_a_plan_gives_none():
-    plan = choose_fault_plan(make_settings(), "SCN-01", None)
+    plan = choose_fault_plan(SYNTHETIC_DIR, "SCN-01", None)
 
     assert plan is None
 
 
 def test_choose_fault_plan_flag_replaces_the_scenarios_plan():
-    plan = choose_fault_plan(make_settings(), "SCN-08", "enrichment:1")
+    plan = choose_fault_plan(SYNTHETIC_DIR, "SCN-08", "enrichment:1")
 
     assert plan == FaultPlan(agent=AgentName.ENRICHMENT, timeouts=1)
 
 
 def test_choose_fault_plan_flag_none_turns_the_scenarios_plan_off():
-    plan = choose_fault_plan(make_settings(), "SCN-08", "none")
+    plan = choose_fault_plan(SYNTHETIC_DIR, "SCN-08", "none")
 
     assert plan is None
 
 
 def test_choose_fault_plan_file_without_a_flag_gives_none():
-    plan = choose_fault_plan(make_settings(), None, None)
+    plan = choose_fault_plan(SYNTHETIC_DIR, None, None)
 
     assert plan is None
 
 
 def test_choose_fault_plan_file_with_a_flag_uses_the_flag():
-    plan = choose_fault_plan(make_settings(), None, "intake:3")
+    plan = choose_fault_plan(SYNTHETIC_DIR, None, "intake:3")
 
     assert plan == FaultPlan(agent=AgentName.INTAKE, timeouts=3)

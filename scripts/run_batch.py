@@ -7,6 +7,8 @@ at once (default BATCH_CONCURRENCY). --llm foundry calls Claude and costs money;
 each case checks the spending cap (MAX_BUDGET_USD) before it starts. Cases running
 at once all pass that check before any records its cost, so a batch can end up to
 --concurrency cases over the cap.
+Each scenario uses its own fault plan (SCN-07, SCN-08); --fault AGENT:TIMEOUTS
+applies one plan to every case instead, and --fault none turns faults off.
 Then: uv run python scripts/cost_report.py --latest <number of cases>
 """
 
@@ -16,6 +18,7 @@ import time
 from typing import NoReturn
 
 from src.config import load_settings
+from src.llm.faults import parse_fault_flag
 from src.rules.policy import PolicyError
 from src.service.batch import batch_scenario_ids, run_batch
 from src.service.build import build_components, start_logging, utc_now
@@ -36,6 +39,11 @@ def parse_args(default_llm: str, default_concurrency: int) -> argparse.Namespace
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--concurrency", type=int, default=default_concurrency)
     parser.add_argument("--llm", choices=["fake", "foundry"], default=default_llm)
+    parser.add_argument(
+        "--fault",
+        help="AGENT:TIMEOUTS such as risk_scoring:2, or none; "
+        "replaces every scenario's own fault plan",
+    )
     return parser.parse_args()
 
 
@@ -48,6 +56,12 @@ def main() -> None:
     args = parse_args(settings.llm_mode, settings.batch_concurrency)
     if args.concurrency < 1:
         fail("--concurrency must be 1 or more")
+    if args.fault is not None:
+        try:
+            # Checked once here, so a typo stops the batch before any case runs.
+            parse_fault_flag(args.fault)
+        except ValueError as error:
+            fail(str(error))
     settings = settings.model_copy(update={"llm_mode": args.llm})
     start_logging(settings)
     try:
@@ -59,7 +73,7 @@ def main() -> None:
         fail(f"problem: {error}")
     print(f"running {len(ids)} cases, {args.concurrency} at a time, llm={args.llm}")
     started = time.monotonic()
-    lines = run_batch(ids, components, settings, utc_now, args.concurrency, None)
+    lines = run_batch(ids, components, settings, utc_now, args.concurrency, args.fault)
     elapsed = time.monotonic() - started
     for line in lines:
         print(line)
