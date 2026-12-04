@@ -29,3 +29,14 @@ def call_cost_usd(
     if settings.us_data_zone:
         cost = cost * settings.us_data_zone_price_multiplier
     return cost
+
+
+def call_cost_parts_usd(
+    settings: Settings, deployment: str, input_tokens: int, output_tokens: int
+) -> list[float]:
+    """Return the price of one call's input and of its output, in USD, in that order.
+
+    Raises:
+        ValueError: the deployment is neither the Opus nor the Sonnet one.
+    """
+    raise NotImplementedError

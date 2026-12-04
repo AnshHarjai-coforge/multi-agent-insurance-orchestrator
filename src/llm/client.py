@@ -10,9 +10,9 @@ from typing import Any, Protocol
 import anthropic
 import langsmith
 from anthropic.types import Message
-from pydantic import BaseModel, SecretStr, ValidationError
+from pydantic import BaseModel, ValidationError
 
-from src.config import Effort
+from src.config import Effort, Settings
 from src.llm.errors import LLMRefusalError, NonRetryableError, RetryableError
 from src.schemas.common import AgentName
 
@@ -64,7 +64,7 @@ class LLMClient(Protocol):
         ...
 
 
-def traced_outputs(result: LLMResult[Any]) -> dict[str, Any]:
+def traced_outputs(result: LLMResult[Any], settings: Settings) -> dict[str, Any]:
     """Describe a finished call for LangSmith: the answer, stop reason and tokens.
 
     usage_metadata is the key LangSmith reads token counts from. The answer is
@@ -84,10 +84,19 @@ def traced_outputs(result: LLMResult[Any]) -> dict[str, Any]:
 class FoundryLLMClient:
     """Calls Claude on Microsoft Foundry and turns every SDK failure into our errors."""
 
-    def __init__(self, sdk_client: anthropic.AnthropicFoundry, max_tokens: int) -> None:
-        """Keep the SDK client (built by make_foundry_client) and the output limit."""
+    def __init__(
+        self,
+        sdk_client: anthropic.AnthropicFoundry,
+        max_tokens: int,
+        settings: Settings,
+    ) -> None:
+        """Keep the SDK client, the output limit, and the settings with the prices.
+
+        The prices let each traced call carry its cost to LangSmith (R6).
+        """
         self.sdk_client = sdk_client
         self.max_tokens = max_tokens
+        self.settings = settings
 
     def complete[OutputT: BaseModel](
         self,
@@ -123,7 +132,7 @@ class FoundryLLMClient:
             metadata={"ls_provider": "anthropic", "ls_model_name": deployment},
         ) as run:
             result = self.call_model(deployment, effort, system, user, output_type)
-            run.end(outputs=traced_outputs(result))
+            run.end(outputs=traced_outputs(result, self.settings))
         return result
 
     def call_model[OutputT: BaseModel](
@@ -263,34 +272,28 @@ def answer_text(message: Message) -> str | None:
     return None
 
 
-def make_foundry_client(
-    auth_mode: str,
-    resource: str,
-    api_key: SecretStr | None,
-    timeout_seconds: float,
-    max_tokens: int,
-) -> FoundryLLMClient:
-    """Build the real Foundry client. Nothing is sent until the first call.
+def make_foundry_client(settings: Settings) -> FoundryLLMClient:
+    """Build the real Foundry client from Settings; nothing is sent until a call.
 
     SDK retries are off (max_retries=0): LangGraph's RetryPolicy is the one retry
     mechanism, so 3 graph attempts never silently become 9 calls (PRD K).
 
     Raises:
-        ValueError: a setting needed to reach Foundry is missing, or auth_mode
+        ValueError: a setting needed to reach Foundry is missing, or AUTH_MODE
             asks for Entra ID, which is not built yet (Phase 3 decision).
     """
-    if auth_mode != "api_key":
+    if settings.auth_mode != "api_key":
         raise ValueError(
-            f"AUTH_MODE={auth_mode} is not built yet; set AUTH_MODE=api_key"
+            f"AUTH_MODE={settings.auth_mode} is not built yet; set AUTH_MODE=api_key"
         )
-    if resource == "":
+    if settings.anthropic_foundry_resource == "":
         raise ValueError("ANTHROPIC_FOUNDRY_RESOURCE is not set")
-    if api_key is None:
+    if settings.anthropic_foundry_api_key is None:
         raise ValueError("ANTHROPIC_FOUNDRY_API_KEY is not set")
     sdk_client = anthropic.AnthropicFoundry(
-        resource=resource,
-        api_key=api_key.get_secret_value(),
+        resource=settings.anthropic_foundry_resource,
+        api_key=settings.anthropic_foundry_api_key.get_secret_value(),
         max_retries=0,
-        timeout=timeout_seconds,
+        timeout=settings.llm_timeout_seconds,
     )
-    return FoundryLLMClient(sdk_client, max_tokens)
+    return FoundryLLMClient(sdk_client, settings.llm_max_tokens, settings)

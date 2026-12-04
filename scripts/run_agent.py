@@ -82,13 +82,7 @@ def make_llm(settings: Settings, llm_mode: str, offline: FakeLLMClient) -> LLMCl
     """
     if llm_mode == "fake":
         return offline
-    return make_foundry_client(
-        settings.auth_mode,
-        settings.anthropic_foundry_resource,
-        settings.anthropic_foundry_api_key,
-        settings.llm_timeout_seconds,
-        settings.llm_max_tokens,
-    )
+    return make_foundry_client(settings)
 
 
 def client_for(

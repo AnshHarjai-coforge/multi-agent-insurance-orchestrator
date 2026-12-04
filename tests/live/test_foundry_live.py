@@ -35,13 +35,7 @@ def live_result(request):
     deployment = settings.sonnet_deployment
     if request.param == "opus":
         deployment = settings.opus_deployment
-    client = make_foundry_client(
-        auth_mode=settings.auth_mode,
-        resource=settings.anthropic_foundry_resource,
-        api_key=settings.anthropic_foundry_api_key,
-        timeout_seconds=settings.llm_timeout_seconds,
-        max_tokens=settings.llm_max_tokens,
-    )
+    client = make_foundry_client(settings)
 
     result = client.complete(
         agent=AgentName.INTAKE,

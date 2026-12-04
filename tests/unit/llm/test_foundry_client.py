@@ -12,13 +12,15 @@ from pydantic import SecretStr
 
 from src.llm.client import (
     FoundryLLMClient,
+    LLMResult,
     make_foundry_client,
     map_sdk_error,
     read_result,
+    traced_outputs,
 )
 from src.llm.errors import LLMRefusalError, NonRetryableError, RetryableError
 from src.schemas.common import AgentName
-from tests.helpers import SampleOutput
+from tests.helpers import SampleOutput, make_settings
 
 VALID_JSON = '{"summary": "Commuter, no incidents.", "flagged": false}'
 TEST_API_KEY = SecretStr("test-key")
@@ -85,7 +87,7 @@ class _FakeSDK:
 
 def _complete(sdk):
     """Call a FoundryLLMClient over a fake SDK the way an agent would."""
-    client = FoundryLLMClient(sdk, max_tokens=16000)
+    client = FoundryLLMClient(sdk, max_tokens=16000, settings=make_settings())
     return client.complete(
         agent=AgentName.INTAKE,
         deployment="claude-sonnet-5",
@@ -404,13 +406,14 @@ def test_complete_refusal_raises_refusal_error():
 
 def _make(auth_mode="api_key", resource="my-resource", api_key=TEST_API_KEY):
     """Build the real client with test values; nothing is sent to the network."""
-    return make_foundry_client(
+    settings = make_settings(
         auth_mode=auth_mode,
-        resource=resource,
-        api_key=api_key,
-        timeout_seconds=90.0,
-        max_tokens=16000,
+        anthropic_foundry_resource=resource,
+        anthropic_foundry_api_key=api_key,
+        llm_timeout_seconds=90.0,
+        llm_max_tokens=16000,
     )
+    return make_foundry_client(settings)
 
 
 def test_make_foundry_client_turns_sdk_retries_off():
@@ -439,3 +442,37 @@ def test_make_foundry_client_empty_resource_raises_value_error():
 def test_make_foundry_client_entra_id_is_not_built_yet():
     with pytest.raises(ValueError):
         _make(auth_mode="entra_id")
+
+
+# ---------- traced_outputs ----------
+
+
+def _sonnet_result():
+    """A finished Sonnet call of 1,000 input and 1,000 output tokens."""
+    return LLMResult[SampleOutput](
+        output=SampleOutput(summary="ok", flagged=False),
+        deployment="claude-sonnet-5",
+        input_tokens=1_000,
+        output_tokens=1_000,
+        duration_ms=1200,
+        stop_reason="end_turn",
+        request_id="req_1",
+    )
+
+
+def test_traced_outputs_usage_holds_the_input_cost():
+    outputs = traced_outputs(_sonnet_result(), make_settings())
+
+    assert outputs["usage_metadata"]["input_cost"] == pytest.approx(0.002)
+
+
+def test_traced_outputs_usage_holds_the_output_cost():
+    outputs = traced_outputs(_sonnet_result(), make_settings())
+
+    assert outputs["usage_metadata"]["output_cost"] == pytest.approx(0.01)
+
+
+def test_traced_outputs_usage_holds_the_total_cost():
+    outputs = traced_outputs(_sonnet_result(), make_settings())
+
+    assert outputs["usage_metadata"]["total_cost"] == pytest.approx(0.012)
