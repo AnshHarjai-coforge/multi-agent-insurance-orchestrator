@@ -12,6 +12,7 @@ import json
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from src.schemas.common import AgentName
 from src.service.build import (
     Components,
     build_components,
@@ -24,6 +25,7 @@ from tests.helpers import (
     SYNTHETIC_DIR,
     FixedClock,
     load_scenario_raw,
+    make_case_record,
     make_settings,
     offline_llm,
 )
@@ -116,6 +118,26 @@ def _choose_scenario(app, scenario_id):
     _button(app, f"Use {scenario_id}").click().run()
 
 
+def _radio(app, label):
+    """Return the radio group with this label."""
+    for radio in app.radio:
+        if radio.label == label:
+            return radio
+    raise AssertionError(f"no radio labelled {label}")
+
+
+def _trace_of(tmp_path, scenario_id, agent):
+    """Open Case Detail on a new case of the scenario, showing one agent's trace."""
+    settings = _settings(tmp_path)
+    case_id = _submit(settings, scenario_id)
+    app = _start(_case_detail, settings, case_id)
+    for pills in app.pills:
+        if pills.key == "trace_agent":
+            pills.set_value(agent).run()
+            return app
+    raise AssertionError("no agent picker in the Pipeline Trace tab")
+
+
 # ---------- New Case ----------
 
 
@@ -160,6 +182,26 @@ def test_new_case_pasted_json_that_does_not_parse_says_so(tmp_path):
     app.text_area[0].input("{not json").run()
 
     assert "not valid JSON" in app.error[0].value
+
+
+def test_new_case_pasted_json_list_says_it_must_be_one_object(tmp_path):
+    app = _start(_app, _settings(tmp_path))
+    app.radio[0].set_value("Paste JSON").run()
+
+    app.text_area[0].input("[]").run()
+
+    assert "must be one object" in app.error[0].value
+
+
+def test_new_case_timeout_control_escalates_the_case(tmp_path):
+    app = _start(_app, _settings(tmp_path))
+    _choose_scenario(app, "SCN-01")
+    _radio(app, "Failures").set_value("Make an agent time out").run()
+    app.number_input[0].set_value(3).run()
+
+    _button(app, "Run").click().run()
+
+    assert "PIPELINE_FAILURE" in _texts(app)
 
 
 def test_new_case_offline_pasted_application_cannot_run(tmp_path):
@@ -211,6 +253,66 @@ def test_case_detail_escalated_case_names_the_failed_agent(tmp_path):
     app = _start(_case_detail, settings, case_id)
 
     assert "risk_scoring failed (timeout) after 3 attempts" in _texts(app)
+
+
+def test_case_detail_failed_agent_says_how_many_attempts_failed(tmp_path):
+    app = _trace_of(tmp_path, "SCN-08", AgentName.RISK_SCORING)
+
+    assert "failed after 3/3 attempts" in _texts(app)
+
+
+def test_case_detail_failed_agent_shows_each_attempts_error(tmp_path):
+    app = _trace_of(tmp_path, "SCN-08", AgentName.RISK_SCORING)
+
+    assert "attempt 3 · claude-opus-5 · timeout" in _texts(app)
+
+
+def test_case_detail_skipped_agent_says_it_made_no_attempt(tmp_path):
+    app = _trace_of(tmp_path, "SCN-08", AgentName.RECOMMENDATION)
+
+    assert "made no attempt (skipped)" in _texts(app)
+
+
+def test_case_detail_skipped_agent_says_it_was_not_run(tmp_path):
+    app = _trace_of(tmp_path, "SCN-08", AgentName.RECOMMENDATION)
+
+    assert "Not run: the case escalated before this agent." in _texts(app)
+
+
+def _full_trace_of(tmp_path, scenario_id, agent, step):
+    """Open Case Detail on a new case, at one agent's step in Full Trace."""
+    settings = _settings(tmp_path)
+    case_id = _submit(settings, scenario_id)
+    app = _start(_case_detail, settings, case_id)
+    for pills in app.pills:
+        if pills.key == "full_agent":
+            pills.set_value(agent).run()
+    for control in app.segmented_control:
+        if control.key == "full_step":
+            control.set_value(step).run()
+    return app
+
+
+def test_case_detail_full_trace_check_step_counts_the_rejected_items(tmp_path):
+    app = _full_trace_of(tmp_path, "SCN-04", AgentName.ENRICHMENT, "Check")
+
+    assert "0 model items rejected" in _texts(app)
+
+
+def test_case_detail_full_trace_failed_agent_has_no_result(tmp_path):
+    app = _full_trace_of(tmp_path, "SCN-08", AgentName.RISK_SCORING, "Claude")
+
+    assert "This agent has no result: it failed or was skipped." in _texts(app)
+
+
+def test_case_detail_case_with_no_decision_says_so(tmp_path):
+    # A case the run left unfinished, like one stopped mid-run before Phase 9's fix.
+    settings = _settings(tmp_path)
+    build_components(settings).store.create_case(make_case_record())
+
+    app = _start(_case_detail, settings, "C-1")
+
+    assert "This case has no decision" in _texts(app)
 
 
 def test_case_detail_case_saved_before_phase_8_still_shows(tmp_path):
