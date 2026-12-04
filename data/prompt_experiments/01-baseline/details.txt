@@ -1,0 +1,67 @@
+SCN-07 C-20261204-EE1508A4
+  rejected by enrichment: FN-02: R-007 : unknown source
+
+SCN-10 C-20261204-8BBCF86B
+  missed: REFER (KNOCKOUT), expected DENY
+  rationale: Gate G8 fired on two knockouts, K-LICENSE-SUSPENDED-DRIVING (from R-005) and K-DUI-60M (from
+    R-003), so the case is ineligible on the numeric score path despite the APPROVE-band score of 35 (RF-01
+    +20, RF-02 -5). FN-01 and FN-02 verify a DUI conviction and a current driving-related suspension, which on
+    their own point to DENY. However, two verified considerations are explicitly marked for human review:
+    CN-01 questions whether the applicant can legally be the primary named driver at all right now, and CN-02
+    flags that the applicant's statement describes his wife doing most of the driving until reinstatement,
+    i.e. a likely additional/primary driver who is not captured in the scored facts beyond the F-014 mention
+    flag (see also FN-07). Whether this application should be declined outright or restructured around a
+    licensed primary driver is an underwriting judgement, and intake issue I-001 leaves the DUI/suspension
+    timeline ambiguous. I therefore refer rather than deny.
+  review flag CN-01: Despite the APPROVE-band score, the applicant's license is currently suspended for the
+    same DUI that triggered the knockout rules, raising the question of whether this applicant can legally be
+    the primary named driver at all right now.
+  review flag CN-02: The applicant states his wife will do most of the driving until his license is
+    reinstated, suggesting an undisclosed or informally disclosed additional driver who is not captured in the
+    scored facts beyond a mention flag.
+
+SCN-02 C-20261204-C43011EE
+  rejected by enrichment: FN-06: R-003 : unknown source
+
+SCN-04 C-20261204-F5536A2E
+  rejected by enrichment: FN-06: CLM-88213 /claims/0/amount_paid: quote not found (the field is not text)
+
+SCN-07 C-20261204-9A2A38AB
+  missed: REFER (APPROVE_BAND), expected APPROVE
+  rationale: The scored profile is favorable: score 15 sits well inside the APPROVE band (0-39), no knockout
+    or refer rules matched, no gates fired, no conflicts and no data gaps, and the verified findings FN-02 and
+    FN-04 plus factors RF-02 and RF-04 point to a clean 52-year-old driver with 10 years of continuous
+    coverage and a 5-star, low-theft vehicle, with only modest offsets from RF-01 (a no-fault
+    hail/comprehensive claim, FN-03) and RF-03 (medium-risk territory, FN-05). However, CN-02 is explicitly
+    marked for human review: the MVR records a 2022 speeding violation with 2 state points that no risk factor
+    scored because minor_violations was recorded as 0, apparently due to the lookback window. Since the
+    scoring may therefore understate the driving record (FN-01 confirms the violation was disclosed and
+    matches the MVR), I refer the case so an underwriter can confirm the lookback treatment before cover is
+    offered; if the violation is correctly out of window, APPROVE is the natural outcome.
+  review flag CN-02: The MVR shows a speeding violation from 2022 with 2 state points, which is not scored by
+    any risk factor since minor_violations is recorded as 0, likely because it falls outside the violation
+    lookback window used by the rules.
+
+SCN-10 C-20261204-F1983CCE
+  missed: REFER (KNOCKOUT), expected DENY
+  rationale: Gate G8 fired on two knockouts, K-LICENSE-SUSPENDED-DRIVING (from R-005) and K-DUI-60M (from
+    R-003), so only DENY or REFER are available; the numeric score of 35 is irrelevant to eligibility here.
+    The underlying facts are strong and verified: FN-01 and RF-01 confirm a DUI conviction within 60 months
+    with a resulting driving suspension, and CN-01 confirms the named insured cannot currently drive legally.
+    However, three considerations are explicitly flagged for human review: CN-01 (material eligibility issue),
+    CN-02 (the applicant states his wife will do most of the driving, an informal additional driver who has
+    not been underwritten and is not reflected in the application's vehicle-use fields, cf. FN-07 and intake
+    issue I-001), and CN-03 (the applicant's framing of the DUI as resolved). Whether the policy could be
+    restructured with a licensed spouse as named insured/primary driver, and whether the applicant should be
+    excluded, are judgement calls a human must make rather than an automatic decline. FN-02 is UNVERIFIED and
+    was not relied on. I therefore refer.
+  review flag CN-01: The applicant's license is currently suspended specifically because of the DUI
+    conviction, meaning the named insured cannot legally operate the vehicle at all right now, which is a
+    material eligibility issue beyond the point score.
+  review flag CN-02: The applicant states his wife will do most of the driving while his license is suspended,
+    indicating an undisclosed or informal additional driver whose own risk profile has not been underwritten.
+  review flag CN-03: The applicant's statement frames the DUI as resolved ('I've finished the classes') which
+    could understate the ongoing severity of a current license suspension and active DUI-related knockout
+    conditions.
+  rejected by enrichment: FN-02: R-005 : unknown source
+
