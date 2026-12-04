@@ -3,58 +3,70 @@
     "facts": [],
     "issues": [],
     "clarification_questions": [],
-    "summary": "The applicant describes a long daily highway commute of about 90 miles round trip and references two prior tickets, which are already reflected in the application's disclosed violations; no other vehicle use, additional drivers, modifications, or undisclosed incidents are mentioned."
+    "summary": "The statement describes the vehicle as used for a daily highway commute of about 90 miles round trip, and references two prior traffic tickets that it says are already disclosed on the form, consistent with the two violations listed in the disclosures."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "Applicant has two minor violations (speeding and failure to obey stop sign) in the last three years, matching disclosure.",
+        "summary": "Applicant disclosed two violations in the last five years, matching the MVR record of a speeding ticket and a stop sign violation.",
         "direction": "INCREASES_RISK",
         "materiality": "MEDIUM",
         "evidence": [
           {
-            "source_id": "MVR-OH-[LICENSE_1]",
-            "field_path": "/violations/0/description",
-            "quote": null
-          },
-          {
-            "source_id": "MVR-OH-[LICENSE_1]",
-            "field_path": "/violations/1/description",
-            "quote": null
-          },
-          {
             "source_id": "APP-1006",
             "field_path": "/disclosures/violations_5y",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations/0/acd_code",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations/1/acd_code",
             "quote": null
           }
         ]
       },
       {
-        "summary": "No at-fault accidents, DUIs, or suspensions found on record, consistent with clean disclosure.",
+        "summary": "No at-fault accidents or paid claims were found in the claims history, consistent with the applicant's disclosure of zero accidents in five years.",
         "direction": "DECREASES_RISK",
         "materiality": "MEDIUM",
         "evidence": [
           {
+            "source_id": "APP-1006",
+            "field_path": "/disclosures/accidents_5y",
+            "quote": null
+          },
+          {
             "source_id": "CLM-40551",
             "field_path": "/claims",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "License is valid with no suspensions and no DUI convictions.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/license_status",
             "quote": null
           },
           {
             "source_id": "MVR-OH-[LICENSE_1]",
             "field_path": "/suspension_type",
             "quote": null
-          },
-          {
-            "source_id": "APP-1006",
-            "field_path": "/disclosures/accidents_5y",
-            "quote": null
           }
         ]
       },
       {
-        "summary": "Vehicle has a high theft index of 260, well above average, increasing comprehensive loss exposure.",
+        "summary": "The vehicle has a notably high theft index of 260, well above average, increasing comprehensive loss risk.",
         "direction": "INCREASES_RISK",
-        "materiality": "MEDIUM",
+        "materiality": "HIGH",
         "evidence": [
           {
             "source_id": "VEH-[VIN_1]",
@@ -64,7 +76,7 @@
         ]
       },
       {
-        "summary": "Vehicle has a strong 4-star NCAP safety rating, reducing injury severity risk.",
+        "summary": "The vehicle has a solid 4-star NCAP safety rating, favorable for bodily injury severity risk.",
         "direction": "DECREASES_RISK",
         "materiality": "LOW",
         "evidence": [
@@ -76,35 +88,35 @@
         ]
       },
       {
-        "summary": "Garaging territory has a low risk tier and below-average relativity of 0.95.",
+        "summary": "The garaging territory carries a below-average relativity of 0.95 and a LOW risk tier.",
         "direction": "DECREASES_RISK",
-        "materiality": "LOW",
+        "materiality": "MEDIUM",
         "evidence": [
           {
             "source_id": "TER-[ZIP_1]",
-            "field_path": "/risk_tier",
+            "field_path": "/relativity",
             "quote": null
           },
           {
             "source_id": "TER-[ZIP_1]",
-            "field_path": "/relativity",
+            "field_path": "/risk_tier",
             "quote": null
           }
         ]
       },
       {
-        "summary": "High annual mileage of 22,000 for a daily commute increases exposure to loss.",
+        "summary": "Applicant reports a long daily highway commute of about 90 miles round trip with high annual mileage, increasing exposure to accidents.",
         "direction": "INCREASES_RISK",
-        "materiality": "LOW",
+        "materiality": "MEDIUM",
         "evidence": [
           {
             "source_id": "APP-1006",
-            "field_path": "/vehicle/annual_mileage",
-            "quote": null
+            "field_path": "/applicant_statement",
+            "quote": "Long highway commute every day, about 90 miles round trip. Two tickets in the last few years, both listed."
           },
           {
             "source_id": "APP-1006",
-            "field_path": "/vehicle/primary_use",
+            "field_path": "/vehicle/annual_mileage",
             "quote": null
           }
         ]
@@ -114,38 +126,91 @@
     "gap_notes": []
   },
   "risk_scoring": {
-    "explanation": "The score starts at a base of 20 points. RF-01 adds 12 points for two minor violations (speeding and failure to obey a stop sign) recorded on the MVR within the last 36 months. RF-02 adds 5 points because the vehicle's theft index of 260 exceeds the 200 threshold for high-theft vehicles. RF-03 adds 6 points because the applicant's annual mileage of 22,000 exceeds the 20,000-mile threshold. RF-04 subtracts 5 points for 48 months of continuous prior coverage, which meets the 36-month threshold for a loyalty discount. Summing 20 + 12 + 5 + 6 - 5 gives a final score of 38, which falls within the APPROVE band (up to 39). No knockout or refer rules were triggered, and no scoring inputs were missing.",
+    "explanation": "The score starts from a base of 20 points and is adjusted by four matched factors: RF-01 adds 12 points for two minor violations (speeding and failure to obey a stop sign) within the 36-month lookback window; RF-02 adds 5 points because the vehicle's theft index of 260 is at or above the 200 threshold for high-theft vehicles; RF-03 adds 6 points because annual mileage of 22,000 exceeds the 20,000-mile threshold; and RF-04 subtracts 5 points for 48 months of continuous prior coverage. These adjustments bring the total to 38, which falls within the APPROVE band (up to 39). No knockout or refer rules matched.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "The MVR shows two minor violations, a speeding ticket from 2024-05-09 and a stop-sign violation from 2026-01-15, both within the 36-month lookback window used by the rule."
+        "comment": "The MVR shows two minor violations (a 2024 speeding conviction and a 2026 failure-to-obey-stop-sign conviction), both within the 36-month lookback window."
       },
       {
         "factor_id": "RF-02",
-        "comment": "The vehicle's theft index of 260 exceeds the 200 threshold that defines a high-theft vehicle."
+        "comment": "The vehicle record shows a theft index of 260, above the 200 threshold that triggers this factor."
       },
       {
         "factor_id": "RF-03",
-        "comment": "The applicant reported annual mileage of 22,000, which is above the 20,000-mile threshold for the high-mileage factor."
+        "comment": "The application reports annual mileage of 22,000, above the 20,000-mile threshold for this factor."
       },
       {
         "factor_id": "RF-04",
-        "comment": "The applicant has 48 months of continuous prior coverage, meeting the 36-month threshold for the continuous-coverage discount."
+        "comment": "The application shows 48 months of continuous prior coverage, meeting the 36-month threshold for this discount."
       }
     ],
-    "considerations": []
+    "considerations": [
+      {
+        "summary": "The applicant's statement calling both tickets 'listed' is consistent with the MVR and disclosures, so there is no discrepancy to flag between the statement and the record.",
+        "evidence": [
+          {
+            "source_id": "APP-1006",
+            "field_path": "/applicant_statement",
+            "quote": "Two tickets in the last few years, both listed."
+          }
+        ],
+        "warrants_human_review": false
+      },
+      {
+        "summary": "The applicant describes a long daily highway commute of about 90 miles round trip, which is consistent with the high annual mileage already scored by RF-03 but also suggests regular highway exposure not separately captured by the rules.",
+        "evidence": [
+          {
+            "source_id": "APP-1006",
+            "field_path": "/applicant_statement",
+            "quote": "Long highway commute every day, about 90 miles round trip."
+          }
+        ],
+        "warrants_human_review": false
+      },
+      {
+        "summary": "The vehicle has a 4-star NCAP safety rating and only 147 horsepower, both of which are favorable attributes not reflected as a positive factor in the scoring.",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/ncap_overall_rating",
+            "quote": null
+          },
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/engine_hp",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      },
+      {
+        "summary": "The territory relativity of 0.95 and LOW risk tier indicate a below-average risk location, which is not separately weighted in the point total beyond the tier label.",
+        "evidence": [
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/relativity",
+            "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/risk_tier",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      }
+    ]
   },
   "recommendation": {
     "proposed_outcome": "REFER",
-    "rationale": "Gate G5 BORDERLINE_SCORE fired: the final score of 38 sits within 3 points of the refer band (40-64), so REFER is the only allowed outcome. The case is otherwise clean and internally consistent - FN-02 confirms no at-fault accidents, DUIs or suspensions, and FN-04/FN-05 (RF-04 continuous coverage) are favourable - but the risk-increasing factors RF-01 (two minor violations, FN-01), RF-02 (theft index 260, FN-03) and RF-03 (22,000 annual miles, FN-06) push the score to the top edge of the approve band. No knockout or refer rules matched, no conflicts and no data gaps remain, so the human underwriter need only exercise judgement on the borderline score and the mileage/theft exposure.",
+    "rationale": "Only REFER is allowed: gate G5 BORDERLINE_SCORE fired because the score of 38 sits within 3 points of the refer band (40-64), so a human must confirm the borderline placement. The score is driven up by RF-01 (two minor violations, consistent with FN-01), RF-03 (22,000 annual miles, supported by FN-07 and CN-02), and RF-02 (high theft index of 260, FN-04), offset only by RF-04 (48 months continuous coverage). Mitigating evidence includes FN-02 (no at-fault accidents or paid claims), FN-03 (valid license, no DUI), FN-05/CN-03 (4-star NCAP, 147 hp) and FN-06/CN-04 (LOW territory tier, 0.95 relativity). No knockout or refer rules matched, no conflicts and no data gaps are open.",
     "key_factors": [
       "RF-01",
       "RF-02",
       "RF-03",
-      "RF-04",
-      "FN-01",
-      "FN-03",
-      "FN-06",
+      "FN-04",
+      "FN-07",
       "FN-02"
     ],
     "cited_evidence": [
@@ -171,23 +236,8 @@
       },
       {
         "source_id": "APP-1006",
-        "field_path": "/prior_insurance/months_continuous",
-        "quote": null
-      },
-      {
-        "source_id": "MVR-OH-[LICENSE_1]",
-        "field_path": "/violations/0/description",
-        "quote": null
-      },
-      {
-        "source_id": "MVR-OH-[LICENSE_1]",
-        "field_path": "/violations/1/description",
-        "quote": null
-      },
-      {
-        "source_id": "APP-1006",
-        "field_path": "/disclosures/violations_5y",
-        "quote": null
+        "field_path": "/applicant_statement",
+        "quote": "Long highway commute every day, about 90 miles round trip. Two tickets in the last few years, both listed."
       },
       {
         "source_id": "CLM-40551",
@@ -195,39 +245,24 @@
         "quote": null
       },
       {
-        "source_id": "MVR-OH-[LICENSE_1]",
-        "field_path": "/suspension_type",
-        "quote": null
-      },
-      {
         "source_id": "APP-1006",
-        "field_path": "/disclosures/accidents_5y",
-        "quote": null
-      },
-      {
-        "source_id": "APP-1006",
-        "field_path": "/vehicle/primary_use",
-        "quote": null
-      },
-      {
-        "source_id": "TER-[ZIP_1]",
-        "field_path": "/risk_tier",
+        "field_path": "/prior_insurance/months_continuous",
         "quote": null
       }
     ],
     "unresolved_issues": [
-      "Whether a score of 38, only 2 points below the refer band, is acceptable for automatic approval or warrants manual pricing/terms adjustment."
+      "Whether a score of 38, two points below the refer band, should be accepted at standard terms or priced/underwritten more conservatively given the combined violation, mileage and theft exposure."
     ],
     "limitations": [
-      "The recommendation reflects only the records retrieved (MVR-OH-[LICENSE_1], CLM-40551, VEH-[VIN_1], TER-[ZIP_1]) and the application APP-1006; no credit, telematics or household-driver data was considered.",
-      "Unscored considerations were none, so no qualitative offsets were available to weigh against the borderline score."
+      "The scoring model does not separately weight the favorable vehicle attributes (CN-03) or the below-average territory (CN-04), nor the additional highway exposure noted in CN-02.",
+      "No telematics or verification of the stated commute distance beyond the applicant's own statement was available."
     ],
     "reviewer_checklist": [
-      "Confirm the two minor violations on MVR-OH-[LICENSE_1] (speeding and failure to obey stop sign) and their conviction dates are within 36 months.",
-      "Verify the applicant's stated 22,000 annual miles and daily commute use in APP-1006 against any supporting documentation.",
-      "Consider comprehensive deductible or anti-theft device requirements given the vehicle theft index of 260 in VEH-[VIN_1].",
-      "Confirm 48 months of continuous prior coverage with no lapse per APP-1006 /prior_insurance.",
-      "Decide whether to approve at standard terms or apply surcharged/modified terms given the borderline score of 38."
+      "Confirm the two MVR violations (speeding and stop sign) and their dates fall within the 36-month lookback used by RF-01.",
+      "Verify the reported 22,000 annual mileage / 90-mile round-trip commute against any available supporting documentation.",
+      "Consider comprehensive deductible or pricing adjustment for the vehicle's theft index of 260 (FN-04).",
+      "Confirm 48 months of continuous prior coverage with the prior carrier (RF-04).",
+      "Decide whether the borderline score of 38 warrants standard approval or referral to a more conservative tier."
     ]
   }
 }

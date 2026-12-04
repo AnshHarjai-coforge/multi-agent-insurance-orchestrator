@@ -1,36 +1,26 @@
 {
   "intake": {
-    "facts": [
-      {
-        "name": "undisclosed_incident_mentioned",
-        "quote": "Had a minor scrape in a parking lot last year but it was nothing."
-      }
-    ],
+    "facts": [],
     "issues": [
       {
         "issue_type": "INCONSISTENT",
-        "message": "The statement mentions a parking lot scrape last year, but the form shows zero accidents in the past five years.",
+        "message": "The statement mentions a parking lot scrape last year that is not reflected in the form's accident disclosure of zero.",
         "quote": "Had a minor scrape in a parking lot last year but it was nothing.",
         "field_path": "/disclosures/accidents_5y"
       }
     ],
     "clarification_questions": [
-      "Can you provide details about the parking lot scrape, including whether it involved another vehicle, caused damage, or was reported to insurance or police?"
+      "Can you provide details of the parking lot scrape, including whether any damage, injury, or claim resulted, and why it was not reported in the accidents disclosure?"
     ],
-    "summary": "The statement indicates the vehicle is mainly used for commuting to work, consistent with the form's stated primary use. It also mentions a minor parking lot scrape from the previous year that is not reflected in the form's accident disclosures."
+    "summary": "The statement indicates the vehicle is used mainly for commuting to work and mentions a minor parking lot scrape that occurred last year, which is not reflected in the form's disclosed accident history."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "Applicant disclosed zero at-fault accidents but claims history shows one at-fault collision claim of $6,840 in 2025.",
+        "summary": "The applicant had one at-fault collision claim in the past year resulting in $6,840 paid, which was not disclosed on the application.",
         "direction": "INCREASES_RISK",
         "materiality": "HIGH",
         "evidence": [
-          {
-            "source_id": "APP-1004",
-            "field_path": "/disclosures/accidents_5y",
-            "quote": null
-          },
           {
             "source_id": "CLM-88213",
             "field_path": "/claims/0/fault",
@@ -40,45 +30,33 @@
             "source_id": "CLM-88213",
             "field_path": "/claims/0/amount_paid",
             "quote": null
-          }
-        ]
-      },
-      {
-        "summary": "Applicant's statement minimizes the collision as a 'minor scrape in a parking lot' despite a $6,840 paid claim.",
-        "direction": "INCREASES_RISK",
-        "materiality": "MEDIUM",
-        "evidence": [
+          },
           {
             "source_id": "APP-1004",
             "field_path": "/disclosures/accidents_5y",
             "quote": null
-          },
-          {
-            "source_id": "CLM-88213",
-            "field_path": "/claims/0/amount_paid",
-            "quote": null
           }
         ]
       },
       {
-        "summary": "Clean motor vehicle record with no violations, suspensions, or DUI convictions.",
+        "summary": "The MVR shows a clean driving record with no violations, a valid license, and no suspensions.",
         "direction": "DECREASES_RISK",
         "materiality": "MEDIUM",
         "evidence": [
           {
             "source_id": "MVR-OH-[LICENSE_1]",
-            "field_path": "/violations",
+            "field_path": "/license_status",
             "quote": null
           },
           {
             "source_id": "MVR-OH-[LICENSE_1]",
-            "field_path": "/license_status",
+            "field_path": "/violations",
             "quote": null
           }
         ]
       },
       {
-        "summary": "Vehicle has a top safety rating of 5 stars, which may lower injury severity risk.",
+        "summary": "The vehicle has a top safety rating of 5 stars, which is favorable.",
         "direction": "DECREASES_RISK",
         "materiality": "LOW",
         "evidence": [
@@ -90,7 +68,7 @@
         ]
       },
       {
-        "summary": "Vehicle theft index of 120 is above average, indicating elevated theft risk relative to typical vehicles.",
+        "summary": "The vehicle's theft index of 120 is above average, indicating somewhat elevated theft risk.",
         "direction": "INCREASES_RISK",
         "materiality": "LOW",
         "evidence": [
@@ -102,9 +80,9 @@
         ]
       },
       {
-        "summary": "Garaging territory has a relativity of 1.12, indicating moderately above-average expected losses for the area.",
+        "summary": "The garaging territory has a relativity of 1.12 and a medium risk tier, indicating above-average expected losses for the area.",
         "direction": "INCREASES_RISK",
-        "materiality": "LOW",
+        "materiality": "MEDIUM",
         "evidence": [
           {
             "source_id": "TER-[ZIP_1]",
@@ -117,54 +95,127 @@
             "quote": null
           }
         ]
+      },
+      {
+        "summary": "The applicant's own statement describes a 'minor scrape in a parking lot' that appears to correspond to the undisclosed at-fault collision claim, suggesting possible minimization rather than deliberate concealment.",
+        "direction": "NEUTRAL",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "APP-1004",
+            "field_path": "/applicant_statement",
+            "quote": "Had a minor scrape in a parking lot last year but it was nothing."
+          }
+        ]
       }
     ],
     "conflict_notes": [
       {
         "conflict_id": "CF-01",
-        "possible_explanations": "The applicant may have genuinely forgotten or misunderstood the collision as not reportable given their 'minor scrape' characterization, may have believed a closed claim doesn't count as an 'accident' for disclosure purposes, or may have intentionally omitted the at-fault accident to obtain a better rate.",
-        "what_to_verify": "Confirm with the applicant that CLM-88213 refers to their vehicle and driving, verify the date of loss and circumstances align with the 'parking lot scrape' description, and reconcile the $6,840 amount paid with that characterization of severity."
+        "possible_explanations": "The applicant may have genuinely forgotten or misunderstood the accident disclosure question, may have considered the 'minor scrape' described in their statement as not worth reporting, or may have intentionally underreported to obtain a lower premium. The $6,840 paid amount suggests the loss was more significant than a 'minor scrape' implies.",
+        "what_to_verify": "Confirm with the applicant whether the claim CLM-88213 corresponds to the parking lot incident mentioned in the statement, verify the actual severity and circumstances of the loss, and determine whether the discrepancy was intentional or an honest misunderstanding of the disclosure question's scope."
       }
     ],
     "gap_notes": []
   },
   "risk_scoring": {
-    "explanation": "The score starts from a base of 20 points and is adjusted by four matched factors: RF-01 adds 12 points for the at-fault accident recorded in the last 36 months (R-007), RF-02 subtracts 5 points for the vehicle's 5-star crash safety rating (R-010), RF-03 adds 3 points for the medium-risk territory (R-012), and RF-04 subtracts 5 points for 48 months of continuous prior coverage (F-008). These adjustments bring the total to 25, which falls in the APPROVE band (up to 39).",
+    "explanation": "The score starts from a base of 20 points and is adjusted by four matched factors: RF-01 adds 12 points for one at-fault accident (R-007) within the 36-month lookback window, RF-02 subtracts 5 points for the vehicle's 5-star crash-test rating (R-010), RF-03 adds 3 points for the garaging territory being medium-risk (R-012), and RF-04 subtracts 5 points for 48 months of continuous prior coverage (F-008). That nets to 20 + 12 - 5 + 3 - 5 = 25, placing the case in the APPROVE band (up to 39). No knockout or refer rules matched.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "The claims record shows a 2025-09-14 collision claim where the applicant was at fault, triggering this factor."
+        "comment": "The claims record CLM-88213 shows a collision claim dated 2025-09-14 coded as at-fault, which falls inside the 36-month lookback window."
       },
       {
         "factor_id": "RF-02",
-        "comment": "The vehicle's NCAP overall rating of 5 stars qualifies it for this safety discount."
+        "comment": "The vehicle record shows an NCAP overall rating of 5 stars."
       },
       {
         "factor_id": "RF-03",
-        "comment": "The garaging territory TER-[ZIP_1] carries a MEDIUM risk tier, adding points."
+        "comment": "The territory record for the garaging ZIP shows a risk_tier of MEDIUM."
       },
       {
         "factor_id": "RF-04",
-        "comment": "The applicant has 48 months of continuous prior coverage, meeting the 36-month threshold for this discount."
+        "comment": "The application reports 48 months of continuous prior insurance coverage, which meets the 36-month threshold for this discount."
       }
     ],
-    "considerations": []
+    "considerations": [
+      {
+        "summary": "The applicant describes the at-fault claim as a minor parking-lot scrape and 'nothing,' but the claims record shows it was a collision claim paid out at $6,840, a material understatement of severity.",
+        "evidence": [
+          {
+            "source_id": "APP-1004",
+            "field_path": "/applicant_statement",
+            "quote": "Had a minor scrape in a parking lot last year but it was nothing."
+          },
+          {
+            "source_id": "CLM-88213",
+            "field_path": "/claims/0/amount_paid",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-88213",
+            "field_path": "/claims/0/claim_type",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      },
+      {
+        "summary": "The application's disclosed_accidents_5y field shows 0, conflicting with the at-fault collision claim found on the claims record.",
+        "evidence": [
+          {
+            "source_id": "APP-1004",
+            "field_path": "/disclosures/accidents_5y",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-88213",
+            "field_path": "/claims/0/date_of_loss",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      },
+      {
+        "summary": "The at-fault accident occurred 2025-09-14, about 14 months before submission, so it will remain inside the 36-month lookback window for roughly another two years before it ages out and the score would improve.",
+        "evidence": [
+          {
+            "source_id": "CLM-88213",
+            "field_path": "/claims/0/date_of_loss",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1004",
+            "field_path": "/submitted_at",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      },
+      {
+        "summary": "The vehicle's theft_index of 120 is above the average of 100, indicating somewhat higher theft risk than a typical vehicle, which is not scored by any factor.",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      }
+    ]
   },
   "recommendation": {
     "proposed_outcome": "REFER",
-    "rationale": "Gate G3 (MATERIAL_CONFLICT) fired on unresolved HIGH conflict CF-01 and REFER is the only allowed outcome. Although the score of 25 falls in the APPROVE band, the application discloses zero accidents in five years (F-010) while claims history shows one at-fault collision with $6,840 paid (R-007, FN-01), and the applicant's statement minimizes it as a 'minor scrape' (F-014, FN-02, intake issue I-001). This material non-disclosure question must be settled by a human before any offer. Mitigating items FN-03 (clean MVR), FN-04/RF-02 (5-star safety) and RF-04 (48 months continuous coverage) do not resolve the conflict; FN-05 and FN-06/RF-03 are minor adverse factors.",
+    "rationale": "Only REFER is allowed: gate G3 (MATERIAL_CONFLICT) fired on the unresolved HIGH conflict CF-01, where the application discloses 0 accidents in 5 years (F-010) but the claims record shows one at-fault collision paid at $6,840 (R-007, FN-01). The score of 25 sits in the APPROVE band, driven by RF-01 (+12 at-fault accident) partly offset by RF-02, RF-04 and raised by RF-03, and FN-02's clean MVR is favourable, but the disclosure discrepancy is material and unresolved. CN-01 and CN-02 show the applicant's statement (FN-06) minimised the loss as a 'minor scrape', which a human must test for honest misunderstanding versus intentional underreporting; CN-03 notes the accident stays in the 36-month lookback for about two more years. FN-04/FN-05 and CN-04 add modest adverse context (theft index, medium territory) but do not drive the outcome.",
     "key_factors": [
       "FN-01",
-      "FN-02",
+      "CN-01",
+      "CN-02",
       "RF-01",
-      "FN-03"
+      "FN-06"
     ],
     "cited_evidence": [
-      {
-        "source_id": "APP-1004",
-        "field_path": "/disclosures/accidents_5y",
-        "quote": null
-      },
       {
         "source_id": "CLM-88213",
         "field_path": "/claims/0/fault",
@@ -176,8 +227,23 @@
         "quote": null
       },
       {
+        "source_id": "APP-1004",
+        "field_path": "/disclosures/accidents_5y",
+        "quote": null
+      },
+      {
         "source_id": "CLM-88213",
         "field_path": "/claims/0",
+        "quote": null
+      },
+      {
+        "source_id": "CLM-88213",
+        "field_path": "/claims/0/date_of_loss",
+        "quote": null
+      },
+      {
+        "source_id": "CLM-88213",
+        "field_path": "/claims/0/claim_type",
         "quote": null
       },
       {
@@ -186,32 +252,27 @@
         "quote": "Had a minor scrape in a parking lot last year but it was nothing."
       },
       {
-        "source_id": "MVR-OH-[LICENSE_1]",
-        "field_path": "/violations",
-        "quote": null
-      },
-      {
-        "source_id": "MVR-OH-[LICENSE_1]",
-        "field_path": "/license_status",
+        "source_id": "APP-1004",
+        "field_path": "/submitted_at",
         "quote": null
       }
     ],
     "unresolved_issues": [
-      "CF-01: Disclosed 0 accidents in 5 years but claims history shows 1 at-fault accident (CLM-88213, $6,840 paid) — open HIGH conflict.",
-      "Whether the non-disclosure was innocent misunderstanding or material misrepresentation.",
-      "Whether CLM-88213 relates to this applicant's vehicle and driving, and whether its date and circumstances match the 'parking lot scrape' description."
+      "CF-01: application discloses 0 accidents in 5 years while claims record CLM-88213 shows 1 at-fault collision paid $6,840 — open HIGH conflict.",
+      "Whether claim CLM-88213 (date of loss 2025-09-14) is the same event as the 'parking lot scrape' described in the applicant statement.",
+      "Whether the non-disclosure was an honest misunderstanding of the disclosure question or intentional underreporting (I-001, CN-01)."
     ],
     "limitations": [
-      "No underwriting judgement was made on the materiality or intent of the non-disclosure; that is reserved for a human.",
-      "The score of 25 (APPROVE band) does not account for the unresolved disclosure conflict CF-01.",
-      "No information beyond the cited records was available (no additional loss-run or repair documentation)."
+      "No assessment of the actual severity or circumstances of the 2025-09-14 loss beyond the paid amount on CLM-88213.",
+      "No information on the applicant's intent behind the disclosure discrepancy; FN-06 only suggests possible minimisation.",
+      "The theft index above average (CN-04, FN-04) and territory relativity (FN-05) are not reflected in the scored factors."
     ],
     "reviewer_checklist": [
-      "Ask the applicant about the at-fault claim CLM-88213 in 2025 with $6,840 paid and reconcile it with the 'minor scrape in a parking lot' statement.",
-      "Confirm CLM-88213 involves the applicant as the driver and the vehicle on this application.",
-      "Verify the date of loss and circumstances of CLM-88213 against the disclosure period in /disclosures/accidents_5y.",
-      "Decide whether the non-disclosure is material misrepresentation or an innocent error and record the decision.",
-      "If the conflict is resolved in the applicant's favour, confirm the score band (25, APPROVE) remains appropriate given RF-01, RF-03 and FN-05."
+      "Ask the applicant about claim CLM-88213 with date of loss 2025-09-14 and confirm whether it is the parking-lot incident described in the statement.",
+      "Obtain the loss description and repair/settlement detail supporting the $6,840 paid amount to assess actual severity.",
+      "Determine whether the zero-accident disclosure (F-010) was an honest error or material misrepresentation, and document the finding against CF-01.",
+      "If the accident is confirmed, verify RF-01 is correctly applied for the 36-month lookback (accident ages out around 2028-09) and re-check pricing.",
+      "Consider the unscored theft index of 120 (CN-04) and medium territory tier (FN-05) in any terms offered."
     ]
   }
 }

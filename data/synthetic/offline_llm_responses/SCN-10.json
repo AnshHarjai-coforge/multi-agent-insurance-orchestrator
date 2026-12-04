@@ -3,55 +3,111 @@
     "facts": [
       {
         "name": "additional_driver_mentioned",
-        "quote": "my wife will do most of the driving"
+        "quote": "my wife will do most of the driving until I get it back"
       }
     ],
     "issues": [
       {
         "issue_type": "AMBIGUOUS",
-        "message": "The statement says the applicant's wife will do most of the driving, but she is not named on the application.",
-        "quote": "my wife will do most of the driving until I get it back",
-        "field_path": null
+        "message": "The statement says the applicant's license is currently suspended but does not clarify how this reconciles with the current application for coverage as the primary driver.",
+        "quote": "my license is suspended right now",
+        "field_path": "/disclosures/license_suspended_ever"
       }
     ],
     "clarification_questions": [
-      "Should your wife be added to the policy as a listed driver?",
-      "When do you expect your license to be reinstated?"
+      "Is the wife a licensed driver who should be listed as an additional driver on the policy, and will she be the primary operator while the applicant's license remains suspended?",
+      "When is the applicant expected to have his license reinstated?"
     ],
-    "summary": "The applicant had a DUI early last year, their license is currently suspended, and they have finished the required classes. Their wife will do most of the driving until the license is restored."
+    "summary": "The statement confirms the applicant had a DUI and currently has a suspended license, consistent with the form's disclosures, and indicates that the applicant's wife will be doing most of the driving until the license is reinstated, suggesting an additional driver who is not reflected on the application form."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "The license is suspended for driving reasons after a DUI conviction (A21) on 2025-01-10.",
+        "summary": "MVR confirms an active DUI-related license suspension with a 6-point alcohol violation, matching the applicant's disclosure.",
         "direction": "INCREASES_RISK",
         "materiality": "HIGH",
         "evidence": [
           {
-            "source_id": "MVR-OH-MH551908",
+            "source_id": "MVR-OH-[LICENSE_1]",
             "field_path": "/license_status",
             "quote": null
           },
           {
-            "source_id": "MVR-OH-MH551908",
-            "field_path": "/suspension_type",
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/suspension_reason",
             "quote": null
           },
           {
-            "source_id": "MVR-OH-MH551908",
-            "field_path": "/violations/0/acd_code",
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations/0/description",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1010",
+            "field_path": "/disclosures/dui_ever",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The claims history has no claims.",
+        "summary": "The applicant states his license is currently suspended and his wife will do most of the driving until reinstatement, raising questions about who the actual primary driver will be.",
+        "direction": "INCREASES_RISK",
+        "materiality": "HIGH",
+        "evidence": [
+          {
+            "source_id": "APP-1010",
+            "field_path": "/applicant_statement",
+            "quote": "I had a DUI early last year and my license is suspended right now. I've finished the classes, and my wife will do most of the driving until I get it back."
+          }
+        ]
+      },
+      {
+        "summary": "No at-fault accidents or paid claims appear in the claims history, consistent with the applicant's disclosure of zero accidents in five years.",
         "direction": "DECREASES_RISK",
         "materiality": "MEDIUM",
         "evidence": [
           {
             "source_id": "CLM-61734",
             "field_path": "/claims",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1010",
+            "field_path": "/disclosures/accidents_5y",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The vehicle has a top safety rating and a below-average theft index, both favorable factors.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/ncap_overall_rating",
+            "quote": null
+          },
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The garaging territory has a below-average loss relativity and a low risk tier.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/relativity",
+            "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/risk_tier",
             "quote": null
           }
         ]
@@ -61,63 +117,111 @@
     "gap_notes": []
   },
   "risk_scoring": {
-    "explanation": "The score is 35, in the approve band: the base of 20, plus 20 for a major violation (RF-01), minus 5 for the 5-star car (RF-02). Two knockout rules also matched, a license suspended for a driving offence and a DUI within 60 months, which allow a denial whatever the score.",
+    "explanation": "The score starts from a base of 20 points and adds the points from each matched risk factor: RF-01 (major violation in the last 60 months, from the DUI conviction on record R-002/R-003) adds 20 points, and RF-02 (5-star overall crash-test rating, from R-010) subtracts 5 points, giving a total of 35, which falls in the APPROVE band (0-39). However, this numeric result is overridden by two knockout rules that matched independently of the score: K-LICENSE-SUSPENDED-DRIVING (the MVR shows the license is currently suspended for a driving offense) and K-DUI-60M (the DUI conviction falls inside the 60-month DUI lookback window), both driven by the same MVR record.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "A DUI in January 2025 counts as a major violation."
+        "comment": "The MVR shows one major violation, a DUI conviction dated 2025-02-21, which is within the 60-month major-violation lookback window."
       },
       {
         "factor_id": "RF-02",
-        "comment": "The car has a 5-star crash-test rating."
+        "comment": "The vehicle record shows a 5-star NCAP overall crash-test rating, qualifying for the safety discount."
       }
     ],
     "considerations": [
       {
-        "summary": "The applicant says their wife will do most of the driving while the license is suspended, but she is not on the application.",
+        "summary": "The applicant's wife is expected to do most of the driving while the applicant's license is suspended, but no MVR or other record for her was provided, so her driving history is entirely unscored and unverified.",
         "evidence": [
           {
             "source_id": "APP-1010",
             "field_path": "/applicant_statement",
-            "quote": "my wife will do most of the driving"
+            "quote": "my wife will do most of the driving until I get it back"
           }
         ],
         "warrants_human_review": true
+      },
+      {
+        "summary": "The applicant's statement frames the suspension as temporary and nearly resolved ('until I get it back'), which may understate that the license is suspended as of the report date and driving privileges have not yet been restored.",
+        "evidence": [
+          {
+            "source_id": "APP-1010",
+            "field_path": "/applicant_statement",
+            "quote": "I had a DUI early last year and my license is suspended right now."
+          },
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/license_status",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
       }
     ]
   },
   "recommendation": {
     "proposed_outcome": "DENY",
-    "rationale": "Gate G8 allows DENY whatever the score: the license is suspended for a driving offence and there is a DUI conviction from January 2025 (FN-01, RF-01), both knockout rules with verified records. The applicant also says their wife will drive while the license is suspended, but she is not on the application (CN-01).",
+    "rationale": "Gate G8 fired on two independent knockouts: K-LICENSE-SUSPENDED-DRIVING (R-005: license currently SUSPENDED for a driving offence) and K-DUI-60M (R-003: DUI conviction inside the 60-month lookback), which override the numeric score of 35 in the APPROVE band. FN-01 verifies the active DUI-related suspension with a 6-point alcohol violation on the MVR, and RF-01 adds 20 points for that major violation. FN-02 and CN-02 confirm the applicant is not currently licensed to drive as of the report date. The favourable items (FN-03 no at-fault claims, FN-04 vehicle safety/theft profile, FN-05 low-risk territory, RF-02) do not cure an eligibility knockout. CN-01 (unscored, unverified spouse driving history) is flagged for human review but only strengthens the decline, and insuring the spouse as rated driver would be a new application, so no referral is warranted. No conflicts or data gaps remain open.",
     "key_factors": [
-      "RF-01",
       "FN-01",
-      "CN-01"
+      "FN-02",
+      "RF-01",
+      "CN-02"
     ],
     "cited_evidence": [
       {
-        "source_id": "MVR-OH-MH551908",
+        "source_id": "MVR-OH-[LICENSE_1]",
         "field_path": "/license_status",
         "quote": null
       },
       {
-        "source_id": "MVR-OH-MH551908",
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/suspension_reason",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/violations/0/description",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/violations/0",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
         "field_path": "/suspension_type",
         "quote": null
       },
       {
-        "source_id": "MVR-OH-MH551908",
-        "field_path": "/violations/0",
+        "source_id": "APP-1010",
+        "field_path": "/disclosures/dui_ever",
         "quote": null
+      },
+      {
+        "source_id": "APP-1010",
+        "field_path": "/applicant_statement",
+        "quote": "I had a DUI early last year and my license is suspended right now. I've finished the classes, and my wife will do most of the driving until I get it back."
+      },
+      {
+        "source_id": "APP-1010",
+        "field_path": "/applicant_statement",
+        "quote": "I had a DUI early last year and my license is suspended right now."
       }
     ],
-    "unresolved_issues": [],
+    "unresolved_issues": [
+      "I-001: the application does not explain how the applicant can be the primary rated driver while his license is suspended.",
+      "CN-01: no MVR or other driving record was provided for the applicant's wife, who is said to be the intended main driver; her history is entirely unscored."
+    ],
     "limitations": [
-      "The score and rules are illustrative, not actuarial."
+      "No driving record was available for the spouse mentioned in the applicant's statement, so her risk is not assessed.",
+      "The expected reinstatement date of the applicant's licence is not documented, so future eligibility could not be evaluated."
     ],
     "reviewer_checklist": [
-      "Confirm the suspension is still in force.",
-      "If the wife applies as the main driver, assess her as a new application."
+      "Confirm the current suspension status and any reinstatement date on MVR-OH-[LICENSE_1] before issuing the decline.",
+      "Confirm the DUI conviction date on MVR-OH-[LICENSE_1] /violations/0 falls inside the 60-month lookback.",
+      "Advise the applicant that a separate application naming a fully licensed driver as the rated/primary driver would be required, with an MVR for that driver.",
+      "Issue the adverse-action notice citing the suspended licence and DUI eligibility rules."
     ]
   }
 }
