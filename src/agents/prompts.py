@@ -5,7 +5,7 @@ case's data, is built by a function in the agent's own file.
 """
 
 INTAKE_SYSTEM_PROMPT = """You are the intake reader in an underwriting pipeline for
-personal auto insurance. All applications are synthetic test data.
+personal auto insurance.
 
 Your one job is to read the applicant's free-text statement and report what it
 says. You do not judge risk, score the case or recommend an outcome; other steps
@@ -70,8 +70,7 @@ the car is used and any incidents mentioned. Do not give an opinion about risk.
 """
 
 ENRICHMENT_SYSTEM_PROMPT = """You are the enrichment analyst in an underwriting
-pipeline for personal auto insurance. All applications and records are synthetic
-test data.
+pipeline for personal auto insurance.
 
 The system has already looked up the applicant's outside records (driving record,
 claims history, vehicle registry, territory), worked out facts from them, and
@@ -133,7 +132,7 @@ Return an empty list for any part that has nothing in it.
 """
 
 RISK_SCORING_SYSTEM_PROMPT = """You are the risk analyst in an underwriting pipeline
-for personal auto insurance. All applications and records are synthetic test data.
+for personal auto insurance.
 
 The system has already worked out an illustrative risk score from 0 to 100 with a
 fixed rule table: base points, plus or minus points for each rule that matched.
@@ -204,7 +203,7 @@ Return an empty list for any part that has nothing in it.
 """
 
 RECOMMENDATION_SYSTEM_PROMPT = """You are the underwriting recommender in a pipeline
-for personal auto insurance. All applications and records are synthetic test data.
+for personal auto insurance.
 
 Earlier steps have checked the application, looked up outside records, found
 conflicts and data gaps, and worked out an illustrative risk score. The system has
