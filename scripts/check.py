@@ -1,4 +1,4 @@
-"""Run the same checks as CI: format, lint, types and tests. Stops at the first failure.
+"""Run the same checks as CI: format, lint, types, tests and coverage.
 
 Usage: uv run python scripts/check.py
 """
@@ -13,11 +13,20 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Each tool is started as `python -m <tool>` with this script's interpreter,
 # so the versions installed in the project's virtual environment are the ones used.
+# pytest also measures coverage (its floor is in pyproject.toml) and writes a JUnit
+# file, the per-test results CI keeps; reports/ is git-ignored.
 CHECKS = [
     ["ruff", "format", "--check", "."],
     ["ruff", "check", "."],
     ["mypy", "src"],
-    ["pytest", "-m", "not live"],
+    [
+        "pytest",
+        "-m",
+        "not live",
+        "--cov",
+        "--cov-report=term",
+        "--junitxml=reports/junit.xml",
+    ],
 ]
 
 

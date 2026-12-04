@@ -224,3 +224,6 @@ __marimo__/
 
 # Runtime output: the SQLite case store and the app log
 data/runtime/
+
+# Test reports scripts/check.py writes (the JUnit file) and the CI smoke run's output
+reports/
