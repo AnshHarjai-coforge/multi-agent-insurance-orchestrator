@@ -79,3 +79,79 @@ def test_scenario_with_missing_application_file_is_reported(tmp_path):
     problems = check_dataset(data_dir)
 
     assert problems == ["scenarios.json: SCN-13 names a missing file APP-1013.json"]
+
+
+def test_application_with_a_wrong_section_shape_is_reported(tmp_path):
+    data_dir = copy_dataset(tmp_path)
+    edit_json(data_dir / "applications/APP-1001.json", "applicant", "Jordan")
+
+    problems = check_dataset(data_dir)
+
+    assert problems[0].startswith("APP-1001.json: applicant:")
+
+
+def test_application_that_is_not_json_is_reported(tmp_path):
+    data_dir = copy_dataset(tmp_path)
+    (data_dir / "applications/APP-1001.json").write_text("{not json")
+
+    problems = check_dataset(data_dir)
+
+    assert problems[0].startswith("APP-1001.json: not valid JSON:")
+
+
+def test_empty_applications_folder_is_reported(tmp_path):
+    data_dir = copy_dataset(tmp_path)
+    for path in (data_dir / "applications").glob("*.json"):
+        path.unlink()
+
+    problems = check_dataset(data_dir)
+
+    assert problems[0].endswith("applications: no application files found")
+
+
+def test_source_file_that_is_not_json_is_reported(tmp_path):
+    data_dir = copy_dataset(tmp_path)
+    (data_dir / "sources/mvr_records.json").write_text("[not json")
+
+    problems = check_dataset(data_dir)
+
+    assert problems[0].startswith("mvr_records.json: cannot be read as JSON:")
+
+
+def test_source_file_that_is_not_a_list_is_reported(tmp_path):
+    data_dir = copy_dataset(tmp_path)
+    (data_dir / "sources/mvr_records.json").write_text("{}")
+
+    problems = check_dataset(data_dir)
+
+    assert problems == ["mvr_records.json: must hold a list of records"]
+
+
+def test_scenario_id_used_twice_is_reported(tmp_path):
+    data_dir = copy_dataset(tmp_path)
+    path = data_dir / "scenarios.json"
+    catalogue = json.loads(path.read_text())
+    catalogue["scenarios"][1]["scenario_id"] = "SCN-01"
+    path.write_text(json.dumps(catalogue))
+
+    problems = check_dataset(data_dir)
+
+    assert problems == ["scenarios.json: SCN-01 is used twice"]
+
+
+def test_scenarios_file_with_a_wrong_shape_is_reported(tmp_path):
+    data_dir = copy_dataset(tmp_path)
+    edit_json(data_dir / "scenarios.json", "scenarios", "none")
+
+    problems = check_dataset(data_dir)
+
+    assert problems[0].startswith("scenarios.json: scenarios:")
+
+
+def test_scenarios_file_that_is_not_json_is_reported(tmp_path):
+    data_dir = copy_dataset(tmp_path)
+    (data_dir / "scenarios.json").write_text("{not json")
+
+    problems = check_dataset(data_dir)
+
+    assert problems[0].startswith("scenarios.json: cannot be read as JSON:")
