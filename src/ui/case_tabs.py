@@ -154,12 +154,9 @@ def score_bar(
     score: int, approve_max: int, deny_min: int, borderline_margin: int
 ) -> dict[str, JsonValue]:
     """Return a Vega-Lite chart: the bands, the borderline margins, and the score."""
+    # The approve band ends at approve_max inclusive, so the refer band starts
+    # one point later.
     approve_end = approve_max + 1
-    bands: list[JsonValue] = [
-        {"band": "APPROVE", "start": 0, "end": approve_end},
-        {"band": "REFER", "start": approve_end, "end": deny_min},
-        {"band": "DENY", "start": deny_min, "end": 100},
-    ]
     margins: list[JsonValue] = [
         {
             "start": approve_end - borderline_margin,
@@ -167,24 +164,6 @@ def score_bar(
         },
         {"start": deny_min - borderline_margin, "end": deny_min + borderline_margin},
     ]
-    colours: dict[str, JsonValue] = {
-        "domain": ["APPROVE", "REFER", "DENY"],
-        "range": ["#3c8d5a", "#e0a526", "#c0392b"],
-    }
-    band_layer: dict[str, JsonValue] = {
-        "data": {"values": bands},
-        "mark": {"type": "rect", "opacity": 0.6},
-        "encoding": {
-            "x": {
-                "field": "start",
-                "type": "quantitative",
-                "scale": {"domain": [0, 100]},
-                "title": "score (0 to 100); grey: too close to a band edge",
-            },
-            "x2": {"field": "end"},
-            "color": {"field": "band", "type": "nominal", "scale": colours},
-        },
-    }
     margin_layer: dict[str, JsonValue] = {
         "data": {"values": margins},
         "mark": {"type": "rect", "color": "#555555", "opacity": 0.3},
@@ -198,7 +177,39 @@ def score_bar(
         "mark": {"type": "rule", "strokeWidth": 4, "color": "#111111"},
         "encoding": {"x": {"field": "score", "type": "quantitative"}},
     }
-    return {"height": 50, "layer": [band_layer, margin_layer, score_layer]}
+    layers: list[JsonValue] = [
+        band_layer(approve_end, deny_min),
+        margin_layer,
+        score_layer,
+    ]
+    return {"height": 50, "layer": layers}
+
+
+def band_layer(approve_end: int, deny_min: int) -> dict[str, JsonValue]:
+    """Return the chart layer that colours the approve, refer and deny bands."""
+    bands: list[JsonValue] = [
+        {"band": "APPROVE", "start": 0, "end": approve_end},
+        {"band": "REFER", "start": approve_end, "end": deny_min},
+        {"band": "DENY", "start": deny_min, "end": 100},
+    ]
+    colours: dict[str, JsonValue] = {
+        "domain": ["APPROVE", "REFER", "DENY"],
+        "range": ["#3c8d5a", "#e0a526", "#c0392b"],
+    }
+    return {
+        "data": {"values": bands},
+        "mark": {"type": "rect", "opacity": 0.6},
+        "encoding": {
+            "x": {
+                "field": "start",
+                "type": "quantitative",
+                "scale": {"domain": [0, 100]},
+                "title": "score (0 to 100); grey: too close to a band edge",
+            },
+            "x2": {"field": "end"},
+            "color": {"field": "band", "type": "nominal", "scale": colours},
+        },
+    }
 
 
 # ---------- Application & Facts ----------
