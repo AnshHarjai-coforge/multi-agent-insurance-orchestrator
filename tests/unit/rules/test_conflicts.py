@@ -143,3 +143,43 @@ def test_same_name_ignores_case_and_punctuation():
 
 def test_same_name_spots_a_different_model():
     assert not same_name("Civic", "ACCORD")
+
+
+def _evidence_paths(conflicts):
+    """Return the field paths every conflict cites, in order."""
+    paths = []
+    for conflict in conflicts:
+        for ref in conflict.evidence:
+            paths.append(ref.field_path)
+    return paths
+
+
+def test_no_disclosures_section_gives_no_disclosure_conflict():
+    # Nothing was disclosed, so there is nothing to contradict.
+    application = make_normalized_application("APP-1004")
+    application.disclosures = None
+    mvr, claims, vehicle = records_for_app_1004()
+
+    conflicts = conflicts_for(application, mvr, claims, vehicle)
+
+    assert conflicts == []
+
+
+def test_stated_make_that_differs_from_the_vin_decode_is_cited():
+    application = make_normalized_application("APP-1004")
+    application.vehicle.make = "Toyota"
+    _, _, vehicle = records_for_app_1004()
+
+    conflicts = conflicts_for(application, vehicle=vehicle)
+
+    assert _evidence_paths(conflicts) == ["/vehicle/make", "/make"]
+
+
+def test_stated_model_that_differs_from_the_vin_decode_is_cited():
+    application = make_normalized_application("APP-1004")
+    application.vehicle.model = "Civic"
+    _, _, vehicle = records_for_app_1004()
+
+    conflicts = conflicts_for(application, vehicle=vehicle)
+
+    assert _evidence_paths(conflicts) == ["/vehicle/model", "/model"]

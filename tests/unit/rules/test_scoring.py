@@ -1,7 +1,7 @@
 import pytest
 
-from src.rules.policy import PolicyError
-from src.rules.scoring import band_for, is_borderline, score_facts
+from src.rules.policy import Operator, PolicyError, ScoringRule
+from src.rules.scoring import band_for, is_borderline, rule_matches, score_facts
 from src.schemas.evidence import EvidenceStatus
 from src.schemas.risk import RiskBand
 from tests.helpers import make_fact, make_policy
@@ -211,3 +211,26 @@ def test_fact_with_no_value_matches_no_rule_and_is_not_missing():
 
     assert assessment.factors == []
     assert "vehicle_safety_rating" not in assessment.missing_inputs
+
+
+def _rule(operator, value):
+    """Return a scoring rule on driver_age with the given operator and value."""
+    return ScoringRule(
+        id="R-TEST",
+        label="test rule",
+        fact="driver_age",
+        operator=operator,
+        value=value,
+        points=1,
+    )
+
+
+def test_rule_matches_lte_includes_the_limit():
+    matched = rule_matches(_rule(Operator.LTE, 30), 30)
+
+    assert matched is True
+
+
+def test_rule_matches_between_without_two_values_raises_policy_error():
+    with pytest.raises(PolicyError, match="R-TEST needs a \\[low, high\\] value"):
+        rule_matches(_rule(Operator.BETWEEN, [21]), 22)

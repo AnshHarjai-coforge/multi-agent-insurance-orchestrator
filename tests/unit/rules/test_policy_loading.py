@@ -129,3 +129,28 @@ def test_unknown_required_source_is_rejected(tmp_path):
 
     with pytest.raises(ValidationError):
         load_policy(policy_file)
+
+
+def test_base_score_outside_the_range_is_rejected(tmp_path):
+    changed = write_changed_policy(tmp_path, "base = 20", "base = 120")
+
+    problems = check_policy_file(changed)
+
+    assert "base score 120 is outside 0-100" in problems[0]
+
+
+def test_policy_file_that_is_not_toml_is_reported(tmp_path):
+    broken = tmp_path / "policy.toml"
+    broken.write_text("[score\nbase = 20")
+
+    problems = check_policy_file(broken)
+
+    assert "not valid TOML" in problems[0]
+
+
+def test_policy_value_of_the_wrong_type_is_reported(tmp_path):
+    changed = write_changed_policy(tmp_path, "base = 20", 'base = "twenty"')
+
+    problems = check_policy_file(changed)
+
+    assert "score.base" in problems[0]

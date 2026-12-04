@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from src.rules.normalization import (
     clean_code,
     clean_text,
@@ -8,7 +10,7 @@ from src.rules.normalization import (
     whole_years_between,
 )
 from src.schemas.application import RawApplication
-from tests.helpers import load_application_raw
+from tests.helpers import load_application_raw, minimal_raw_application
 
 
 def test_clean_text_trims_spaces():
@@ -68,3 +70,55 @@ def test_normalize_application_has_no_age_without_date_of_birth():
     application = normalize_application(raw, ["/applicant/date_of_birth"])
 
     assert application.driver_age is None
+
+
+# Every field normalize_application drops when Intake marks it unusable.
+UNUSABLE_PATHS = [
+    "/applicant/first_name",
+    "/applicant/last_name",
+    "/applicant/license_number",
+    "/applicant/license_state",
+    "/applicant/date_first_licensed",
+    "/vehicle/vin",
+    "/vehicle/year",
+    "/vehicle/make",
+    "/vehicle/model",
+    "/vehicle/primary_use",
+    "/vehicle/garaging_zip",
+    "/prior_insurance/months_continuous",
+    "/prior_insurance/lapse_days",
+    "/disclosures/accidents_5y",
+    "/disclosures/violations_5y",
+]
+
+
+def _value_at(application, path):
+    """Return the normalized value a path such as /vehicle/vin names."""
+    parts = path.split("/")
+    section = getattr(application, parts[1])
+    return getattr(section, parts[2])
+
+
+@pytest.mark.parametrize("path", UNUSABLE_PATHS, ids=UNUSABLE_PATHS)
+def test_normalize_application_unusable_field_becomes_none(path):
+    raw = RawApplication.model_validate(load_application_raw("APP-1004"))
+
+    application = normalize_application(raw, [path])
+
+    assert _value_at(application, path) is None
+
+
+def test_normalize_application_without_prior_insurance_has_none():
+    raw = RawApplication.model_validate(minimal_raw_application())
+
+    application = normalize_application(raw, [])
+
+    assert application.prior_insurance is None
+
+
+def test_normalize_application_without_disclosures_has_none():
+    raw = RawApplication.model_validate(minimal_raw_application())
+
+    application = normalize_application(raw, [])
+
+    assert application.disclosures is None
