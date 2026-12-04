@@ -38,6 +38,18 @@ def _broken_scn01_settings(tmp_path):
     return make_settings(synthetic_data_dir=folder)
 
 
+def _unscripted_scn01_settings(tmp_path):
+    """Settings whose data folder has no answers at all for SCN-01.
+
+    The fake client then raises KeyError, an error no agent turns into one of
+    our LLM errors, like a bug or a locked database would.
+    """
+    folder = tmp_path / "synthetic"
+    shutil.copytree(SYNTHETIC_DIR, folder)
+    (folder / "offline_llm_responses" / "SCN-01.json").write_text("{}")
+    return make_settings(synthetic_data_dir=folder)
+
+
 # ---------- batch_scenario_ids ----------
 
 
@@ -104,3 +116,19 @@ def test_run_batch_failed_case_line_says_it_stopped(tmp_path):
     _, lines = _run(tmp_path, ["SCN-01"], settings)
 
     assert "stopped" in lines[0]
+
+
+def test_run_batch_unexpected_error_still_lets_the_others_finish(tmp_path):
+    settings = _unscripted_scn01_settings(tmp_path)
+
+    store, _ = _run(tmp_path, ["SCN-01", "SCN-04"], settings)
+
+    assert len(list_cases(store, CaseStatus.DECIDED)) == 1
+
+
+def test_run_batch_unexpected_error_line_names_the_error(tmp_path):
+    settings = _unscripted_scn01_settings(tmp_path)
+
+    _, lines = _run(tmp_path, ["SCN-01"], settings)
+
+    assert "stopped (unexpected KeyError)" in lines[0]

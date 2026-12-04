@@ -24,3 +24,12 @@ class ScenarioOutcomeRow(BaseModel):
     review_flags: int
     # Model items any agent rejected, over all runs.
     rejected_items: int
+
+
+class OutcomeTotals(BaseModel):
+    """Every scenario's row added up, for the report's last line."""
+
+    matched: int
+    runs: int
+    review_flags: int
+    rejected_items: int

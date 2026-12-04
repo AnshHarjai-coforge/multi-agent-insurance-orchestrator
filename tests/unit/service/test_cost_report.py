@@ -298,3 +298,8 @@ def test_cost_summary_p95_cost():
 def test_cost_summary_cases_per_hour_spans_first_submit_to_last_decision():
     # 3 cases in 90 s is 120 an hour.
     assert _summary().cases_per_hour == pytest.approx(120)
+
+
+def test_cost_summary_no_cases_raises_value_error():
+    with pytest.raises(ValueError):
+        cost_summary([], [])

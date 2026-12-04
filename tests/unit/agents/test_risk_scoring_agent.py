@@ -300,6 +300,13 @@ def test_risk_scoring_prompt_shows_the_submission_date():
     assert "submitted on 2026-11-02" in prompt
 
 
+def test_risk_scoring_prompt_shows_the_minimum_paid_claim():
+    # Claims at or below the minimum are left out of the score on purpose too.
+    prompt = _prompt("APP-1004")
+
+    assert "claims that paid $1,000 or less are not counted" in prompt
+
+
 def test_risk_scoring_prompt_shows_the_lookback_windows():
     prompt = _prompt("APP-1004")
 

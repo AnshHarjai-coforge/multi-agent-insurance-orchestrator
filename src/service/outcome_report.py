@@ -11,7 +11,7 @@ from pydantic import JsonValue
 from src.evidence.dataset import load_scenario
 from src.schemas.case import CaseRecord, SystemDecision
 from src.schemas.common import AgentName
-from src.schemas.outcome_report import ScenarioOutcomeRow
+from src.schemas.outcome_report import OutcomeTotals, ScenarioOutcomeRow
 
 
 def scenario_outcome_rows(
@@ -101,3 +101,8 @@ def rejected_item_count(final_state: dict[str, JsonValue]) -> int:
         if isinstance(rejected, list):
             count = count + len(rejected)
     return count
+
+
+def outcome_totals(rows: list[ScenarioOutcomeRow]) -> OutcomeTotals:
+    """Add up every scenario's runs, matches, review flags and rejected items."""
+    raise NotImplementedError

@@ -5,6 +5,7 @@ from src.schemas.common import AgentName
 from src.schemas.recommendation import Outcome
 from src.service.case_service import submit_case
 from src.service.outcome_report import (
+    outcome_totals,
     rejected_item_count,
     review_flag_count,
     scenario_outcome_rows,
@@ -135,3 +136,25 @@ def test_rejected_item_count_case_that_skipped_agents_has_none(tmp_path):
     final_state = _final_state(tmp_path, "SCN-09")
 
     assert rejected_item_count(final_state) == 0
+
+
+# ---------- outcome_totals ----------
+
+
+def test_outcome_totals_add_up_matched_runs_over_every_scenario(tmp_path):
+    rows = _two_scn01_runs_and_one_scn04(tmp_path)
+
+    totals = outcome_totals(rows)
+
+    # SCN-01 matched 1 of 2 runs, SCN-04 1 of 1.
+    assert [totals.matched, totals.runs] == [2, 3]
+
+
+def test_outcome_totals_add_up_review_flags_and_rejected_items(tmp_path):
+    rows = _two_scn01_runs_and_one_scn04(tmp_path)
+    rows[0] = rows[0].model_copy(update={"review_flags": 2, "rejected_items": 1})
+    rows[1] = rows[1].model_copy(update={"review_flags": 3, "rejected_items": 0})
+
+    totals = outcome_totals(rows)
+
+    assert [totals.review_flags, totals.rejected_items] == [5, 1]
