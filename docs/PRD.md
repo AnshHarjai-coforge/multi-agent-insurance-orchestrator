@@ -1259,6 +1259,17 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
 
   The run cost $0.43, including the SCN-04 case lost before the fix. Recorded live spend is now $12.04.
 - **Known limits:** offline replays show 0 s and 0 tokens, because recorded answers take no time and carry no token counts. Simulated timeouts still pull an agent's mean and p50 down, and Runs & Costs says so under its per-agent table.
+- **Code review fixes (2026-12-04):**
+  - **The Risk tab shaded the wrong scores as borderline.** The grey margins sat on both sides of each band edge (37-43 and 62-68). They now cover only the scores gate G5 counts: 37-39 inside the approve band and 65-67 inside the deny band.
+  - **A second Run click during a live case started a second billed case.** The rerun `LiveProgress` holds carries every click made during the run, so it replayed Run once the case was saved. `run_case` now notes a held rerun in `st.session_state`, and `take_drop_run_click` makes the next run of New Case ignore Run once. A stop leaves no note, because no rerun follows it.
+  - **A drawing error could break the run.** The listener runs inside an agent's node, so an error there failed the attempt: a billed call retried, or an attempt left unfinished. `TraceRecorder.tell_listener` now logs the error with its type only, because its message may hold case data, and the run goes on.
+  - **"Retrying" showed when no retry would come.** `TraceRow` adds `retryable`, read from the failed event's payload, and `agent_progress` takes `max_attempts`. While a case runs, an agent's status is "failed" after its last allowed attempt or after an error that is never retried (a refusal, a contract error).
+  - **The applicant's statement missed or double-marked quotes.** `marked_statement` matches each quote as the evidence check does, ignoring case and spacing, and joins overlapping matches so each part is marked once.
+  - **The score bar was fixed at 0 to 100.** It now runs over the policy's `[score]` min and max.
+  - **Tables showed the word "None"** for a file's scenario, a skipped agent's model, unknown tokens and cost, a missing error and a fact with no evidence status. `text_or_dash` shows "—" instead.
+  - **An uploaded file saved with a byte order mark was refused as invalid JSON.** Uploads are now decoded with `utf-8-sig`.
+  - **Not changed:** the pass-throughs `list_scenarios` and `scenario_application` stay as recorded above (the UI may not import `src/evidence/`). Case Detail still draws an old case's score against the loaded policy's bands; there is one policy version today, so nothing differs yet.
+  - No table changed: `retryable` has been in every failed event's payload since Phase 5, so existing cases show the right status.
 
 **Optional add-ons (only after the project is complete; each is standalone):**
 
