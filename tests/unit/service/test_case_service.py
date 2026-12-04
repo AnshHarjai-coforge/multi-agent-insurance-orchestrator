@@ -1,4 +1,5 @@
 import json
+import threading
 
 import pytest
 
@@ -15,6 +16,8 @@ from src.service.case_service import (
     get_case_events,
     latest_live_cases,
     list_cases,
+    list_scenarios,
+    scenario_application,
     submit_case,
     validate_application_payload,
 )
@@ -65,6 +68,14 @@ def _event_types(components, case_id):
     for event in get_case_events(components.store, case_id):
         types.append(event.type)
     return types
+
+
+def _submit_listening(components, scenario_id, llm, listener):
+    """Submit a scenario's application with a listener and a fixed clock."""
+    clock = FixedClock([FIXED_TIME] * 50)
+    raw = load_scenario_raw(scenario_id)
+    settings = make_settings()
+    return submit_case(raw, scenario_id, llm, components, settings, clock, listener)
 
 
 # ---------- submit_case ----------
@@ -425,3 +436,69 @@ def test_choose_fault_plan_file_with_a_flag_uses_the_flag():
     plan = choose_fault_plan(SYNTHETIC_DIR, None, "intake:3")
 
     assert plan == FaultPlan(agent=AgentName.INTAKE, timeouts=3)
+
+
+# ---------- live progress (listener) ----------
+
+
+def test_submit_case_with_a_listener_passes_it_every_event_of_the_case(tmp_path):
+    components = make_components(tmp_path)
+    heard = []
+
+    record = _submit_listening(
+        components, "SCN-01", offline_llm("SCN-01"), heard.append
+    )
+
+    assert heard == get_case_events(components.store, record.case_id)
+
+
+def test_submit_case_listener_hears_the_failed_attempts_of_a_retry(tmp_path):
+    components = make_components(tmp_path)
+    plan = FaultPlan(agent=AgentName.RISK_SCORING, timeouts=2)
+    llm = FaultInjectingLLMClient(offline_llm("SCN-07"), plan)
+    heard = []
+
+    _submit_listening(components, "SCN-07", llm, heard.append)
+
+    failed = []
+    for event in heard:
+        if event.type == EventType.ATTEMPT_FAILED:
+            failed.append(event.attempt)
+    assert failed == [1, 2]
+
+
+def test_submit_case_calls_the_listener_on_the_callers_thread(tmp_path):
+    # Streamlit can only update the page from the thread running the script, so
+    # the live progress strip relies on this.
+    components = make_components(tmp_path)
+    threads = set()
+
+    def listener(event):
+        threads.add(threading.current_thread())
+
+    _submit_listening(components, "SCN-01", offline_llm("SCN-01"), listener)
+
+    assert threads == {threading.current_thread()}
+
+
+# ---------- scenarios for the app ----------
+
+
+def test_list_scenarios_gives_every_scenario_in_catalogue_order():
+    scenarios = list_scenarios(SYNTHETIC_DIR)
+
+    ids = []
+    for scenario in scenarios:
+        ids.append(scenario.scenario_id)
+    assert ids == scenario_ids()
+
+
+def test_scenario_application_gives_the_application_the_scenario_runs():
+    application = scenario_application(SYNTHETIC_DIR, "SCN-04")
+
+    assert application == load_scenario_raw("SCN-04")
+
+
+def test_scenario_application_unknown_scenario_raises_value_error():
+    with pytest.raises(ValueError):
+        scenario_application(SYNTHETIC_DIR, "SCN-99")

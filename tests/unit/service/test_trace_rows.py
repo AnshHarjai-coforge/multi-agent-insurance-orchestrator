@@ -14,6 +14,7 @@ LLM_CALL = {
 }
 TIMEOUT = {
     "error_type": "timeout",
+    "retryable": True,
     "deployment": "claude-sonnet-5",
     "input_tokens": None,
     "output_tokens": None,
@@ -116,6 +117,17 @@ def test_trace_rows_failure_records_its_error_type():
     assert [rows[0].status, rows[0].error_type] == ["failed", "timeout"]
 
 
+def test_trace_rows_failure_records_whether_it_can_be_retried():
+    events = [
+        _event(1, EventType.ATTEMPT_STARTED),
+        _event(2, EventType.ATTEMPT_FAILED, 90, TIMEOUT),
+    ]
+
+    rows = trace_rows(events)
+
+    assert rows[0].retryable is True
+
+
 def test_trace_rows_start_without_a_finish_is_unfinished():
     rows = trace_rows([_event(1, EventType.ATTEMPT_STARTED)])
 
@@ -154,6 +166,7 @@ def test_trace_rows_give_a_skipped_agent_one_skipped_row_with_no_attempt():
             cost_usd=None,
             llm_duration_ms=None,
             error_type=None,
+            retryable=None,
         )
     ]
 

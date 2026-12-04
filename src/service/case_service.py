@@ -6,6 +6,7 @@ The cost report is in src/service/cost_report.py, and batches in batch.py.
 import uuid
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import langsmith
@@ -13,7 +14,11 @@ from langchain_core.runnables import RunnableConfig
 from pydantic import JsonValue, ValidationError
 
 from src.config import Settings
-from src.evidence.dataset import describe_validation_error
+from src.evidence.dataset import (
+    describe_validation_error,
+    load_catalogue,
+    load_scenario_application,
+)
 from src.llm.client import LLMClient
 from src.observability.recorder import TraceRecorder
 from src.orchestration.context import RunContext
@@ -21,6 +26,7 @@ from src.orchestration.graph import build_graph
 from src.schemas.application import RawApplication
 from src.schemas.case import CaseRecord, CaseStatus, SystemDecision
 from src.schemas.common import AgentName
+from src.schemas.scenario import Scenario
 from src.schemas.trace import CaseEvent, EventType, TraceRow
 from src.service.build import Components
 from src.storage.case_store import CaseStore
@@ -120,6 +126,7 @@ def submit_case(
     components: Components,
     settings: Settings,
     clock: Callable[[], datetime],
+    listener: Callable[[CaseEvent], None] | None = None,
 ) -> CaseRecord:
     """Create a case, run the pipeline on it, save its decision and return it.
 
@@ -135,6 +142,8 @@ def submit_case(
         components: the case store, records and policy.
         settings: prices, models, effort and the spending cap.
         clock: returns the current time; tests pass a fixed one.
+        listener: hears each event of the case as it is saved, on this thread;
+            the app passes one to show progress live. None for scripts.
 
     Raises:
         ValueError: the application's structure is wrong (see
@@ -168,7 +177,9 @@ def submit_case(
         decided_at=None,
     )
     components.store.create_case(record)
-    recorder = TraceRecorder(components.store.append_event, case_id, settings, clock)
+    recorder = TraceRecorder(
+        components.store.append_event, case_id, settings, clock, listener
+    )
     recorder.case_submitted()
     context = RunContext(llm, components.sources, components.policy, recorder, settings)
     policy_version = components.policy.meta.policy_version
@@ -211,6 +222,27 @@ def list_cases(store: CaseStore, status: CaseStatus | None) -> list[CaseRecord]:
     return store.list_cases(status)
 
 
+def list_scenarios(synthetic_data_dir: Path) -> list[Scenario]:
+    """Return every scenario in the catalogue, for the app's scenario cards.
+
+    It only passes the call on, because the UI may not import src/evidence/ (P.3).
+    """
+    return load_catalogue(synthetic_data_dir).scenarios
+
+
+def scenario_application(
+    synthetic_data_dir: Path, scenario_id: str
+) -> dict[str, JsonValue]:
+    """Return the application a scenario runs.
+
+    It only passes the call on, because the UI may not import src/evidence/ (P.3).
+
+    Raises:
+        ValueError: no scenario has this ID.
+    """
+    return load_scenario_application(synthetic_data_dir, scenario_id)
+
+
 def get_case(store: CaseStore, case_id: str) -> CaseRecord:
     """Return one case, for the scripts and the UI, which may not read the store.
 
@@ -249,6 +281,7 @@ ROW_FIELDS = [
     "cost_usd",
     "llm_duration_ms",
     "error_type",
+    "retryable",
 ]
 
 
@@ -292,6 +325,7 @@ def new_row(
         cost_usd=None,
         llm_duration_ms=None,
         error_type=None,
+        retryable=None,
     )
 
 

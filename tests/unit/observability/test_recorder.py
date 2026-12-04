@@ -373,3 +373,78 @@ def test_recorder_last_attempt_of_an_agent_that_never_started_raises_key_error()
 
     with pytest.raises(KeyError):
         recorder.last_attempt(AgentName.ENRICHMENT)
+
+
+# ---------- listener ----------
+
+
+def test_recorder_with_a_listener_passes_it_each_event():
+    heard = []
+    recorder = TraceRecorder(
+        [].append, "C-1", make_settings(), FixedClock([FIXED_TIME] * 3), heard.append
+    )
+
+    recorder.case_submitted()
+    recorder.attempt_started(AgentName.INTAKE, 1, RECEIVED)
+
+    assert _seqs(heard) == [1, 2]
+
+
+def test_recorder_listener_hears_an_event_only_after_it_is_saved():
+    saved = []
+    saved_counts = []
+
+    def listener(event):
+        saved_counts.append(len(saved))
+
+    recorder = TraceRecorder(
+        saved.append, "C-1", make_settings(), FixedClock([FIXED_TIME]), listener
+    )
+
+    recorder.case_submitted()
+
+    assert saved_counts == [1]
+
+
+def _broken_listener(event):
+    """A listener that fails the way a drawing error in the app would."""
+    raise ValueError("cannot draw Jordan's strip")
+
+
+def _recorder_with_broken_listener(saved):
+    """Return a recorder whose listener raises on every event."""
+    return TraceRecorder(
+        saved.append,
+        "C-1",
+        make_settings(),
+        FixedClock([FIXED_TIME] * 3),
+        _broken_listener,
+    )
+
+
+def test_recorder_listener_that_raises_does_not_stop_the_recording():
+    saved = []
+    recorder = _recorder_with_broken_listener(saved)
+
+    recorder.case_submitted()
+    recorder.attempt_started(AgentName.INTAKE, 1, RECEIVED)
+
+    assert _seqs(saved) == [1, 2]
+
+
+def test_recorder_listener_that_raises_is_logged_with_its_error_type(caplog):
+    recorder = _recorder_with_broken_listener([])
+    caplog.set_level(logging.INFO)
+
+    recorder.case_submitted()
+
+    assert "ValueError" in caplog.text
+
+
+def test_recorder_listener_that_raises_logs_no_case_data(caplog):
+    recorder = _recorder_with_broken_listener([])
+    caplog.set_level(logging.INFO)
+
+    recorder.case_submitted()
+
+    assert "Jordan" not in caplog.text

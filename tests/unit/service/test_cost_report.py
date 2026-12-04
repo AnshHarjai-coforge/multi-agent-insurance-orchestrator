@@ -48,6 +48,7 @@ def _row(agent, duration_ms, llm_ms, input_tokens, output_tokens, cost_usd):
         cost_usd=cost_usd,
         llm_duration_ms=llm_ms,
         error_type=None,
+        retryable=None,
     )
 
 
@@ -65,6 +66,7 @@ def _no_call_row(agent, duration_ms):
         cost_usd=None,
         llm_duration_ms=None,
         error_type=None,
+        retryable=None,
     )
 
 
@@ -82,6 +84,7 @@ def _skipped_row(agent):
         cost_usd=None,
         llm_duration_ms=None,
         error_type=None,
+        retryable=None,
     )
 
 
@@ -126,6 +129,7 @@ def _attempt(attempt, status, started_s, tokens, cost_usd, error_type=None):
         cost_usd=cost_usd,
         llm_duration_ms=None,
         error_type=error_type,
+        retryable=None,
     )
 
 

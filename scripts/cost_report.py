@@ -17,11 +17,17 @@ from rich.table import Table
 
 from src.config import load_settings
 from src.rules.policy import PolicyError
-from src.schemas.cost_report import AgentCostRow, CaseCostRow, CostSummary
 from src.schemas.trace import TraceRow
 from src.service.build import build_components
 from src.service.case_service import get_case_events, latest_live_cases, trace_rows
 from src.service.cost_report import agent_cost_rows, case_cost_row, cost_summary
+from src.service.report_tables import (
+    agent_table,
+    case_table,
+    markdown_table,
+    summary_table,
+    unknown_tokens_note,
+)
 
 
 def fail(message: str) -> NoReturn:
@@ -40,135 +46,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def seconds(milliseconds: float) -> str:
-    """Return a duration in seconds with one decimal."""
-    return f"{milliseconds / 1000:.1f}"
-
-
-def dollars(cost_usd: float) -> str:
-    """Return a cost in USD with four decimals."""
-    return f"{cost_usd:.4f}"
-
-
-def case_table(rows: list[CaseCostRow]) -> list[list[str]]:
-    """Return the per-case table: a heading line, then one line per case."""
-    lines = [
-        [
-            "case",
-            "scenario",
-            "outcome",
-            "wall s",
-            "agents s",
-            "LLM s",
-            "Python ms",
-            "calls",
-            "in tokens",
-            "out tokens",
-            "cost $",
-            "retries",
-            "retry s",
-            "retry $",
-            "unknown tokens",
-        ]
-    ]
-    for row in rows:
-        lines.append(
-            [
-                row.case_id,
-                str(row.scenario_id),
-                row.outcome,
-                seconds(row.wall_ms),
-                seconds(row.agent_ms),
-                seconds(row.llm_ms),
-                # The agents' time not spent waiting for the model; it is only a
-                # few milliseconds, so seconds would show 0.0.
-                str(row.agent_ms - row.llm_ms),
-                str(row.llm_calls),
-                str(row.input_tokens),
-                str(row.output_tokens),
-                dollars(row.cost_usd),
-                str(row.retries),
-                seconds(row.retry_overhead_ms),
-                dollars(row.retry_cost_usd),
-                str(row.unknown_token_attempts),
-            ]
-        )
-    return lines
-
-
-def unknown_tokens_note(rows: list[CaseCostRow]) -> str | None:
-    """Return a note on attempts whose tokens are unknown, or None if there are none."""
-    count = 0
-    for row in rows:
-        count = count + row.unknown_token_attempts
-    if count == 0:
-        return None
-    return (
-        f"{count} failed attempts have unknown tokens (timeouts); their cost is "
-        "unknown and not included. Simulated timeouts cost nothing."
-    )
-
-
-def agent_table(rows: list[AgentCostRow]) -> list[list[str]]:
-    """Return the per-agent table: a heading line, then one line per agent."""
-    lines = [
-        [
-            "agent",
-            "attempts",
-            "mean s",
-            "p50 s",
-            "p95 s",
-            "mean LLM s",
-            "in tokens",
-            "out tokens",
-            "cost $",
-            "cost share",
-        ]
-    ]
-    for row in rows:
-        lines.append(
-            [
-                row.agent,
-                str(row.attempts),
-                seconds(row.mean_ms),
-                seconds(row.p50_ms),
-                seconds(row.p95_ms),
-                seconds(row.mean_llm_ms),
-                str(row.input_tokens),
-                str(row.output_tokens),
-                dollars(row.cost_usd),
-                f"{row.cost_share * 100:.0f}%",
-            ]
-        )
-    return lines
-
-
-def summary_table(summary: CostSummary) -> list[list[str]]:
-    """Return the totals table: a heading line and one line of values."""
-    return [
-        [
-            "cases",
-            "mean wall s",
-            "p50 wall s",
-            "p95 wall s",
-            "total $",
-            "mean $ per case",
-            "p95 $ per case",
-            "cases per hour",
-        ],
-        [
-            str(summary.cases),
-            seconds(summary.mean_wall_ms),
-            seconds(summary.p50_wall_ms),
-            seconds(summary.p95_wall_ms),
-            dollars(summary.total_cost_usd),
-            dollars(summary.mean_cost_usd),
-            dollars(summary.p95_cost_usd),
-            f"{summary.cases_per_hour:.0f}",
-        ],
-    ]
-
-
 def print_rich(title: str, lines: list[list[str]]) -> None:
     """Print a table in the terminal; the first line holds the headings."""
     table = Table(title=title)
@@ -181,12 +58,7 @@ def print_rich(title: str, lines: list[list[str]]) -> None:
 
 def print_markdown(title: str, lines: list[list[str]]) -> None:
     """Print a table as Markdown; the first line holds the headings."""
-    print(f"### {title}\n")
-    print("| " + " | ".join(lines[0]) + " |")
-    print("|" + "---|" * len(lines[0]))
-    for line in lines[1:]:
-        print("| " + " | ".join(line) + " |")
-    print()
+    print(markdown_table(title, lines))
 
 
 def show(title: str, lines: list[list[str]], markdown: bool) -> None:

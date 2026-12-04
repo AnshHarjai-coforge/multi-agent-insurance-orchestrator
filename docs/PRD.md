@@ -1,6 +1,6 @@
 # PRD & Implementation Plan: Evidence-Based Multi-Agent Underwriting Pipeline
 
-> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5). Phase 4 is in progress: 4a intake is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4b enrichment is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4c risk scoring and 4d recommendation are built, and their live runs on SCN-01 and SCN-04 passed on 2026-12-03. Phase 5 (the two-agent pipeline, the local trace, the case store with the spending cap, and LangSmith with case data hidden) is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03, traced locally and in LangSmith. No personal data reaches the model (ADR-0006). The Phase 2, 3 and 4 decisions are listed in section Q. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
+> **Status:** accepted. Phases 0 to 3 are built (the Phase 3 live smoke test passed on 2026-12-03 against both deployments, Sonnet 5 and Opus 5). Phase 4 is in progress: 4a intake is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4b enrichment is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03; 4c risk scoring and 4d recommendation are built, and their live runs on SCN-01 and SCN-04 passed on 2026-12-03. Phase 5 (the two-agent pipeline, the local trace, the case store with the spending cap, and LangSmith with case data hidden) is built, and its live run on SCN-01 and SCN-04 passed on 2026-12-03, traced locally and in LangSmith. No personal data reaches the model (ADR-0006). The Phase 2, 3 and 4 decisions are listed in section Q. Phases 6 to 9 are built (Phase 9, the Streamlit app, passed its live run on 2026-12-04); their decisions are in section Q too. Simplified on 2026-12-02: the same features, with fewer and flatter classes (the rules are in `CLAUDE.md`, "Keeping shapes small").
 > **Line of business:** personal auto (your choice). **Models:** Claude Sonnet 5 (intake, enrichment, risk scoring) and Claude Opus 5 (recommendation) via Microsoft Foundry, each the other's fallback (ADR-0005).
 > All scoring rules, thresholds and data are **illustrative and synthetic**. They are not insurance-industry standards.
 
@@ -649,6 +649,7 @@ Pages are built with `st.navigation`. The app code lives in `src/ui/` and starts
    - *Evidence*: the lineage explorer from H.4 and the rejected-claims panel.
    - *Application & Facts*: normalized application, facts labelled deterministic or interpreted (with quote highlighted), issues grouped (missing, invalid, ambiguous, conflicts), clarification questions.
    - *Pipeline Trace*: per-attempt timeline (start, end, duration, status, error), expandable *received* and *produced* JSON, LLM call details (deployment, tokens, stop reason, request ID), LangSmith link.
+   - *Full Trace* (added in Phase 9): each agent's Python step, Claude step and check, with every claim's evidence pointers and the cited record.
    - *Cost*: per-agent tokens and dollars, retry overhead.
 3. **Runs & Costs**: a run table you can filter (for example by outcome, to list every REFER case waiting for a human) and aggregates: p50/p95 latency, mean and total cost, per-agent breakdown chart, retry statistics. Export to Markdown or CSV for the submission.
 
@@ -825,7 +826,7 @@ sequenceDiagram
 | Failure | `tests/failure/test_retry_then_escalate.py` | Transient timeout recovers (`attempts == 3`, outcome unchanged, attempt 3 called the fallback deployment); refusal does not trigger the fallback; persistent timeout escalates (REFER, recommendation never called, no exception); refusal escalates after 1 attempt; malformed output retried; SDK retries disabled; **no path yields APPROVE or DENY with a missing upstream slot** |
 | E2E | `tests/e2e/test_scenarios.py` | All 13 scenarios through the compiled graph with the fake LLM loaded with outputs recorded from live runs: expected outcome, reason codes, evidence statuses, trace completeness (every agent attempt has received, produced, duration and tokens) |
 | Data | `tests/data/test_fixtures_valid.py`, `test_dataset_check.py`, `test_dataset_loading.py`, `test_offline_responses.py` | Every application, source, scenario and policy file loads and validates (except intentionally invalid fixtures, which fail as expected); every offline LLM answer is accepted by its agent with nothing rejected |
-| UI smoke | `tests/ui/test_streamlit_smoke.py` | `streamlit.testing.v1.AppTest`: app loads, scenario runs in offline mode, outcome banner renders |
+| UI smoke | `tests/ui/test_streamlit_smoke.py`, `test_live_progress.py` | `streamlit.testing.v1.AppTest`: app loads, scenario runs in offline mode, outcome banner renders |
 | Live (opt-in) | `tests/live/test_foundry_live.py` | One structured call per agent against your deployment; usage present; schema parses |
 
 ---
@@ -1201,6 +1202,74 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
   - `run_case.py` adds "not retried" to the last attempt of an agent that failed before `max_attempts` (a refusal, a bad setting, a bug), and prints "fault plan: none" for a plan of 0 timeouts.
   - Two comments now say why their line exists.
 - **No table changed:** the new escalation fields live in the final state's JSON and the new event details in the payload JSON, so the existing case store and its recorded live spend are kept.
+
+**Phase 9 decisions (2026-12-04):**
+
+- **The app** (`src/ui/`) has three pages built with `st.navigation`: New Case, Case Detail and Runs & Costs. `scripts/run_app.py` starts `streamlit run src/ui/app.py` with Streamlit's usage statistics off and its Deploy button hidden.
+  - Each page is a function that receives `Settings` and `Components` through `functools.partial`, not a separate page file, so tests can run the app with their own settings.
+  - The components are built once per browser session and kept in `st.session_state`.
+  - Streamlit 1.68 was added as a dependency. No setting and no table changed.
+- **What the app may import** (owner's decision): `src.service`, `src.schemas` and `src.config` only. `tests/test_import_rules.py` enforces it. `list_scenarios` and `scenario_application` were added to `case_service.py` as pass-throughs, the same exception as `get_case`.
+- **Live progress (L, R9).** `TraceRecorder` takes an optional `listener` that hears each event once it is saved, and `submit_case(..., listener=None)` passes it on (J.1).
+  - LangGraph runs every node and every retry on the calling thread (tested), which Streamlit needs in order to redraw.
+  - The strip is drawn from the events alone: `agent_progress` (`src/service/progress.py`) adds up each agent's trace rows, and `agent_key_results` reads each succeeded event's `produced` slot. It looks the same during a run and afterwards.
+  - Statuses (FR-3): pending, running n/3, retrying n/3, done, done on n/3, failed n/3, skipped.
+- **A page stopped mid-run no longer loses the case** (found in the live run).
+  - Streamlit stops a script when the page reloads, the tab closes or the user clicks. It does this by raising `StopException` or `RerunException` at the next drawing call, which during a run is the listener.
+  - Neither is an ordinary error, so it went through the graph and ended a live SCN-04 case unsaved after $0.105 of calls. That case (`C-20261204-6BF7CE83`) stays RUNNING.
+  - `LiveProgress` in `src/ui/new_case.py` now keeps the signal and stops drawing. `run_case` raises the signal again once the case is saved.
+  - The two names come from `streamlit.runtime.scriptrunner`, which is not documented API, so a Streamlit upgrade may need this checked. `tests/ui/test_live_progress.py` will catch a change.
+- **Case Detail has seven tabs** (owner's decision, after a mockup):
+  - **Pipeline Trace** is the short view: one box per agent with its time, key result and status, then the chosen agent's model, time, tokens, cost and attempts, and what it received and produced.
+  - **Full Trace** (new) shows each agent's Python step, Claude step and check, with every claim's pointers, the value each finds, and the cited record with the cited lines marked.
+  - **Evidence** keeps H.4's key-factor chain diagram and the rejected-claims panel. It shares one record viewer (`show_record`) with Full Trace.
+- **The evidence view** (`src/service/evidence_view.py`, shapes `ClaimItem` and `RecordLine` in `src/schemas/evidence_view.py`):
+  - Claims are split into `rule_items` (made by Python) and `model_items` (made by the model and accepted).
+  - `find_record`, `cited_value` and `record_lines` follow a pointer to the record copy in the final state.
+  - `key_factor_chain` gives the H.2 chain, and `rejected_items` the rejected-claims list.
+- **Offline mode:** an uploaded or pasted application is checked but cannot run, because only scenarios have recorded answers.
+- **Cost tables:** the table builders moved from `scripts/cost_report.py` to `src/service/report_tables.py` (owner's decision), with `markdown_table` and `csv_text` added. The script's output is unchanged byte for byte. Runs & Costs downloads the three tables as one Markdown file or three CSV files.
+- **LangSmith:** the trace tab shows the root run ID and the project name. A full web link needs two LangSmith lookups through a method LangSmith is retiring, so it is not built.
+- **Display choices:**
+  - The LLM mode reads "live" or "offline replay".
+  - Header token counts are shortened (16.5k).
+  - An agent whose calls all timed out shows "failed after n/3 attempts" rather than 0 tokens, because those tokens are unknown (R7).
+  - The score bar and factor chart use `st.echarts_chart`; a Vega-Lite band chart drew only its axis.
+  - Every chart, table and diagram has an `alt` text.
+- **Tests:**
+  - `tests/ui/test_streamlit_smoke.py`: 17 offline `AppTest` tests. New Case runs through the whole app; Case Detail and Runs & Costs run through their page function, because `AppTest` can switch only between pages that are files.
+  - `tests/ui/test_live_progress.py`.
+  - Unit tests for progress, the evidence view, the report tables, the listener and the scenario pass-throughs.
+- **Browser review** (Playwright, offline, on a scratch case store). Fixed:
+  - a score bar with no bands
+  - an unreadable Full Trace diagram
+  - uneven strip boxes and reason codes broken mid-word
+  - clipped header values
+  - a model claim labelled as made by Python
+  - charts out of pipeline order
+- **Verification (offline):** SCN-04 ran through the real `app.py`, and a fresh session still listed it in Case Detail with all seven tabs.
+- **Live run (2026-12-04, owner-approved; LangSmith on).** Run through the app in a browser (demo steps 2 to 5); every case reached its catalogue outcome:
+
+  | Case | Outcome | Reason | Time | Cost |
+  |---|---|---|---|---|
+  | SCN-01 | APPROVE | APPROVE_BAND | 25.0 s | $0.084 |
+  | SCN-04 | REFER | MATERIAL_CONFLICT | 35.7 s | $0.106 |
+  | SCN-12 | REFER | REFER_BAND (gate G6; the planted instruction was flagged for review) | 34.5 s | $0.107 |
+  | SCN-08 | REFER | PIPELINE_FAILURE (Risk scoring timed out 3 times; Recommendation skipped) | 14.0 s | $0.024 |
+
+  The run cost $0.43, including the SCN-04 case lost before the fix. Recorded live spend is now $12.04.
+- **Known limits:** offline replays show 0 s and 0 tokens, because recorded answers take no time and carry no token counts. Simulated timeouts still pull an agent's mean and p50 down, and Runs & Costs says so under its per-agent table.
+- **Code review fixes (2026-12-04):**
+  - **The Risk tab shaded the wrong scores as borderline.** The grey margins sat on both sides of each band edge (37-43 and 62-68). They now cover only the scores gate G5 counts: 37-39 inside the approve band and 65-67 inside the deny band.
+  - **A second Run click during a live case started a second billed case.** The rerun `LiveProgress` holds carries every click made during the run, so it replayed Run once the case was saved. `run_case` now notes a held rerun in `st.session_state`, and `take_drop_run_click` makes the next run of New Case ignore Run once. A stop leaves no note, because no rerun follows it.
+  - **A drawing error could break the run.** The listener runs inside an agent's node, so an error there failed the attempt: a billed call retried, or an attempt left unfinished. `TraceRecorder.tell_listener` now logs the error with its type only, because its message may hold case data, and the run goes on.
+  - **"Retrying" showed when no retry would come.** `TraceRow` adds `retryable`, read from the failed event's payload, and `agent_progress` takes `max_attempts`. While a case runs, an agent's status is "failed" after its last allowed attempt or after an error that is never retried (a refusal, a contract error).
+  - **The applicant's statement missed or double-marked quotes.** `marked_statement` matches each quote as the evidence check does, ignoring case and spacing, and joins overlapping matches so each part is marked once.
+  - **The score bar was fixed at 0 to 100.** It now runs over the policy's `[score]` min and max.
+  - **Tables showed the word "None"** for a file's scenario, a skipped agent's model, unknown tokens and cost, a missing error and a fact with no evidence status. `text_or_dash` shows "—" instead.
+  - **An uploaded file saved with a byte order mark was refused as invalid JSON.** Uploads are now decoded with `utf-8-sig`.
+  - **Not changed:** the pass-throughs `list_scenarios` and `scenario_application` stay as recorded above (the UI may not import `src/evidence/`). Case Detail still draws an old case's score against the loaded policy's bands; there is one policy version today, so nothing differs yet.
+  - No table changed: `retryable` has been in every failed event's payload since Phase 5, so existing cases show the right status.
 
 **Optional add-ons (only after the project is complete; each is standalone):**
 

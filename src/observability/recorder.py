@@ -35,17 +35,21 @@ class TraceRecorder:
         case_id: str,
         settings: Settings,
         clock: Callable[[], datetime],
+        listener: Callable[[CaseEvent], None] | None = None,
     ) -> None:
         """Keep where to save events, which case this is, the prices and the clock.
 
         save_event is the case store's append_event in a real run. It is passed
         in as a function because this layer may not import the storage layer.
+        listener, when given, hears each event once it is saved; the app uses it
+        to show progress live, failed attempts included (PRD L).
         """
         self.save_event = save_event
         self.case_id = case_id
         self.settings = settings
         # Passed in, so tests can fix the time.
         self.clock = clock
+        self.listener = listener
         self.last_seq = 0
         # The error handler reads these: LangGraph's NodeError carries no
         # attempt number.
@@ -74,6 +78,9 @@ class TraceRecorder:
             payload=payload,
         )
         self.save_event(event)
+        # Only after the save, so whatever the listener shows is already stored.
+        if self.listener is not None:
+            self.tell_listener(self.listener, event)
         logger.info(
             "case %s event %s %s agent=%s attempt=%s",
             self.case_id,
@@ -82,6 +89,29 @@ class TraceRecorder:
             agent,
             attempt,
         )
+
+    def tell_listener(
+        self, listener: Callable[[CaseEvent], None], event: CaseEvent
+    ) -> None:
+        """Pass a saved event to the listener; a failure there only gets logged.
+
+        The listener only shows progress, and it runs inside an agent's node. An
+        error reaching LangGraph would fail the attempt: a billed call retried,
+        or an attempt left unfinished. So the display can never change the run.
+        """
+        try:
+            listener(event)
+        # Any error at all, because the listener is display code we cannot list
+        # the failures of.
+        except Exception as error:
+            # Only the error's type: its message may hold case data (a
+            # validation error quotes the values it rejected).
+            logger.error(
+                "case %s event %s: the progress listener failed with %s",
+                self.case_id,
+                event.seq,
+                type(error).__name__,
+            )
 
     def case_submitted(self) -> None:
         """Record that the case was created and is about to run."""

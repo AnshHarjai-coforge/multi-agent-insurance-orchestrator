@@ -68,3 +68,6 @@ class TraceRow(BaseModel):
     llm_duration_ms: int | None
     # Set only on a failed attempt.
     error_type: str | None
+    # Set only on a failed attempt: whether LangGraph may try it again. The app
+    # needs it to tell "retrying" from "failed" while a case runs.
+    retryable: bool | None
