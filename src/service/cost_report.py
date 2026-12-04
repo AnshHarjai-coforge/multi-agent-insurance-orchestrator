@@ -80,6 +80,10 @@ def case_cost_row(case: CaseRecord, rows: list[TraceRow]) -> CaseCostRow:
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         cost_usd=cost_usd,
+        retries=0,
+        retry_overhead_ms=0,
+        retry_cost_usd=0.0,
+        unknown_token_attempts=0,
     )
 
 
