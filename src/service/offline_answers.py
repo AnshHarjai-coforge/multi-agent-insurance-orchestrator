@@ -53,7 +53,8 @@ def answer_problems(
         problems.append(f"outcome {decision.outcome}, expected {expected.outcome}")
     if decision.reason_codes != expected.reason_codes:
         problems.append(
-            f"reason codes {decision.reason_codes}, expected {expected.reason_codes}"
+            f"reason codes {', '.join(decision.reason_codes)}, "
+            f"expected {', '.join(expected.reason_codes)}"
         )
     problems.extend(rejection_problems(case.final_state))
     for event in events:
