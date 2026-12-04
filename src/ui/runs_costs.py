@@ -97,7 +97,10 @@ def run_table(cases: list[CaseRecord]) -> dict[str, list[str]]:
         table["scenario"].append(str(case.scenario_id))
         table["mode"].append(mode_label(case.llm_mode))
         table["status"].append(str(case.status))
-        table["outcome"].append(str(case.outcome))
+        outcome = "—"
+        if case.outcome is not None:
+            outcome = str(case.outcome)
+        table["outcome"].append(outcome)
         table["submitted (UTC)"].append(f"{case.submitted_at:%Y-%m-%d %H:%M:%S}")
     return table
 

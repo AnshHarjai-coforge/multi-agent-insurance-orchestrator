@@ -128,9 +128,17 @@ def show_header(case: CaseRecord, events: list[CaseEvent]) -> None:
     columns[1].metric("Decided by", decided_by(case.final_state))
     columns[2].metric("Total latency", f"{measured.wall_ms / 1000:.1f} s")
     columns[3].metric(
-        "Tokens in / out", f"{measured.input_tokens:,} / {measured.output_tokens:,}"
+        "Tokens in / out",
+        f"{thousands(measured.input_tokens)} / {thousands(measured.output_tokens)}",
     )
     columns[4].metric("Cost", f"${measured.cost_usd:.4f}")
+
+
+def thousands(count: int) -> str:
+    """Return a token count short enough for a metric, for example 16.5k."""
+    if count < 1000:
+        return str(count)
+    return f"{count / 1000:.1f}k"
 
 
 def decided_by(final_state: dict[str, JsonValue]) -> str:

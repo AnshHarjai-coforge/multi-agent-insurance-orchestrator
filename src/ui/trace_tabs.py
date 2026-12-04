@@ -111,6 +111,14 @@ def show_call_line(
         if entry.attempts == 0:
             st.caption(f"{agent_title(agent)} made no attempt ({entry.status}).")
             return
+        if entry.status == "failed":
+            # A timed-out call's tokens are unknown, so no token or cost figure
+            # is shown; the attempt badges below say how each attempt ended.
+            st.markdown(
+                f"**{agent_title(agent)}** · failed after "
+                f"{entry.attempts}/{max_attempts} attempts · last on {entry.deployment}"
+            )
+            continue
         st.markdown(
             f"**{agent_title(agent)}** · {entry.deployment} · "
             f"{entry.duration_ms / 1000:.1f} s · {entry.input_tokens:,} in / "
