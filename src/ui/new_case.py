@@ -122,7 +122,9 @@ def read_upload() -> dict[str, JsonValue] | None:
     upload = st.file_uploader("Application JSON file", type=["json"])
     if upload is None:
         return None
-    return parse_application(upload.getvalue().decode("utf-8", errors="replace"))
+    # utf-8-sig drops the byte order mark many Windows editors write first,
+    # which JSON does not allow.
+    return parse_application(upload.getvalue().decode("utf-8-sig", errors="replace"))
 
 
 def read_pasted() -> dict[str, JsonValue] | None:
