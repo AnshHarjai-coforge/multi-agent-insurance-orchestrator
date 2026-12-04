@@ -10,6 +10,7 @@ from src.service.case_service import (
     SpendingCapError,
     get_case,
     get_case_events,
+    latest_live_cases,
     list_cases,
     submit_case,
     validate_application_payload,
@@ -280,6 +281,45 @@ def test_list_cases_running_leaves_out_decided_cases(tmp_path):
     records = list_cases(components.store, CaseStatus.RUNNING)
 
     assert records == []
+
+
+# ---------- latest_live_cases ----------
+
+
+def _stored_case(components, case_id, llm_mode="foundry", decided=True):
+    """Store a case directly, decided (APPROVE) unless asked otherwise."""
+    components.store.create_case(make_case_record(case_id, llm_mode))
+    if decided:
+        components.store.finish_case(case_id, {}, Outcome.APPROVE, FIXED_TIME)
+
+
+def test_latest_live_cases_leaves_fake_cases_out(tmp_path):
+    components = make_components(tmp_path)
+    _stored_case(components, "C-1", llm_mode="fake")
+
+    records = latest_live_cases(components.store, 5)
+
+    assert records == []
+
+
+def test_latest_live_cases_leaves_unfinished_cases_out(tmp_path):
+    components = make_components(tmp_path)
+    _stored_case(components, "C-1", decided=False)
+
+    records = latest_live_cases(components.store, 5)
+
+    assert records == []
+
+
+def test_latest_live_cases_keeps_the_latest_ones_oldest_first(tmp_path):
+    components = make_components(tmp_path)
+    _stored_case(components, "C-1")
+    _stored_case(components, "C-2")
+    _stored_case(components, "C-3")
+
+    records = latest_live_cases(components.store, 2)
+
+    assert _case_ids(records) == ["C-2", "C-3"]
 
 
 # ---------- spending cap ----------

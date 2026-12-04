@@ -1,6 +1,6 @@
 """The case service: the functions scripts and the UI call to run and read cases (J.1).
 
-The cost report (build_cost_report) arrives with Phase 7.
+The cost report is in src/service/cost_report.py, and batches in batch.py.
 """
 
 import uuid
@@ -217,6 +217,15 @@ def get_case(store: CaseStore, case_id: str) -> CaseRecord:
     return store.load_case(case_id)
 
 
+def latest_live_cases(store: CaseStore, latest: int) -> list[CaseRecord]:
+    """Return the latest decided live (foundry) cases, at most `latest`, oldest first.
+
+    Fake cases are left out, because they cost nothing and their timings mean
+    nothing (M.4); so are unfinished cases, which have no decision time.
+    """
+    raise NotImplementedError
+
+
 def get_case_events(store: CaseStore, case_id: str) -> list[CaseEvent]:
     """Return a case's timeline in order, for the trace view and the UI."""
     return store.load_events(case_id)
@@ -264,6 +273,7 @@ def new_row(
         input_tokens=None,
         output_tokens=None,
         cost_usd=None,
+        llm_duration_ms=None,
         error_type=None,
     )
 
