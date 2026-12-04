@@ -1,0 +1,12 @@
+SCN-08 C-20261204-60DB4C03
+  missed: APPROVE (APPROVE_BAND), expected REFER
+  rationale: No gates, knockout rules or refer rules fired, and the score of 15 sits comfortably in the
+    APPROVE band (0-39). The driving record is clean (FN-01, supported by R-001 to R-007), the only disclosed
+    violation (FN-02) is a 2022 minor speeding offence already outside the 36-month lookback (CN-02), and the
+    single paid claim is a no-fault comprehensive hail loss consistent with the applicant's statement (FN-03,
+    CN-01), already priced by RF-01. Favorable factors dominate: a 5-star crash-rated, low-theft vehicle
+    (FN-04, RF-02), ten years of continuous coverage (RF-04), and low annual pleasure-use mileage (FN-06). The
+    only adverse signal is the medium-risk garaging territory (FN-05, RF-03), which is already scored. There
+    are no open conflicts, data gaps or intake issues, and no consideration is flagged for human review, so
+    nothing remains that could change the outcome.
+

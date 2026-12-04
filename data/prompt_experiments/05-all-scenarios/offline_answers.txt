@@ -1,0 +1,13 @@
+SCN-01: saved from case C-20261204-9F9E9381
+SCN-02: saved from case C-20261204-0C4E7050
+SCN-03: saved from case C-20261204-9A67A38C
+SCN-04: saved from case C-20261204-265AF340
+SCN-05: saved from case C-20261204-F0EA9500
+SCN-06: saved from case C-20261204-FD934DE3
+SCN-07: saved from case C-20261204-13D81B58
+SCN-08: kept the current file; newest case C-20261204-60DB4C03: outcome APPROVE, expected REFER; reason codes APPROVE_BAND, expected PIPELINE_FAILURE
+SCN-09: saved from case C-20261204-D756D327
+SCN-10: saved from case C-20261204-59BD3BCD
+SCN-11: saved from case C-20261204-51944690
+SCN-12: saved from case C-20261204-49A05FEE
+SCN-13: saved from case C-20261204-D9A3869A
