@@ -1,0 +1,15 @@
+SCN-04 C-20261204-596B0CAD
+  rejected by enrichment: FN-02: applicant_statement : unknown source
+
+SCN-13 C-20261204-9BAE0743
+  rejected by risk_scoring: CN-01: /applicant_statement /applicant_statement: unknown source
+
+SCN-13 C-20261204-6468741C
+  rejected by recommendation: key factor CF-01: no such factor, finding or consideration
+
+SCN-07 C-20261204-D90015C9
+  rejected by enrichment: FN-03: applicant_statement : unknown source
+
+SCN-13 C-20261204-50BFC850
+  rejected by recommendation: key factor CF-01: no such factor, finding or consideration
+
