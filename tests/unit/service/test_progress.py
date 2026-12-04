@@ -15,6 +15,8 @@ from tests.helpers import (
     make_risk_assessment,
 )
 
+MAX_ATTEMPTS = 3
+
 
 def _row(
     agent=AgentName.INTAKE,
@@ -25,6 +27,7 @@ def _row(
     input_tokens=100,
     output_tokens=10,
     cost_usd=0.01,
+    retryable=None,
 ):
     """Return one trace row; by default a succeeded first Intake attempt."""
     return TraceRow(
@@ -39,14 +42,28 @@ def _row(
         cost_usd=cost_usd,
         llm_duration_ms=None,
         error_type=None,
+        retryable=retryable,
     )
 
 
 def _timeout(attempt, deployment="claude-sonnet-5"):
     """Return a failed Risk scoring attempt that timed out: no tokens, no cost."""
     return _row(
-        AgentName.RISK_SCORING, attempt, "failed", 0, deployment, None, None, None
+        AgentName.RISK_SCORING,
+        attempt,
+        "failed",
+        0,
+        deployment,
+        None,
+        None,
+        None,
+        True,
     )
+
+
+def _refusal(attempt):
+    """Return a failed Risk scoring attempt the model refused: never retried."""
+    return _row(AgentName.RISK_SCORING, attempt, "failed", retryable=False)
 
 
 def _skipped(agent):
@@ -55,8 +72,8 @@ def _skipped(agent):
 
 
 def _progress_of(rows, agent, finished=True):
-    """Return the progress entry of one agent."""
-    for progress in agent_progress(rows, finished):
+    """Return the progress entry of one agent, with 3 attempts allowed."""
+    for progress in agent_progress(rows, finished, MAX_ATTEMPTS):
         if progress.agent == agent:
             return progress
     raise AssertionError(f"no progress entry for {agent}")
@@ -66,7 +83,7 @@ def _progress_of(rows, agent, finished=True):
 
 
 def test_agent_progress_names_all_four_agents_in_pipeline_order():
-    progress = agent_progress([], False)
+    progress = agent_progress([], False, MAX_ATTEMPTS)
 
     agents = []
     for entry in progress:
@@ -100,6 +117,20 @@ def test_agent_progress_failed_attempt_while_the_case_runs_is_retrying():
     progress = _progress_of([_timeout(1)], AgentName.RISK_SCORING, finished=False)
 
     assert progress.status == "retrying"
+
+
+def test_agent_progress_failed_last_allowed_attempt_while_the_case_runs_is_failed():
+    rows = [_timeout(1), _timeout(2), _timeout(3, "claude-opus-5")]
+
+    progress = _progress_of(rows, AgentName.RISK_SCORING, finished=False)
+
+    assert progress.status == "failed"
+
+
+def test_agent_progress_attempt_that_cannot_be_retried_while_the_case_runs_is_failed():
+    progress = _progress_of([_refusal(1)], AgentName.RISK_SCORING, finished=False)
+
+    assert progress.status == "failed"
 
 
 def test_agent_progress_failed_attempt_in_a_finished_case_is_failed():
