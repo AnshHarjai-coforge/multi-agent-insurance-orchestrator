@@ -13,6 +13,7 @@ from anthropic.types import Message
 from pydantic import BaseModel, ValidationError
 
 from src.config import Effort, Settings
+from src.llm.cost import call_cost_parts_usd
 from src.llm.errors import LLMRefusalError, NonRetryableError, RetryableError
 from src.schemas.common import AgentName
 
@@ -65,11 +66,15 @@ class LLMClient(Protocol):
 
 
 def traced_outputs(result: LLMResult[Any], settings: Settings) -> dict[str, Any]:
-    """Describe a finished call for LangSmith: the answer, stop reason and tokens.
+    """Describe a finished call for LangSmith: the answer, stop reason, tokens and cost.
 
-    usage_metadata is the key LangSmith reads token counts from. The answer is
-    still labelled here: the privacy layer swaps the labels back after this call.
+    usage_metadata is the key LangSmith reads token counts and costs from. The
+    cost is ours (R6): LangSmith has no price for our deployment names. The answer
+    is still labelled here: the privacy layer swaps the labels back after this call.
     """
+    costs = call_cost_parts_usd(
+        settings, result.deployment, result.input_tokens, result.output_tokens
+    )
     return {
         "output": result.output.model_dump(mode="json"),
         "stop_reason": result.stop_reason,
@@ -77,6 +82,9 @@ def traced_outputs(result: LLMResult[Any], settings: Settings) -> dict[str, Any]
             "input_tokens": result.input_tokens,
             "output_tokens": result.output_tokens,
             "total_tokens": result.input_tokens + result.output_tokens,
+            "input_cost": costs[0],
+            "output_cost": costs[1],
+            "total_cost": costs[0] + costs[1],
         },
     }
 
