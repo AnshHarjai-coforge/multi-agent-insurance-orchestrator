@@ -20,6 +20,7 @@ from src.service.case_service import (
     trace_rows,
 )
 from src.service.cost_report import case_cost_row
+from src.service.evidence_view import as_object
 from src.ui.case_tabs import (
     show_application_tab,
     show_cost_tab,
@@ -31,6 +32,7 @@ from src.ui.trace_tabs import (
     show_full_trace_tab,
     show_pipeline_trace_tab,
 )
+from src.ui.widgets import mode_label
 
 TABS = [
     "Decision",
@@ -93,7 +95,8 @@ def choose_case_id(cases: list[CaseRecord]) -> str:
         ending = str(case.status)
         if case.outcome is not None:
             ending = str(case.outcome)
-        labels.append(f"{case.case_id} · {scenario} · {case.llm_mode} · {ending}")
+        mode = mode_label(case.llm_mode)
+        labels.append(f"{case.case_id} · {scenario} · {mode} · {ending}")
         case_ids.append(case.case_id)
     first = 0
     if "case" in st.query_params and st.query_params["case"] in case_ids:
@@ -109,15 +112,18 @@ def show_header(case: CaseRecord, events: list[CaseEvent]) -> None:
     scenario = "from a file"
     if case.scenario_id is not None:
         scenario = case.scenario_id
+    policy = ""
+    if case.final_state is not None:
+        decision = as_object(case.final_state["system_decision"])
+        policy = f" · policy {decision['policy_version']}"
     st.caption(
-        f"{case.application_id} · {scenario} · {case.llm_mode} · "
-        f"submitted {case.submitted_at:%Y-%m-%d %H:%M:%S} UTC · {case.status}"
+        f"{case.application_id} · {scenario} · {mode_label(case.llm_mode)} · "
+        f"submitted {case.submitted_at:%Y-%m-%d %H:%M:%S} UTC · {case.status}{policy}"
     )
     if case.final_state is None or case.outcome is None:
         return
     measured = case_cost_row(case, trace_rows(events))
-    policy = case.final_state["system_decision"]
-    columns = st.columns(6)
+    columns = st.columns(5)
     columns[0].metric("Outcome", str(case.outcome))
     columns[1].metric("Decided by", decided_by(case.final_state))
     columns[2].metric("Total latency", f"{measured.wall_ms / 1000:.1f} s")
@@ -125,8 +131,6 @@ def show_header(case: CaseRecord, events: list[CaseEvent]) -> None:
         "Tokens in / out", f"{measured.input_tokens:,} / {measured.output_tokens:,}"
     )
     columns[4].metric("Cost", f"${measured.cost_usd:.4f}")
-    if isinstance(policy, dict) and "policy_version" in policy:
-        columns[5].metric("Policy", str(policy["policy_version"]))
 
 
 def decided_by(final_state: dict[str, JsonValue]) -> str:
@@ -135,10 +139,11 @@ def decided_by(final_state: dict[str, JsonValue]) -> str:
         return "Escalation"
     recommendation = Recommendation.model_validate(final_state["recommendation"])
     if recommendation.override_reason is not None:
-        return "Python override"
+        return "Override"
     gates = []
     for gate in recommendation.gates_fired:
         gates.append(str(gate.gate_id))
     if gates:
         return "Gate " + ", ".join(gates)
-    return "Recommendation"
+    # Inside the allowed outcomes, the Recommendation agent chose.
+    return "Agent"

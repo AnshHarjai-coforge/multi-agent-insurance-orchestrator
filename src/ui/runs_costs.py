@@ -27,7 +27,7 @@ from src.service.report_tables import (
     summary_table,
     unknown_tokens_note,
 )
-from src.ui.widgets import agent_title, as_table
+from src.ui.widgets import agent_title, as_table, mode_label
 
 
 def show_runs_costs(settings: Settings, components: Components) -> None:
@@ -38,7 +38,9 @@ def show_runs_costs(settings: Settings, components: Components) -> None:
         st.info("No cases yet. Run one on the New Case page.")
         return
     st.subheader("Runs")
-    st.dataframe(run_table(filter_cases(cases)), hide_index=True)
+    st.dataframe(
+        run_table(filter_cases(cases)), hide_index=True, alt="Every case, newest first"
+    )
     st.subheader("Live cost and latency")
     live = latest_live_cases(components.store, len(cases))
     if not live:
@@ -65,14 +67,14 @@ def filter_cases(cases: list[CaseRecord]) -> list[CaseRecord]:
     """Show the filters; return the cases that pass them, newest first."""
     columns = st.columns(3)
     outcomes = columns[0].multiselect("Outcome", ["APPROVE", "DENY", "REFER"])
-    modes = columns[1].multiselect("LLM mode", ["foundry", "fake"])
+    modes = columns[1].multiselect("LLM mode", ["live", "offline replay"])
     statuses = columns[2].multiselect("Status", ["DECIDED", "RUNNING"])
     kept = []
     for index in range(len(cases) - 1, -1, -1):
         case = cases[index]
         if outcomes and str(case.outcome) not in outcomes:
             continue
-        if modes and case.llm_mode not in modes:
+        if modes and mode_label(case.llm_mode) not in modes:
             continue
         if statuses and str(case.status) not in statuses:
             continue
@@ -93,7 +95,7 @@ def run_table(cases: list[CaseRecord]) -> dict[str, list[str]]:
     for case in cases:
         table["case"].append(case.case_id)
         table["scenario"].append(str(case.scenario_id))
-        table["mode"].append(case.llm_mode)
+        table["mode"].append(mode_label(case.llm_mode))
         table["status"].append(str(case.status))
         table["outcome"].append(str(case.outcome))
         table["submitted (UTC)"].append(f"{case.submitted_at:%Y-%m-%d %H:%M:%S}")
@@ -122,10 +124,26 @@ def show_agents(agents: list[AgentCostRow]) -> None:
         seconds.append(agent.mean_ms / 1000)
     columns = st.columns(2)
     with columns[0]:
-        st.bar_chart({"agent": names, "cost $": costs}, x="agent", y="cost $")
+        st.bar_chart(
+            {"agent": names, "cost $": costs},
+            x="agent",
+            y="cost $",
+            sort=False,
+            alt="Cost per agent across the live cases",
+        )
     with columns[1]:
-        st.bar_chart({"agent": names, "mean s": seconds}, x="agent", y="mean s")
-    st.dataframe(as_table(agent_table(agents)), hide_index=True)
+        st.bar_chart(
+            {"agent": names, "mean s": seconds},
+            x="agent",
+            y="mean s",
+            sort=False,
+            alt="Mean seconds per agent attempt across the live cases",
+        )
+    st.dataframe(
+        as_table(agent_table(agents)),
+        hide_index=True,
+        alt="Latency, tokens and cost per agent across the live cases",
+    )
     st.caption(
         "Every finished attempt counts, so a simulated timeout (0 s) pulls an "
         "agent's mean and p50 down; a real timeout lasts the full LLM timeout."
@@ -166,12 +184,21 @@ def show_exports(
         + markdown_table("All cases", totals)
     )
     st.markdown("**Export**")
-    columns = st.columns(4)
-    columns[0].download_button("Markdown", markdown, "cost-report.md", "text/markdown")
-    columns[1].download_button("Per case CSV", csv_text(cases), "cases.csv", "text/csv")
-    columns[2].download_button(
-        "Per agent CSV", csv_text(per_agent), "agents.csv", "text/csv"
-    )
-    columns[3].download_button("Totals CSV", csv_text(totals), "totals.csv", "text/csv")
+    # A horizontal container keeps the buttons together in one row.
+    with st.container(horizontal=True):
+        st.download_button(
+            "Markdown",
+            markdown,
+            "cost-report.md",
+            "text/markdown",
+            icon=":material/download:",
+        )
+        st.download_button("Per case CSV", csv_text(cases), "cases.csv", "text/csv")
+        st.download_button(
+            "Per agent CSV", csv_text(per_agent), "agents.csv", "text/csv"
+        )
+        st.download_button("Totals CSV", csv_text(totals), "totals.csv", "text/csv")
     with st.expander("Per case table"):
-        st.dataframe(as_table(cases), hide_index=True)
+        st.dataframe(
+            as_table(cases), hide_index=True, alt="Cost and time per live case"
+        )

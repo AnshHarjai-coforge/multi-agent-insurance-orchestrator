@@ -139,7 +139,11 @@ def show_problems(problems: list[str]) -> None:
         parts = problem.split(": ", 2)
         paths.append("/" + parts[1])
         messages.append(parts[2])
-    st.dataframe({"field path": paths, "problem": messages}, hide_index=True)
+    st.dataframe(
+        {"field path": paths, "problem": messages},
+        hide_index=True,
+        alt="Structure problems by field path",
+    )
 
 
 def run_options(settings: Settings) -> str | None:

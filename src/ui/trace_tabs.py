@@ -23,7 +23,7 @@ from src.service.evidence_view import (
     rejected_items,
     rule_items,
 )
-from src.service.progress import agent_progress
+from src.service.progress import agent_progress, counted
 from src.ui.widgets import (
     agent_title,
     decision_parts,
@@ -92,7 +92,7 @@ def show_pipeline_trace_tab(
     show_call_line(rows, agent, finished, settings.max_attempts)
     show_agent_io(events, agent)
     with st.expander("Attempt table"):
-        st.dataframe(attempt_table(rows), hide_index=True)
+        st.dataframe(attempt_table(rows), hide_index=True, alt="Every agent attempt")
     if case.langsmith_run_id is not None:
         st.caption(
             f"LangSmith root run {case.langsmith_run_id} "
@@ -216,10 +216,11 @@ def pick_claim(items: list[ClaimItem], key: str) -> ClaimItem:
 
 def show_claim(final_state: dict[str, JsonValue], claim: ClaimItem, key: str) -> None:
     """Show a claim, its pointers with the values they find, and the cited record."""
-    status = "made by Python from records it looked up"
+    heading = f"**{claim.item_id}** · {claim.tag}"
+    # Only facts and model claims have an evidence status; others show none.
     if claim.evidence_status is not None:
-        status = str(claim.evidence_status)
-    st.markdown(f"**{claim.item_id}** · {claim.tag} · {status}")
+        heading = heading + f" · {claim.evidence_status}"
+    st.markdown(heading)
     st.write(claim.text)
     ref = pick_pointer(final_state, claim.evidence, key)
     if ref is not None:
@@ -256,7 +257,10 @@ def show_key_factor(final_state: dict[str, JsonValue]) -> None:
     if factor is None:
         factor = recommendation.key_factors[0]
     chain = key_factor_chain(final_state, factor)
-    st.graphviz_chart(lineage_dot(str(recommendation.outcome), chain))
+    st.graphviz_chart(
+        lineage_dot(str(recommendation.outcome), chain),
+        alt=f"From the recommendation through {factor} to the records it cites",
+    )
     claim = pick_claim(chain, key=f"evidence_claim_{factor}")
     show_claim(final_state, claim, key=f"evidence_pointer_{factor}_{claim.item_id}")
 
@@ -322,16 +326,20 @@ def dot_text(text: str) -> str:
 
 def show_full_trace_tab(final_state: dict[str, JsonValue]) -> None:
     """Show every step of every agent, then the chosen step's claims and evidence."""
-    st.graphviz_chart(full_trace_dot(final_state))
+    st.graphviz_chart(
+        full_trace_dot(final_state),
+        alt="Each agent's Python step, Claude step and check, in pipeline order",
+    )
     agent = st.pills(
         "Agent",
         list(AgentName),
         format_func=agent_title,
-        default=AgentName.INTAKE,
+        # Enrichment's findings are the claims most worth following first.
+        default=AgentName.ENRICHMENT,
         key="full_agent",
     )
     if agent is None:
-        agent = AgentName.INTAKE
+        agent = AgentName.ENRICHMENT
     step = st.segmented_control("Step", STEPS, default="Claude", key="full_step")
     if step is None:
         step = "Claude"
@@ -369,11 +377,12 @@ def full_trace_dot(final_state: dict[str, JsonValue]) -> str:
     """Return a Graphviz diagram of every step: Python, Claude, then the check."""
     lines = [
         "digraph {",
-        "rankdir=LR;",
-        'node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10];',
+        "rankdir=TB;",
+        'node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11];',
         '"application" [label="Application", fillcolor="#eceef2"];',
     ]
     previous = "application"
+    above = "application"
     for agent in AgentName:
         labels = step_labels(agent, as_object(final_state[agent]))
         lines.append(f'subgraph "cluster_{agent}" {{ label="{agent_title(agent)}";')
@@ -384,8 +393,15 @@ def full_trace_dot(final_state: dict[str, JsonValue]) -> str:
                 f'"{node}" [label="{dot_text(labels[index])}", '
                 f'fillcolor="{colours[index]}"];'
             )
+        # rank=same puts the agent's three steps on one row.
+        lines.append(f'{{rank=same; "{agent}_0"; "{agent}_1"; "{agent}_2";}}')
+        lines.append(f'"{agent}_0" -> "{agent}_1" -> "{agent}_2";')
         lines.append("}")
-        lines.append(f'"{previous}" -> "{agent}_0" -> "{agent}_1" -> "{agent}_2";')
+        # The hidden edge stacks each agent's Python step under the last one's,
+        # so the rows line up; the real hand-over edge does not move them.
+        lines.append(f'"{above}" -> "{agent}_0" [style=invis];')
+        lines.append(f'"{previous}" -> "{agent}_0" [constraint=false];')
+        above = f"{agent}_0"
         previous = f"{agent}_2"
     outcome = "no decision"
     parts = decision_parts(final_state)
@@ -401,7 +417,7 @@ def step_labels(agent: AgentName, slot: dict[str, JsonValue]) -> list[str]:
     """Return the three step boxes' labels for one agent: Python, Claude, Check."""
     if slot == {}:
         return ["Python\nno result", "Claude\nno result", "Check\nno result"]
-    python = f"Python\n{len(rule_items(agent, slot))} claims"
+    python = "Python\n" + counted(len(rule_items(agent, slot)), "claim")
     if agent == AgentName.RECOMMENDATION:
         recommendation = Recommendation.model_validate(slot)
         gates = []
@@ -411,7 +427,7 @@ def step_labels(agent: AgentName, slot: dict[str, JsonValue]) -> list[str]:
         if gates:
             fired = ", ".join(gates)
         python = "Python\ngates: " + fired
-    claude = f"Claude\n{len(model_items(agent, slot))} claims"
+    claude = "Claude\n" + counted(len(model_items(agent, slot)), "claim")
     rejected = slot["rejected_llm_items"]
     count = 0
     if isinstance(rejected, list):

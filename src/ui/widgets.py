@@ -58,6 +58,13 @@ def decision_parts(final_state: dict[str, JsonValue] | None) -> list[str]:
     return [str(decision.outcome), ", ".join(reasons)]
 
 
+def mode_label(llm_mode: str) -> str:
+    """Return the LLM mode in words: "live" for Foundry, "offline replay" for fake."""
+    if llm_mode == "fake":
+        return "offline replay"
+    return "live"
+
+
 def as_table(lines: list[list[str]]) -> dict[str, list[str]]:
     """Return a report table (a heading line, then rows) as columns for st.dataframe."""
     columns: dict[str, list[str]] = {}
@@ -93,7 +100,7 @@ def show_strip(
     results = agent_key_results(events)
     columns = st.columns(6)
     with columns[0]:
-        show_box("Application", application_id, "input", ":gray-badge[input]")
+        show_box("Application", application_id, "submitted", ":gray-badge[input]")
     for index in range(len(progress)):
         agent = progress[index]
         with columns[index + 1]:
@@ -105,14 +112,17 @@ def show_strip(
             )
     with columns[5]:
         if decision:
-            show_box("Decision", decision[0], decision[1], ":orange-badge[decided]")
+            # Spaces let a long code such as MATERIAL_CONFLICT wrap in the box.
+            reasons = decision[1].replace("_", " ")
+            show_box("Decision", decision[0], reasons, ":orange-badge[decided]")
         else:
             show_box("Decision", "…", "waiting", ":gray-badge[pending]")
 
 
 def show_box(name: str, big: str, line: str, badge: str) -> None:
     """Show one box of the strip: a name, a large value, one line and a badge."""
-    with st.container(border=True):
+    # height="stretch" gives the six boxes of the row the same height.
+    with st.container(border=True, height="stretch"):
         st.caption(name.upper())
         st.markdown(f"### {big}")
         st.markdown(line)

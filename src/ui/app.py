@@ -20,24 +20,28 @@ def main(settings: Settings) -> None:
 
     Settings are passed in, so tests can run the app with their own.
     """
-    st.set_page_config(page_title="Underwriting pipeline", layout="wide")
+    # No page_title here: each page's own title names the browser tab.
+    st.set_page_config(layout="wide")
     components = session_components(settings)
     # st.Page takes a function with no arguments; functools.partial makes one
     # that calls the page function with the settings and components.
     case_detail = st.Page(
         functools.partial(show_case_detail, settings, components),
         title="Case Detail",
+        icon=":material/description:",
         url_path="case-detail",
     )
     new_case = st.Page(
         functools.partial(show_new_case, settings, components, case_detail),
         title="New Case",
+        icon=":material/add_circle:",
         url_path="new-case",
         default=True,
     )
     runs_costs = st.Page(
         functools.partial(show_runs_costs, settings, components),
         title="Runs & Costs",
+        icon=":material/monitoring:",
         url_path="runs-and-costs",
     )
     st.navigation([new_case, case_detail, runs_costs]).run()

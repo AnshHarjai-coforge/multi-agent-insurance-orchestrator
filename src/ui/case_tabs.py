@@ -78,7 +78,11 @@ def show_gates(recommendation: Recommendation) -> None:
         gates.append(str(gate.gate_id))
         codes.append(str(gate.reason_code))
         details.append(gate.detail)
-    st.dataframe({"gate": gates, "reason": codes, "detail": details}, hide_index=True)
+    st.dataframe(
+        {"gate": gates, "reason": codes, "detail": details},
+        hide_index=True,
+        alt="Decision gates that fired, and why",
+    )
 
 
 def review_reasons(final_state: dict[str, JsonValue]) -> list[str]:
@@ -108,7 +112,11 @@ def show_risk_tab(
         return
     risk = RiskAssessment.model_validate(final_state["risk_scoring"])
     st.metric("Score", risk.score, help=f"Band {risk.band}, base {risk.base_points}")
-    st.vega_lite_chart(score_bar(risk.score, approve_max, deny_min, borderline_margin))
+    st.echarts_chart(
+        score_bar(risk.score, approve_max, deny_min, borderline_margin),
+        height=140,
+        alt=f"Score {risk.score} of 100, in the {risk.band} band",
+    )
     show_factors(risk)
     show_bullets("Knockouts", hit_lines(risk.knockouts))
     show_bullets("Refer rules", hit_lines(risk.referrals))
@@ -137,9 +145,13 @@ def show_factors(risk: RiskAssessment) -> None:
         points.append(factor.points)
         pointers.append(len(factor.evidence))
     table = {"factor": ids, "rule": rules, "points": points, "pointers": pointers}
-    st.dataframe(table, hide_index=True)
+    st.dataframe(table, hide_index=True, alt="Scored risk factors and their points")
     if ids:
-        st.bar_chart({"factor": ids, "points": points}, x="factor", y="points")
+        st.echarts_chart(
+            factor_chart(risk),
+            height=280,
+            alt=f"Factor points on top of base {risk.base_points} give {risk.score}",
+        )
 
 
 def hit_lines(hits: list[EligibilityHit]) -> list[str]:
@@ -153,62 +165,75 @@ def hit_lines(hits: list[EligibilityHit]) -> list[str]:
 def score_bar(
     score: int, approve_max: int, deny_min: int, borderline_margin: int
 ) -> dict[str, JsonValue]:
-    """Return a Vega-Lite chart: the bands, the borderline margins, and the score."""
+    """Return an ECharts chart: the three bands, the borderline margins and the score.
+
+    The bands are one stacked bar from 0 to 100. The first band also carries the
+    score line and the grey margins, because ECharts draws marks on a series.
+    """
     # The approve band ends at approve_max inclusive, so the refer band starts
     # one point later.
     approve_end = approve_max + 1
     margins: list[JsonValue] = [
-        {
-            "start": approve_end - borderline_margin,
-            "end": approve_end + borderline_margin,
-        },
-        {"start": deny_min - borderline_margin, "end": deny_min + borderline_margin},
+        [
+            {"xAxis": approve_end - borderline_margin},
+            {"xAxis": approve_end + borderline_margin},
+        ],
+        [
+            {"xAxis": deny_min - borderline_margin},
+            {"xAxis": deny_min + borderline_margin},
+        ],
     ]
-    margin_layer: dict[str, JsonValue] = {
-        "data": {"values": margins},
-        "mark": {"type": "rect", "color": "#555555", "opacity": 0.3},
-        "encoding": {
-            "x": {"field": "start", "type": "quantitative"},
-            "x2": {"field": "end"},
-        },
+    first_band = band_series("APPROVE", approve_end, "#3c8d5a")
+    first_band["markLine"] = {
+        "symbol": "none",
+        "data": [{"xAxis": score}],
+        "lineStyle": {"color": "#111111", "width": 3, "type": "solid"},
+        "label": {"formatter": f"score {score}"},
     }
-    score_layer: dict[str, JsonValue] = {
-        "data": {"values": [{"score": score}]},
-        "mark": {"type": "rule", "strokeWidth": 4, "color": "#111111"},
-        "encoding": {"x": {"field": "score", "type": "quantitative"}},
+    first_band["markArea"] = {
+        "itemStyle": {"color": "rgba(0, 0, 0, 0.3)"},
+        "data": margins,
     }
-    layers: list[JsonValue] = [
-        band_layer(approve_end, deny_min),
-        margin_layer,
-        score_layer,
+    series: list[JsonValue] = [
+        first_band,
+        band_series("REFER", deny_min - approve_end, "#e0a526"),
+        band_series("DENY", 100 - deny_min, "#c0392b"),
     ]
-    return {"height": 50, "layer": layers}
-
-
-def band_layer(approve_end: int, deny_min: int) -> dict[str, JsonValue]:
-    """Return the chart layer that colours the approve, refer and deny bands."""
-    bands: list[JsonValue] = [
-        {"band": "APPROVE", "start": 0, "end": approve_end},
-        {"band": "REFER", "start": approve_end, "end": deny_min},
-        {"band": "DENY", "start": deny_min, "end": 100},
-    ]
-    colours: dict[str, JsonValue] = {
-        "domain": ["APPROVE", "REFER", "DENY"],
-        "range": ["#3c8d5a", "#e0a526", "#c0392b"],
-    }
     return {
-        "data": {"values": bands},
-        "mark": {"type": "rect", "opacity": 0.6},
-        "encoding": {
-            "x": {
-                "field": "start",
-                "type": "quantitative",
-                "scale": {"domain": [0, 100]},
-                "title": "score (0 to 100); grey: too close to a band edge",
-            },
-            "x2": {"field": "end"},
-            "color": {"field": "band", "type": "nominal", "scale": colours},
-        },
+        "legend": {"top": 0},
+        "grid": {"left": 16, "right": 24, "top": 36, "bottom": 28},
+        "xAxis": {"type": "value", "min": 0, "max": 100},
+        "yAxis": {"type": "category", "data": ["score"], "show": False},
+        "series": series,
+    }
+
+
+def band_series(name: str, width: int, colour: str) -> dict[str, JsonValue]:
+    """Return one band of the score bar: a stacked bar segment of the given width."""
+    return {
+        "type": "bar",
+        "name": name,
+        "stack": "bands",
+        "data": [width],
+        "barWidth": 28,
+        "itemStyle": {"color": colour, "opacity": 0.75},
+    }
+
+
+def factor_chart(risk: RiskAssessment) -> dict[str, JsonValue]:
+    """Return an ECharts bar chart of each factor's points, labelled with the points."""
+    ids: list[JsonValue] = []
+    points: list[JsonValue] = []
+    for factor in risk.factors:
+        ids.append(factor.factor_id)
+        points.append(factor.points)
+    return {
+        "tooltip": {"trigger": "axis"},
+        "xAxis": {"type": "category", "data": ids},
+        "yAxis": {"type": "value", "name": "points"},
+        "series": [
+            {"type": "bar", "data": points, "label": {"show": True, "position": "top"}}
+        ],
     }
 
 
@@ -244,7 +269,9 @@ def show_facts(final_state: dict[str, JsonValue]) -> None:
     add_fact_rows(table, model_items(AgentName.INTAKE, intake), "statement (LLM)")
     add_fact_rows(table, rule_items(AgentName.ENRICHMENT, enrichment), "records")
     st.markdown("**Facts**")
-    st.dataframe(table, hide_index=True)
+    st.dataframe(
+        table, hide_index=True, alt="Every fact, where it came from, its status"
+    )
 
 
 def add_fact_rows(
@@ -334,7 +361,9 @@ def show_cost_tab(case: CaseRecord, events: list[CaseEvent]) -> None:
         table["in tokens"].append(str(agent.input_tokens))
         table["out tokens"].append(str(agent.output_tokens))
         table["cost $"].append(f"{agent.cost_usd:.4f}")
-    st.dataframe(table, hide_index=True)
+    st.dataframe(
+        table, hide_index=True, alt="Each agent's attempts, time, tokens and cost"
+    )
     measured = case_cost_row(case, rows)
     columns = st.columns(3)
     columns[0].metric("Retries", measured.retries)

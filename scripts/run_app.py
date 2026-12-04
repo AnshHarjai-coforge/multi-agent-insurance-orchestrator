@@ -23,6 +23,9 @@ def main() -> None:
         # Streamlit sends anonymous usage statistics unless told not to.
         "--browser.gatherUsageStats",
         "false",
+        # Hides Streamlit's "Deploy" button, which has no use here.
+        "--client.toolbarMode",
+        "minimal",
     ]
     command = command + sys.argv[1:]
     sys.exit(subprocess.run(command, cwd=PROJECT_ROOT).returncode)
