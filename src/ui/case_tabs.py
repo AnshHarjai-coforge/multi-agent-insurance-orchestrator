@@ -357,7 +357,7 @@ def show_issues(final_state: dict[str, JsonValue], intake: IntakeResult) -> None
 # ---------- Cost ----------
 
 
-def show_cost_tab(case: CaseRecord, events: list[CaseEvent]) -> None:
+def show_cost_tab(case: CaseRecord, events: list[CaseEvent], max_attempts: int) -> None:
     """Show each agent's attempts, time, tokens and cost, and the retry overhead."""
     if case.llm_mode == "fake":
         st.info("Offline replay: no model was called, so nothing here was billed.")
@@ -371,7 +371,7 @@ def show_cost_tab(case: CaseRecord, events: list[CaseEvent]) -> None:
         "out tokens": [],
         "cost $": [],
     }
-    for agent in agent_progress(rows, True):
+    for agent in agent_progress(rows, True, max_attempts):
         table["agent"].append(agent_title(agent.agent))
         table["attempts"].append(str(agent.attempts))
         table["seconds"].append(f"{agent.duration_ms / 1000:.1f}")

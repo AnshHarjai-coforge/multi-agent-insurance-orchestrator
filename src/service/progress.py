@@ -16,13 +16,17 @@ from src.schemas.risk import RiskAssessment
 from src.schemas.trace import CaseEvent, EventType, TraceRow
 
 
-def agent_progress(rows: list[TraceRow], finished: bool) -> list[AgentProgress]:
+def agent_progress(
+    rows: list[TraceRow], finished: bool, max_attempts: int
+) -> list[AgentProgress]:
     """Return the progress of the four agents, in pipeline order.
 
     Args:
         rows: the case's trace rows so far (trace_rows of its events).
         finished: True once the case is decided. While it runs, a failed
-            attempt means a retry is on its way; once decided, it failed for good.
+            attempt may still be retried; once decided, it failed for good.
+        max_attempts: the attempts each agent may make; after the last one
+            no retry comes.
     """
     progress = []
     for agent in AgentName:
@@ -30,12 +34,12 @@ def agent_progress(rows: list[TraceRow], finished: bool) -> list[AgentProgress]:
         for row in rows:
             if row.agent == agent:
                 agent_rows.append(row)
-        progress.append(one_agent_progress(agent, agent_rows, finished))
+        progress.append(one_agent_progress(agent, agent_rows, finished, max_attempts))
     return progress
 
 
 def one_agent_progress(
-    agent: AgentName, rows: list[TraceRow], finished: bool
+    agent: AgentName, rows: list[TraceRow], finished: bool, max_attempts: int
 ) -> AgentProgress:
     """Add up one agent's rows: attempts, time, tokens and cost, and its status."""
     attempts = 0
@@ -59,7 +63,7 @@ def one_agent_progress(
             cost_usd = cost_usd + row.cost_usd
     return AgentProgress(
         agent=agent,
-        status=agent_status(rows, finished),
+        status=agent_status(rows, finished, max_attempts),
         attempts=attempts,
         duration_ms=duration_ms,
         deployment=deployment,
@@ -69,7 +73,7 @@ def one_agent_progress(
     )
 
 
-def agent_status(rows: list[TraceRow], finished: bool) -> str:
+def agent_status(rows: list[TraceRow], finished: bool, max_attempts: int) -> str:
     """Return an agent's status from its latest row (FR-3)."""
     if not rows:
         return "pending"
@@ -80,8 +84,11 @@ def agent_status(rows: list[TraceRow], finished: bool) -> str:
         if last.attempt == 1:
             return "running"
         return "retrying"
-    # A failed attempt: the next one is coming unless the case is already decided.
-    if finished:
+    # A failed attempt: the next one comes only while the case runs, if the
+    # error is worth retrying and attempts are left (the RetryPolicy's rule).
+    if finished or last.retryable is not True:
+        return "failed"
+    if last.attempt is None or last.attempt >= max_attempts:
         return "failed"
     return "retrying"
 

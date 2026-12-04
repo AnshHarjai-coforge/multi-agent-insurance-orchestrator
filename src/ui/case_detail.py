@@ -83,7 +83,7 @@ def show_case_detail(settings: Settings, components: Components) -> None:
     with tabs[5]:
         show_full_trace_tab(final_state)
     with tabs[6]:
-        show_cost_tab(case, events)
+        show_cost_tab(case, events, settings.max_attempts)
 
 
 def choose_case_id(cases: list[CaseRecord]) -> str:

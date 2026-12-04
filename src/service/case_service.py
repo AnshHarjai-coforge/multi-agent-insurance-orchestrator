@@ -281,6 +281,7 @@ ROW_FIELDS = [
     "cost_usd",
     "llm_duration_ms",
     "error_type",
+    "retryable",
 ]
 
 
@@ -324,6 +325,7 @@ def new_row(
         cost_usd=None,
         llm_duration_ms=None,
         error_type=None,
+        retryable=None,
     )
 
 

@@ -104,7 +104,7 @@ def show_call_line(
     rows: list[TraceRow], agent: AgentName, finished: bool, max_attempts: int
 ) -> None:
     """Show one line of the agent's call details, and its attempts if it retried."""
-    progress = agent_progress(rows, finished)
+    progress = agent_progress(rows, finished, max_attempts)
     for entry in progress:
         if entry.agent != agent:
             continue

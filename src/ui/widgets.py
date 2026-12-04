@@ -96,7 +96,7 @@ def show_strip(
         application_id: shown in the first box.
         decision: the outcome and its reason, or empty while the case runs.
     """
-    progress = agent_progress(trace_rows(events), finished)
+    progress = agent_progress(trace_rows(events), finished, max_attempts)
     results = agent_key_results(events)
     columns = st.columns(6)
     with columns[0]:
