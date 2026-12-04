@@ -73,3 +73,10 @@ def load_offline_answers(
     for agent_name in data:
         answers[AgentName(agent_name)] = data[agent_name]
     return answers
+
+
+def write_offline_answers(
+    synthetic_data_dir: Path, scenario_id: str, answers: dict[AgentName, JsonValue]
+) -> None:
+    """Write one scenario's answers in the file load_offline_answers reads."""
+    raise NotImplementedError

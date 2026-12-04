@@ -11,7 +11,7 @@ from pathlib import Path
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from src.schemas.application import RawApplication
-from src.schemas.scenario import ScenarioCatalogue
+from src.schemas.scenario import Scenario, ScenarioCatalogue
 from src.schemas.sources import ClaimsRecord, MvrRecord, TerritoryRecord, VehicleRecord
 
 # Each source file, and the shape every record in it must have.
@@ -171,3 +171,12 @@ def load_scenario_application(
             application: dict[str, JsonValue] = json.loads(application_path.read_text())
             return application
     raise ValueError(f"unknown scenario {scenario_id}")
+
+
+def load_scenario(synthetic_data_dir: Path, scenario_id: str) -> Scenario:
+    """Return one scenario from the catalogue, with its expected result.
+
+    Raises:
+        ValueError: no scenario has this ID.
+    """
+    raise NotImplementedError

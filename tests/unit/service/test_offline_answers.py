@@ -1,0 +1,203 @@
+"""Rebuilding a scenario's offline answers from a live case.
+
+A "live" case here is a foundry-mode case answered by the offline client, so no
+test touches the network: its events look exactly like a live run's.
+"""
+
+import shutil
+
+from src.llm.fake import FakeLLMClient, load_offline_answers
+from src.schemas.common import AgentName
+from src.schemas.recommendation import Outcome, ReasonCode
+from src.schemas.trace import EventType
+from src.service.case_service import get_case_events, submit_case
+from src.service.offline_answers import (
+    answer_problems,
+    answers_from_events,
+    save_offline_answers,
+)
+from tests.helpers import (
+    FIXED_TIME,
+    SYNTHETIC_DIR,
+    FixedClock,
+    load_scenario_raw,
+    load_scenarios,
+    make_components,
+    make_settings,
+    offline_llm,
+)
+
+
+def _submit(components, scenario_id, llm_mode="foundry", llm=None):
+    """Submit a scenario on its offline answers; return the case record."""
+    if llm is None:
+        llm = offline_llm(scenario_id)
+    return submit_case(
+        load_scenario_raw(scenario_id),
+        scenario_id,
+        llm,
+        components,
+        make_settings(llm_mode=llm_mode),
+        FixedClock([FIXED_TIME] * 50),
+    )
+
+
+def _expected(scenario_id):
+    """Return a scenario's expected result from the catalogue."""
+    for scenario in load_scenarios():
+        if scenario.scenario_id == scenario_id:
+            return scenario.expected
+    raise KeyError(scenario_id)
+
+
+def _synthetic_dir(tmp_path):
+    """Return a data folder with the real catalogue and no offline answers yet."""
+    folder = tmp_path / "synthetic"
+    (folder / "offline_llm_responses").mkdir(parents=True)
+    shutil.copy(SYNTHETIC_DIR / "scenarios.json", folder / "scenarios.json")
+    return folder
+
+
+def _live_case(tmp_path, scenario_id="SCN-01"):
+    """Run a scenario as a live case; return its components, record and events."""
+    components = make_components(tmp_path)
+    record = _submit(components, scenario_id)
+    return components, record, get_case_events(components.store, record.case_id)
+
+
+# ---------- answers_from_events ----------
+
+
+def test_answers_from_events_keeps_one_answer_per_agent_that_called_the_model(
+    tmp_path,
+):
+    _, _, events = _live_case(tmp_path)
+
+    answers = answers_from_events(events)
+
+    assert list(answers) == [
+        AgentName.INTAKE,
+        AgentName.ENRICHMENT,
+        AgentName.RISK_SCORING,
+        AgentName.RECOMMENDATION,
+    ]
+
+
+def test_answers_from_events_agent_that_skipped_the_model_has_no_answer(tmp_path):
+    # SCN-09's application is unprocessable, so Intake never calls the model.
+    _, _, events = _live_case(tmp_path, "SCN-09")
+
+    answers = answers_from_events(events)
+
+    assert answers == {}
+
+
+# ---------- answer_problems ----------
+
+
+def test_answer_problems_case_that_met_its_expectation_has_none(tmp_path):
+    _, record, events = _live_case(tmp_path)
+
+    problems = answer_problems(record, events, _expected("SCN-01"))
+
+    assert problems == []
+
+
+def test_answer_problems_other_outcome_is_a_problem(tmp_path):
+    _, record, events = _live_case(tmp_path)
+    expected = _expected("SCN-01").model_copy(update={"outcome": Outcome.DENY})
+
+    problems = answer_problems(record, events, expected)
+
+    assert len(problems) == 1
+
+
+def test_answer_problems_other_reason_codes_are_a_problem(tmp_path):
+    _, record, events = _live_case(tmp_path)
+    expected = _expected("SCN-01").model_copy(
+        update={"reason_codes": [ReasonCode.PIPELINE_FAILURE]}
+    )
+
+    problems = answer_problems(record, events, expected)
+
+    assert len(problems) == 1
+
+
+def test_answer_problems_rejected_llm_items_are_a_problem(tmp_path):
+    _, record, events = _live_case(tmp_path)
+    record.final_state["enrichment"]["rejected_llm_items"] = ["FN-09: unknown source"]
+
+    problems = answer_problems(record, events, _expected("SCN-01"))
+
+    assert len(problems) == 1
+
+
+def test_answer_problems_model_call_without_a_saved_answer_is_a_problem(tmp_path):
+    # Cases recorded before Phase 7 have no llm_output on their events.
+    _, record, events = _live_case(tmp_path)
+    for event in events:
+        if event.type == EventType.ATTEMPT_SUCCEEDED:
+            event.payload.pop("llm_output", None)
+            break
+
+    problems = answer_problems(record, events, _expected("SCN-01"))
+
+    assert len(problems) == 1
+
+
+# ---------- save_offline_answers ----------
+
+
+def test_save_offline_answers_replays_to_the_same_final_state(tmp_path):
+    components, record, _ = _live_case(tmp_path)
+    synthetic_dir = _synthetic_dir(tmp_path)
+
+    save_offline_answers(components.store, synthetic_dir, 1)
+
+    replay_llm = FakeLLMClient(load_offline_answers(synthetic_dir, "SCN-01"))
+    replay = _submit(components, "SCN-01", llm_mode="fake", llm=replay_llm)
+    assert replay.final_state == record.final_state
+
+
+def test_save_offline_answers_leaves_fake_cases_out(tmp_path):
+    components = make_components(tmp_path)
+    _submit(components, "SCN-01", llm_mode="fake")
+    synthetic_dir = _synthetic_dir(tmp_path)
+
+    save_offline_answers(components.store, synthetic_dir, 1)
+
+    assert not (synthetic_dir / "offline_llm_responses" / "SCN-01.json").exists()
+
+
+def test_save_offline_answers_keeps_the_file_when_the_case_missed_its_expectation(
+    tmp_path,
+):
+    # Without its fault plan (Phase 8), SCN-08 is approved, not referred.
+    components, _, _ = _live_case(tmp_path, "SCN-08")
+    synthetic_dir = _synthetic_dir(tmp_path)
+
+    save_offline_answers(components.store, synthetic_dir, 1)
+
+    assert not (synthetic_dir / "offline_llm_responses" / "SCN-08.json").exists()
+
+
+def test_save_offline_answers_looks_only_at_the_latest_cases(tmp_path):
+    components = make_components(tmp_path)
+    _submit(components, "SCN-01")
+    _submit(components, "SCN-04")
+    synthetic_dir = _synthetic_dir(tmp_path)
+
+    save_offline_answers(components.store, synthetic_dir, 1)
+
+    assert not (synthetic_dir / "offline_llm_responses" / "SCN-01.json").exists()
+
+
+def test_save_offline_answers_returns_one_line_per_scenario(tmp_path):
+    components = make_components(tmp_path)
+    _submit(components, "SCN-01")
+    _submit(components, "SCN-08")
+    synthetic_dir = _synthetic_dir(tmp_path)
+
+    lines = save_offline_answers(components.store, synthetic_dir, 2)
+
+    assert len(lines) == 2
