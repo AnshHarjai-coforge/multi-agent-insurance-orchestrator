@@ -85,39 +85,57 @@ def save_offline_answers(
 ) -> list[str]:
     """Rewrite the offline files from the latest live cases; return one line each.
 
-    Only the latest `latest` decided live cases are read, and each scenario's
-    newest one is used; a case from a JSON file has no scenario to save. Fake
-    cases are left out: their answers are the offline answers already.
+    Only the latest `latest` decided live cases are read; a case from a JSON file
+    has no scenario to save. Fake cases are left out: their answers are the
+    offline answers already.
     """
-    # Cases come oldest first, so a later case of a scenario replaces an earlier.
-    newest: dict[str, CaseRecord] = {}
+    by_scenario: dict[str, list[CaseRecord]] = {}
     for case in latest_live_cases(store, latest):
-        if case.scenario_id is not None:
-            newest[case.scenario_id] = case
+        if case.scenario_id is None:
+            continue
+        if case.scenario_id not in by_scenario:
+            by_scenario[case.scenario_id] = []
+        by_scenario[case.scenario_id].append(case)
     lines = []
-    for scenario_id in sorted(newest):
+    for scenario_id in sorted(by_scenario):
         lines.append(
-            save_case_answers(
-                store, synthetic_data_dir, scenario_id, newest[scenario_id]
+            save_scenario_answers(
+                store, synthetic_data_dir, scenario_id, by_scenario[scenario_id]
             )
         )
     return lines
 
 
-def save_case_answers(
-    store: CaseStore, synthetic_data_dir: Path, scenario_id: str, case: CaseRecord
+def save_scenario_answers(
+    store: CaseStore,
+    synthetic_data_dir: Path,
+    scenario_id: str,
+    cases: list[CaseRecord],
 ) -> str:
-    """Write one case's answers as its scenario's offline file, if they qualify.
+    """Save the answers of a scenario's newest case that qualifies; describe it.
 
-    Returns a line saying what was done, or why the current file was kept.
+    The model may choose REFER where the gates also allow DENY or APPROVE, so
+    one run can miss the expectation while an earlier run met it. When no case
+    qualifies, the current file is kept and the newest case's problems are given.
+
+    Args:
+        store: the case store holding the cases' events.
+        synthetic_data_dir: the data folder with the catalogue and offline files.
+        scenario_id: the scenario whose file may be rewritten.
+        cases: the scenario's live cases, oldest first.
     """
-    events = store.load_events(case.case_id)
     expected = load_scenario(synthetic_data_dir, scenario_id).expected
-    problems = answer_problems(case, events, expected)
-    if problems:
-        return (
-            f"{scenario_id}: kept the current file; case {case.case_id}: "
-            + "; ".join(problems)
-        )
-    write_offline_answers(synthetic_data_dir, scenario_id, answers_from_events(events))
-    return f"{scenario_id}: saved from case {case.case_id}"
+    newest_problems: list[str] = []
+    for case in reversed(cases):
+        events = store.load_events(case.case_id)
+        problems = answer_problems(case, events, expected)
+        if not problems:
+            answers = answers_from_events(events)
+            write_offline_answers(synthetic_data_dir, scenario_id, answers)
+            return f"{scenario_id}: saved from case {case.case_id}"
+        if not newest_problems:
+            newest_problems = problems
+    return (
+        f"{scenario_id}: kept the current file; newest case {cases[-1].case_id}: "
+        + "; ".join(newest_problems)
+    )
