@@ -1,37 +1,75 @@
 {
   "intake": {
     "facts": [],
-    "issues": [],
-    "clarification_questions": [],
-    "summary": "The applicant moved from Oregon to Arizona three months ago, recently got an Arizona license, and mostly makes short trips around Tempe."
+    "issues": [
+      {
+        "issue_type": "INCONSISTENT",
+        "message": "The applicant says they just got their Arizona license after moving three months ago, but the form shows the license was first obtained in 2013.",
+        "quote": "just got my Arizona license",
+        "field_path": "/applicant/date_first_licensed"
+      }
+    ],
+    "clarification_questions": [
+      "Can you clarify when you first obtained your driver's license and how that relates to your recent move to Arizona?"
+    ],
+    "summary": "The statement indicates the applicant recently relocated from Oregon to Arizona and primarily drives short local trips, with no mention of commercial use, additional drivers, vehicle modifications, or undisclosed incidents."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "The vehicle has a 5-star safety rating and a low theft index.",
+        "summary": "The vehicle has a low theft index of 60, indicating lower-than-average theft risk.",
         "direction": "DECREASES_RISK",
         "materiality": "LOW",
         "evidence": [
           {
-            "source_id": "VEH-JM3KFBCM9M0377120",
-            "field_path": "/ncap_overall_rating",
-            "quote": null
-          },
-          {
-            "source_id": "VEH-JM3KFBCM9M0377120",
+            "source_id": "VEH-[VIN_1]",
             "field_path": "/theft_index",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The car is garaged in a low-risk territory.",
+        "summary": "The vehicle has a top safety rating of 5 stars, suggesting better crash protection.",
         "direction": "DECREASES_RISK",
         "materiality": "LOW",
         "evidence": [
           {
-            "source_id": "TER-85281",
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/ncap_overall_rating",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The garaging territory has a relativity of 0.94 and is rated LOW risk, below the state average.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/relativity",
+            "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_1]",
             "field_path": "/risk_tier",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "No MVR or claims history records exist for this applicant, so the clean record disclosed on the application cannot be independently verified.",
+        "direction": "NEUTRAL",
+        "materiality": "HIGH",
+        "evidence": [
+          {
+            "source_id": "APP-1005",
+            "field_path": "/disclosures/accidents_5y",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1005",
+            "field_path": "/disclosures/violations_5y",
             "quote": null
           }
         ]
@@ -41,64 +79,123 @@
     "gap_notes": [
       {
         "gap_id": "DG-01",
-        "impact": "The new Arizona license has no driving record yet, so violations and license status are unknown; the Oregon record was not checked."
+        "impact": "Without an MVR record, the applicant's driving history (violations, suspensions, DUIs) cannot be verified against the disclosed clean record, especially given the recent move and new Arizona license."
       },
       {
         "gap_id": "DG-02",
-        "impact": "No claims history was found, so past accidents and paid claims are unknown."
+        "impact": "Without a claims history record, prior at-fault accidents or claims cannot be confirmed, leaving the disclosed zero accidents in 5 years unverified."
       }
     ]
   },
   "risk_scoring": {
-    "explanation": "The score is 12, in the approve band: the base of 20, minus 5 for the 5-star car (RF-01) and minus 3 for low mileage (RF-02). It is incomplete: no driving record or claims history was found, so eight scoring inputs are missing and could hide risk points.",
+    "explanation": "The score starts from a base of 20 points and is reduced by two negative risk factors: RF-01 subtracts 5 points for the vehicle's 5-star overall crash-test safety rating (R-002), and RF-02 subtracts 3 points for the low annual mileage of under 7,500 miles (F-006), bringing the total to 12 points, which falls well within the APPROVE band (up to 39) and below the REFER threshold of 40.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "The 2021 CX-5 has a 5-star crash-test rating."
+        "comment": "The 2021 Mazda CX-5 has a 5-star NCAP overall crash-test rating, qualifying for the safety discount."
       },
       {
         "factor_id": "RF-02",
-        "comment": "The applicant drives about 6,000 miles a year."
+        "comment": "The applicant reports only 6,000 annual miles, which is below the 7,500-mile low-mileage threshold."
       }
     ],
     "considerations": [
       {
-        "summary": "The applicant moved from another state three months ago, so their earlier driving record and claims would be held in that state and were not searched.",
+        "summary": "The applicant only recently relocated to Arizona and obtained an Arizona license three months ago, after an unspecified driving history in Oregon that is not reflected in the scored facts.",
         "evidence": [
           {
             "source_id": "APP-1005",
             "field_path": "/applicant_statement",
-            "quote": "I moved from Oregon to Arizona three months ago"
+            "quote": "I moved from Oregon to Arizona three months ago and just got my Arizona license."
           }
         ],
+        "warrants_human_review": true
+      },
+      {
+        "summary": "Several scoring inputs relevant to driving risk, including at-fault accidents, DUI convictions, license status, and violations, are missing, which may understate the true risk if the applicant's out-of-state history was not fully captured.",
+        "evidence": [],
         "warrants_human_review": true
       }
     ]
   },
   "recommendation": {
     "proposed_outcome": "REFER",
-    "rationale": "Gate G4 allows only REFER: no driving record and no claims history were found, so eight scoring inputs are missing. The applicant moved from another state three months ago (CN-01), so their history is probably held there. The score of 12 rests only on the vehicle (RF-01) and low mileage (RF-02).",
+    "rationale": "Gate G4 (INSUFFICIENT_EVIDENCE) limits the allowed outcomes to REFER, and the case independently warrants human review. No MVR record (DG-01) and no claims record (DG-02) could be located for [LICENSE_1], so the clean record disclosed on the application (F-010, F-011, F-012, F-013) is unverified per FN-04, and eight scoring inputs (at_fault_accidents, dui_convictions, license_status, license_suspended_administrative, license_suspended_for_driving, major_violations, minor_violations, other_paid_claims) are missing. The score of 12 therefore rests only on vehicle and mileage credits (RF-01, RF-02) plus favourable vehicle/territory findings (FN-01, FN-02, FN-03) and understates unknown driver risk. CN-01 and CN-02 are flagged for human review: the applicant's statement of a recent Oregon-to-Arizona move with a new Arizona license likely means prior history sits under an Oregon record that was not searched, which also relates to intake issue I-001, where the form shows first licensed in 2013 while the statement describes a newly obtained licence.",
     "key_factors": [
+      "FN-04",
+      "CN-01",
+      "CN-02",
       "RF-01",
       "RF-02",
-      "CN-01"
+      "FN-01",
+      "FN-02",
+      "FN-03"
     ],
     "cited_evidence": [
       {
         "source_id": "APP-1005",
+        "field_path": "/disclosures/accidents_5y",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1005",
+        "field_path": "/disclosures/violations_5y",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1005",
         "field_path": "/applicant_statement",
-        "quote": "I moved from Oregon to Arizona three months ago"
+        "quote": "I moved from Oregon to Arizona three months ago and just got my Arizona license."
+      },
+      {
+        "source_id": "VEH-[VIN_1]",
+        "field_path": "/ncap_overall_rating",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1005",
+        "field_path": "/vehicle/annual_mileage",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-[VIN_1]",
+        "field_path": "/theft_index",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
+        "field_path": "/risk_tier",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
+        "field_path": "/relativity",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1005",
+        "field_path": "/applicant/date_first_licensed",
+        "quote": null
       }
     ],
     "unresolved_issues": [
-      "Data gaps DG-01 and DG-02: no driving record or claims history."
+      "No MVR record found for [LICENSE_1] in AZ (DG-01); driving history, suspensions and DUI status are unverified.",
+      "No claims history record found for [LICENSE_1] / [DOB_1] (DG-02); disclosed zero accidents in 5 years is unverified.",
+      "I-001: application shows first licensed in 2013, but the applicant statement describes just obtaining an Arizona license after moving three months ago - which licence and state governs the history search?",
+      "CN-01: prior Oregon driving history has not been searched or reflected in any scored fact.",
+      "CN-02 has no supporting evidence attached and cannot be independently checked."
     ],
     "limitations": [
-      "The driver's history is unknown."
+      "Score of 12 was computed without eight driver-history inputs (at_fault_accidents, dui_convictions, license_status, license_suspended_administrative, license_suspended_for_driving, major_violations, minor_violations, other_paid_claims) and so reflects only vehicle, mileage and territory characteristics.",
+      "No out-of-state (Oregon) MVR or claims data was available to this review.",
+      "CN-02 is NO_EVIDENCE_AVAILABLE and was treated as a prompt for human review only, not as a basis for the outcome."
     ],
     "reviewer_checklist": [
-      "Request the driving record and claims history from the previous state.",
-      "Re-run the case once the records are in."
+      "Order an Oregon MVR and claims search using the applicant's prior out-of-state license, in addition to the AZ search on [LICENSE_1].",
+      "Resolve I-001: ask the applicant to confirm the original licensing date (2013) versus the recently issued Arizona license, and obtain the prior license number and state.",
+      "Confirm the disclosed clean record (0 accidents, 0 violations, no suspension, no DUI) against the retrieved MVR and claims reports before any approval.",
+      "Verify the 10 months of continuous prior coverage (F-008) with the prior Oregon carrier, including any lapse.",
+      "Re-run scoring once at_fault_accidents, dui_convictions, license_status, suspension and violation inputs are populated."
     ]
   }
 }

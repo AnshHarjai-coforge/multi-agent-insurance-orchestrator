@@ -3,43 +3,61 @@
     "facts": [
       {
         "name": "commercial_use_indicated",
-        "quote": "at weekends I drive for a rideshare app"
+        "quote": "at weekends I drive for a rideshare app to earn some extra money"
       }
     ],
     "issues": [
       {
         "issue_type": "INCONSISTENT",
-        "message": "The form gives commute as the primary use, but the statement says the car is also used for rideshare driving.",
+        "message": "The statement indicates rideshare use while the form lists the vehicle's primary use as commute only.",
         "quote": "at weekends I drive for a rideshare app to earn some extra money",
         "field_path": "/vehicle/primary_use"
       }
     ],
     "clarification_questions": [
-      "How many hours a week do you drive for the rideshare app?"
+      "Can you confirm how many hours or miles per week are spent on rideshare driving?",
+      "Should the vehicle's primary use be updated to include commercial rideshare activity?"
     ],
-    "summary": "The applicant commutes during the week and drives for a rideshare app at weekends to earn extra money."
+    "summary": "The statement describes the vehicle being used for weekday commuting, consistent with the form, but also mentions weekend use for a rideshare service to earn money, which is not reflected in the form's stated primary use of commute."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "The driving record shows a valid license and no violations.",
-        "direction": "DECREASES_RISK",
-        "materiality": "MEDIUM",
+        "summary": "Applicant discloses weekend rideshare use while the application lists primary use as commute only, indicating undisclosed commercial use that changes risk exposure.",
+        "direction": "INCREASES_RISK",
+        "materiality": "HIGH",
         "evidence": [
           {
-            "source_id": "MVR-OH-SA884213",
-            "field_path": "/license_status",
-            "quote": null
+            "source_id": "APP-1011",
+            "field_path": "/vehicle/primary_use",
+            "quote": "commute"
           },
           {
-            "source_id": "MVR-OH-SA884213",
-            "field_path": "/violations",
+            "source_id": "APP-1011",
+            "field_path": "/applicant_statement",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The claims history has no claims.",
+        "summary": "MVR shows a clean driving record with no violations and valid license status.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/license_status",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "Claims history shows no prior claims of any type.",
         "direction": "DECREASES_RISK",
         "materiality": "MEDIUM",
         "evidence": [
@@ -51,12 +69,34 @@
         ]
       },
       {
-        "summary": "The car is garaged in a medium-risk territory.",
+        "summary": "Vehicle has a favorable low theft index and a good 4-star crash safety rating.",
+        "direction": "DECREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/theft_index",
+            "quote": null
+          },
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/ncap_overall_rating",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "Garaging territory carries a medium risk tier with an above-average loss relativity of 1.12.",
         "direction": "INCREASES_RISK",
         "materiality": "LOW",
         "evidence": [
           {
-            "source_id": "TER-43215",
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/relativity",
+            "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_1]",
             "field_path": "/risk_tier",
             "quote": null
           }
@@ -67,25 +107,41 @@
     "gap_notes": []
   },
   "risk_scoring": {
-    "explanation": "The score is 18, in the approve band: the base of 20, plus 3 for a medium-risk territory (RF-01), minus 5 for 36 months of continuous cover (RF-02).",
+    "explanation": "The score starts from a base of 20 points and is adjusted by two matched risk factors: RF-01 adds 3 points because the vehicle is garaged in a medium-risk territory (TER-[ZIP_1] risk_tier = MEDIUM), and RF-02 subtracts 5 points because the applicant has had 36 months of continuous prior coverage. These adjustments bring the total to 18 points, which falls within the APPROVE band (up to 39). No knockout or refer rules matched, so no eligibility or mandatory-review rules affected the outcome.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "The car is garaged in a medium-risk territory."
+        "comment": "The garaging territory TER-[ZIP_1] is rated MEDIUM risk, adding 3 points."
       },
       {
         "factor_id": "RF-02",
-        "comment": "The applicant has been insured without a break for 36 months."
+        "comment": "The applicant has maintained 36 months of continuous prior insurance coverage, earning a 5-point discount."
       }
     ],
     "considerations": [
       {
-        "summary": "The applicant drives for a rideshare app at weekends, which the rule table does not score and a personal auto policy may not cover.",
+        "summary": "The applicant discloses using the vehicle for rideshare driving on weekends, a commercial/livery use that the scoring model does not account for and that typically changes the risk and coverage profile significantly.",
         "evidence": [
           {
             "source_id": "APP-1011",
             "field_path": "/applicant_statement",
-            "quote": "at weekends I drive for a rideshare app"
+            "quote": "at weekends I drive for a rideshare app to earn some extra money"
+          }
+        ],
+        "warrants_human_review": true
+      },
+      {
+        "summary": "The disclosed rideshare use may also conflict with the application's disclosed annual mileage and personal-use assumptions, since commercial driving usually adds significant extra mileage and exposure beyond the stated 15,000 miles per year.",
+        "evidence": [
+          {
+            "source_id": "APP-1011",
+            "field_path": "/vehicle/annual_mileage",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1011",
+            "field_path": "/applicant_statement",
+            "quote": "at weekends I drive for a rideshare app to earn some extra money"
           }
         ],
         "warrants_human_review": true
@@ -94,33 +150,93 @@
   },
   "recommendation": {
     "proposed_outcome": "REFER",
-    "rationale": "Gate G7 allows only REFER: the statement says the car is used for a rideshare app at weekends (CN-01), which is out of appetite for a personal auto policy. Apart from that the score of 18 is low, from a medium-risk territory (RF-01) and 36 months of continuous cover (RF-02).",
+    "rationale": "Gate G7 OUT_OF_APPETITE fired on F-014 (commercial_use_indicated = true), so REFER is the only allowed outcome and it is also the correct one. The applicant's statement discloses weekend rideshare driving while the application lists primary use as 'commute' (I-001, FN-01), and considerations CN-01 and CN-02 are both flagged for human review: the scoring model does not account for commercial/livery exposure, and the disclosed 15,000 annual miles likely understates actual exposure. The numeric score of 18 (APPROVE band) is therefore not reliable here, since only RF-01 (medium territory) and RF-02 (continuous coverage) were applied and no factor captures commercial use. Favourable findings FN-02, FN-03 and FN-04 (clean MVR, no claims, safe low-theft vehicle) remain relevant mitigants for the underwriter, with FN-05 a minor territory negative.",
     "key_factors": [
+      "FN-01",
+      "CN-01",
+      "CN-02",
+      "FN-02",
+      "FN-03",
+      "FN-04",
+      "FN-05",
       "RF-01",
-      "RF-02",
-      "CN-01"
+      "RF-02"
     ],
     "cited_evidence": [
       {
         "source_id": "APP-1011",
         "field_path": "/applicant_statement",
-        "quote": "at weekends I drive for a rideshare app"
+        "quote": "at weekends I drive for a rideshare app to earn some extra money"
       },
       {
         "source_id": "APP-1011",
         "field_path": "/vehicle/primary_use",
+        "quote": "commute"
+      },
+      {
+        "source_id": "APP-1011",
+        "field_path": "/vehicle/annual_mileage",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/violations",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/license_status",
+        "quote": null
+      },
+      {
+        "source_id": "CLM-72290",
+        "field_path": "/claims",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-[VIN_1]",
+        "field_path": "/theft_index",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-[VIN_1]",
+        "field_path": "/ncap_overall_rating",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
+        "field_path": "/risk_tier",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
+        "field_path": "/relativity",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1011",
+        "field_path": "/prior_insurance/months_continuous",
         "quote": null
       }
     ],
     "unresolved_issues": [
-      "The car is used to earn money, which the form does not show."
+      "I-001: application states primary use 'commute' while the applicant statement discloses weekend rideshare driving; the true primary use is unresolved.",
+      "Whether the rideshare activity falls within or outside appetite, and whether a rideshare endorsement or commercial policy is required (CN-01).",
+      "Whether the stated 15,000 annual miles includes rideshare mileage (CN-02).",
+      "Whether the applicant is covered by any transportation network company policy during app-on periods."
     ],
     "limitations": [
-      "The score and rules are illustrative, not actuarial."
+      "The score of 18 and the APPROVE band do not reflect commercial/livery exposure; no risk factor captures rideshare use.",
+      "No rideshare platform records, trip logs or mileage verification were available to quantify the commercial exposure.",
+      "Prior carrier's position on the rideshare use (and whether it was disclosed to them) is unknown."
     ],
     "reviewer_checklist": [
-      "Ask how often the car is used for rideshare and with which app.",
-      "Decide whether a commercial or rideshare policy fits better."
+      "Ask the applicant to confirm the true primary use of the vehicle and correct /vehicle/primary_use if rideshare use applies.",
+      "Obtain the number of rideshare hours/miles driven per week and reconcile with the declared 15,000 annual miles.",
+      "Confirm which rideshare platform is used and what coverage its TNC policy provides during app-on and passenger-carrying periods.",
+      "Determine whether a rideshare endorsement is available in this territory ([ZIP_1]) or whether the risk is out of appetite under G7.",
+      "Re-rate the case with commercial-use exposure included before any offer is made.",
+      "Note the clean MVR (FN-02) and claims-free history (FN-03) as mitigants when deciding terms."
     ]
   }
 }

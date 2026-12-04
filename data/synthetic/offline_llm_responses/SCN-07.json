@@ -3,29 +3,46 @@
     "facts": [],
     "issues": [],
     "clarification_questions": [],
-    "summary": "The applicant is a retired teacher who drives to the gym and to visit family. The car had hail damage last year, which insurance paid for."
+    "summary": "The statement describes personal, pleasure-oriented use of the vehicle, such as driving to the gym and visiting grandchildren, with no indication of commercial use, additional drivers, or vehicle modifications. It mentions hail damage from the prior year that was covered by insurance, which is not an at-fault incident and does not conflict with the form's disclosures."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "The driving record shows one speeding ticket from 2022, which the applicant disclosed.",
+        "summary": "Applicant disclosed 1 violation in 5 years, consistent with the single speeding conviction found on the MVR.",
         "direction": "NEUTRAL",
         "materiality": "LOW",
         "evidence": [
           {
-            "source_id": "MVR-OH-RW118306",
-            "field_path": "/violations/0/acd_code",
+            "source_id": "APP-1007",
+            "field_path": "/disclosures/violations_5y",
             "quote": null
           },
           {
-            "source_id": "APP-1007",
-            "field_path": "/disclosures/violations_5y",
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations/0/description",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The only claim is a comprehensive claim the driver was not at fault for, paying $2,300, which matches the hail damage in the statement.",
+        "summary": "MVR shows a clean license with no suspensions, DUIs, or major violations.",
+        "direction": "DECREASES_RISK",
+        "materiality": "MEDIUM",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/license_status",
+            "quote": null
+          },
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/suspension_type",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "The only claim on file is a not-at-fault comprehensive (hail) claim, consistent with the applicant's statement and not indicative of driver behavior risk.",
         "direction": "NEUTRAL",
         "materiality": "LOW",
         "evidence": [
@@ -41,24 +58,41 @@
           },
           {
             "source_id": "CLM-31175",
-            "field_path": "/claims/0/amount_paid",
+            "field_path": "/claims/0/status",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The vehicle has a 5-star safety rating and a low theft index.",
+        "summary": "Vehicle is a 2021 Subaru Outback with a top safety rating and low theft index, lowering overall risk.",
         "direction": "DECREASES_RISK",
-        "materiality": "LOW",
+        "materiality": "MEDIUM",
         "evidence": [
           {
-            "source_id": "VEH-4S4BTANC4M3152209",
+            "source_id": "VEH-[VIN_1]",
             "field_path": "/ncap_overall_rating",
             "quote": null
           },
           {
-            "source_id": "VEH-4S4BTANC4M3152209",
+            "source_id": "VEH-[VIN_1]",
             "field_path": "/theft_index",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "Garaging territory has a medium risk tier with relativity slightly above state average.",
+        "direction": "INCREASES_RISK",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/relativity",
+            "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/risk_tier",
             "quote": null
           }
         ]
@@ -68,43 +102,54 @@
     "gap_notes": []
   },
   "risk_scoring": {
-    "explanation": "The score is 15, in the approve band: the base of 20, plus 2 for one other paid claim (RF-01) and 3 for a medium-risk territory (RF-03), minus 5 for the 5-star car (RF-02) and 5 for 120 months of continuous cover (RF-04).",
+    "explanation": "The score starts from a base of 20 points and is adjusted by four applied risk factors to reach a final score of 15, which falls in the APPROVE band (up to 39). RF-01 adds 2 points for a paid comprehensive claim in the claims history (R-008). RF-02 subtracts 5 points for the vehicle's 5-star NCAP crash rating (R-010). RF-03 adds 3 points for the garaging territory being classified MEDIUM risk (R-012). RF-04 subtracts 5 points for 120 months (10 years) of continuous insurance coverage (F-008). Net: 20 + 2 - 5 + 3 - 5 = 15.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "A comprehensive claim in May 2025 paid $2,300."
+        "comment": "A closed comprehensive (hail) claim of $2,300 with no-fault status appears on the claims record, triggering the other-paid-claims factor."
       },
       {
         "factor_id": "RF-02",
-        "comment": "The car has a 5-star crash-test rating."
+        "comment": "The 2021 Subaru Outback carries a 5-star overall NCAP crash-test rating, earning the safety discount."
       },
       {
         "factor_id": "RF-03",
-        "comment": "The car is garaged in a medium-risk territory."
+        "comment": "The garaging ZIP falls in territory OH-014, which is rated MEDIUM risk with a relativity of 1.06."
       },
       {
         "factor_id": "RF-04",
-        "comment": "The applicant has been insured without a break for 120 months."
+        "comment": "The applicant has had 120 months of continuous prior insurance coverage, well above the 36-month threshold for this discount."
       }
     ],
     "considerations": [
       {
-        "summary": "The paid claim was hail damage that the driver did not cause, which says little about how they drive.",
+        "summary": "The applicant's statement characterizes the only claim as routine hail damage covered by insurance, consistent with the comprehensive claim record, so there is no apparent discrepancy warranting concern.",
         "evidence": [
+          {
+            "source_id": "APP-1007",
+            "field_path": "/applicant_statement",
+            "quote": "Hail damaged the car last year and insurance paid for it."
+          },
           {
             "source_id": "CLM-31175",
             "field_path": "/claims/0/claim_type",
             "quote": null
-          },
+          }
+        ],
+        "warrants_human_review": false
+      },
+      {
+        "summary": "The applicant disclosed one violation in the last 5 years, and the MVR shows a 2022 speeding conviction, which the rule table scored as zero minor violations, suggesting it may have aged out of the scoring window despite being within the 5-year disclosure period.",
+        "evidence": [
           {
-            "source_id": "CLM-31175",
-            "field_path": "/claims/0/fault",
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations/0/conviction_date",
             "quote": null
           },
           {
             "source_id": "APP-1007",
-            "field_path": "/applicant_statement",
-            "quote": "Hail damaged the car last year"
+            "field_path": "/disclosures/violations_5y",
+            "quote": null
           }
         ],
         "warrants_human_review": false
@@ -113,22 +158,18 @@
   },
   "recommendation": {
     "proposed_outcome": "APPROVE",
-    "rationale": "No gate fired and the score of 15 is in the approve band. The only claim was hail damage the driver did not cause (FN-02, CN-01), scored as one other paid claim (RF-01); the car has a 5-star rating (RF-02) and cover has been continuous for 120 months (RF-04).",
+    "rationale": "No gates, knockout rules or refer rules fired, there are no intake issues, open conflicts or data gaps, and the score of 15 sits comfortably in the APPROVE band (up to 39). The outcome is driven by RF-02 (5-star NCAP crash rating, -5) and RF-04 (120 months of continuous coverage, -5), which outweigh the modest additions from RF-01 (one paid not-at-fault comprehensive claim) and RF-03 (medium-risk territory). Supporting findings FN-02 (clean license, no suspensions/DUI/major violations) and FN-04 (safe, low-theft 2021 Subaru Outback) reduce risk; FN-01 and FN-03 are neutral and consistent with disclosures, and FN-05 is a low-severity territory factor already captured by RF-03. CN-01 confirms the applicant's statement matches the hail claim record; CN-02 notes the 2022 speeding conviction scored as zero minor violations, neither flagged for human review.",
     "key_factors": [
-      "RF-01",
       "RF-02",
       "RF-04",
+      "RF-01",
+      "RF-03",
       "FN-02",
-      "CN-01"
+      "FN-04"
     ],
     "cited_evidence": [
       {
-        "source_id": "CLM-31175",
-        "field_path": "/claims/0",
-        "quote": null
-      },
-      {
-        "source_id": "VEH-4S4BTANC4M3152209",
+        "source_id": "VEH-[VIN_1]",
         "field_path": "/ncap_overall_rating",
         "quote": null
       },
@@ -138,17 +179,40 @@
         "quote": null
       },
       {
-        "source_id": "MVR-OH-RW118306",
+        "source_id": "CLM-31175",
+        "field_path": "/claims/0",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
+        "field_path": "/risk_tier",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
         "field_path": "/license_status",
+        "quote": null
+      },
+      {
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/suspension_type",
+        "quote": null
+      },
+      {
+        "source_id": "VEH-[VIN_1]",
+        "field_path": "/theft_index",
         "quote": null
       }
     ],
     "unresolved_issues": [],
     "limitations": [
-      "The score and rules are illustrative, not actuarial."
+      "The 2022 speeding conviction noted in CN-02 appears within the 5-year disclosure period but was scored as zero minor violations; the score may therefore understate violation risk slightly.",
+      "No credit, telematics or household-driver information was available or considered."
     ],
     "reviewer_checklist": [
-      "No action needed beyond the standard checks."
+      "Confirm the 2022 speeding conviction on MVR-OH-[LICENSE_1] is correctly outside the scoring window per the rule table (CN-02).",
+      "Verify the garaging ZIP [ZIP_1] and territory tier MEDIUM used in RF-03 match the current rating territory table.",
+      "Confirm the comprehensive hail claim in CLM-31175 is recorded as not-at-fault and closed/paid before binding."
     ]
   }
 }

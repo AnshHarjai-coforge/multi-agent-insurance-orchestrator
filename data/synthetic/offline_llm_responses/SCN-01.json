@@ -3,29 +3,29 @@
     "facts": [],
     "issues": [],
     "clarification_questions": [],
-    "summary": "The applicant commutes about 25 minutes each way to an office and uses the car for weekend errands. The statement says there have been no accidents or tickets."
+    "summary": "The applicant describes using the vehicle for a daily commute of about 25 minutes each way plus weekend errands, and states there have been no accidents or tickets, consistent with the form's disclosures."
   },
   "enrichment": {
     "findings": [
       {
-        "summary": "The driving record shows a valid license and no violations.",
+        "summary": "Clean MVR with no violations, DUIs, or suspensions confirms disclosure accuracy.",
         "direction": "DECREASES_RISK",
         "materiality": "MEDIUM",
         "evidence": [
           {
-            "source_id": "MVR-OH-XC209114",
-            "field_path": "/license_status",
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations",
             "quote": null
           },
           {
-            "source_id": "MVR-OH-XC209114",
-            "field_path": "/violations",
+            "source_id": "APP-1001",
+            "field_path": "/disclosures/violations_5y",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The claims history has no claims.",
+        "summary": "No prior claims history on file supports a low-risk profile.",
         "direction": "DECREASES_RISK",
         "materiality": "MEDIUM",
         "evidence": [
@@ -37,30 +37,52 @@
         ]
       },
       {
-        "summary": "The vehicle has a 5-star safety rating and a low theft index.",
+        "summary": "Vehicle has a top safety rating and below-average theft index, reducing physical damage and theft risk.",
         "direction": "DECREASES_RISK",
         "materiality": "LOW",
         "evidence": [
           {
-            "source_id": "VEH-4T1C11AK8NU612345",
+            "source_id": "VEH-[VIN_1]",
             "field_path": "/ncap_overall_rating",
             "quote": null
           },
           {
-            "source_id": "VEH-4T1C11AK8NU612345",
+            "source_id": "VEH-[VIN_1]",
             "field_path": "/theft_index",
             "quote": null
           }
         ]
       },
       {
-        "summary": "The car is garaged in a low-risk territory.",
+        "summary": "Garaging territory has a low risk tier and below-average relativity, favorable for underwriting.",
         "direction": "DECREASES_RISK",
         "materiality": "LOW",
         "evidence": [
           {
-            "source_id": "TER-43017",
+            "source_id": "TER-[ZIP_1]",
             "field_path": "/risk_tier",
+            "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/relativity",
+            "quote": null
+          }
+        ]
+      },
+      {
+        "summary": "Applicant's self-reported commute use and mileage are consistent with records with no contradicting evidence.",
+        "direction": "NEUTRAL",
+        "materiality": "LOW",
+        "evidence": [
+          {
+            "source_id": "APP-1001",
+            "field_path": "/vehicle/primary_use",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1001",
+            "field_path": "/vehicle/annual_mileage",
             "quote": null
           }
         ]
@@ -70,31 +92,85 @@
     "gap_notes": []
   },
   "risk_scoring": {
-    "explanation": "The score is 10, in the approve band: the base of 20, minus 5 for the 5-star car (RF-01) and minus 5 for 60 months of continuous cover (RF-02). No rule added points: the driving record and claims history are clean and the territory is low risk.",
+    "explanation": "The score starts from a base of 20 points and is reduced by two risk factors: RF-01 applies -5 points for the vehicle's 5-star overall crash-test rating, and RF-02 applies another -5 points because the applicant has had continuous insurance coverage for 60 months, well over the 36-month threshold. These two reductions bring the final score to 10, which falls well within the APPROVE band (up to 39). No knockout or refer rules were triggered, and no scoring inputs were missing.",
     "factor_commentary": [
       {
         "factor_id": "RF-01",
-        "comment": "The 2022 Camry has the top crash-test rating of 5 stars."
+        "comment": "The insured vehicle, a 2022 Toyota Camry LE, carries a 5-star NCAP overall safety rating per the VIN record, triggering this discount."
       },
       {
         "factor_id": "RF-02",
-        "comment": "The applicant has been insured without a break for 60 months."
+        "comment": "The applicant has maintained 60 months of continuous prior insurance coverage, exceeding the 36-month threshold for this discount."
       }
     ],
-    "considerations": []
+    "considerations": [
+      {
+        "summary": "The garaging territory (OH-003) is rated LOW risk with a relativity of 0.88 below the state average, but no risk factor in the scoring table reflects this favorable territory data.",
+        "evidence": [
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/risk_tier",
+            "quote": null
+          },
+          {
+            "source_id": "TER-[ZIP_1]",
+            "field_path": "/relativity",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      },
+      {
+        "summary": "The vehicle's theft index of 85 is below average (lower theft risk than a typical vehicle), which is not captured by any scored factor.",
+        "evidence": [
+          {
+            "source_id": "VEH-[VIN_1]",
+            "field_path": "/theft_index",
+            "quote": null
+          }
+        ],
+        "warrants_human_review": false
+      },
+      {
+        "summary": "The applicant describes routine commuting and weekend errands with no mention of rideshare or delivery work, and the MVR and claims records corroborate the applicant's statement of no accidents or tickets, supporting the accuracy of the self-report.",
+        "evidence": [
+          {
+            "source_id": "MVR-OH-[LICENSE_1]",
+            "field_path": "/violations",
+            "quote": null
+          },
+          {
+            "source_id": "CLM-10288",
+            "field_path": "/claims",
+            "quote": null
+          },
+          {
+            "source_id": "APP-1001",
+            "field_path": "/applicant_statement",
+            "quote": "No accidents or tickets."
+          }
+        ],
+        "warrants_human_review": false
+      }
+    ]
   },
   "recommendation": {
     "proposed_outcome": "APPROVE",
-    "rationale": "No gate fired and the score of 10 is well inside the approve band. The driving record is clean with a valid license (FN-01), there are no claims (FN-02), the car has a 5-star rating (RF-01) and cover has been continuous for 60 months (RF-02).",
+    "rationale": "No gates, knockout rules, or refer rules fired, and no intake issues, conflicts, or data gaps are open. The score of 10 sits well inside the APPROVE band (up to 39), driven by RF-01 (5-star crash-test rating) and RF-02 (60 months continuous coverage). Verified records corroborate the applicant's disclosures: FN-01 shows a clean MVR with no violations, DUIs, or suspensions, and FN-02 shows no prior claims. FN-03/CN-02 (top safety rating, below-average theft index) and FN-04/CN-01 (LOW-risk territory, relativity 0.88) further favor the risk, and CN-03 confirms the self-reported commute use is consistent with records. None of the considerations are flagged for human review, so APPROVE is appropriate.",
     "key_factors": [
       "RF-01",
       "RF-02",
       "FN-01",
-      "FN-02"
+      "FN-02",
+      "FN-03",
+      "FN-04",
+      "CN-01",
+      "CN-02",
+      "CN-03"
     ],
     "cited_evidence": [
       {
-        "source_id": "VEH-4T1C11AK8NU612345",
+        "source_id": "VEH-[VIN_1]",
         "field_path": "/ncap_overall_rating",
         "quote": null
       },
@@ -104,13 +180,13 @@
         "quote": null
       },
       {
-        "source_id": "MVR-OH-XC209114",
-        "field_path": "/license_status",
+        "source_id": "MVR-OH-[LICENSE_1]",
+        "field_path": "/violations",
         "quote": null
       },
       {
-        "source_id": "MVR-OH-XC209114",
-        "field_path": "/violations",
+        "source_id": "APP-1001",
+        "field_path": "/disclosures/violations_5y",
         "quote": null
       },
       {
@@ -119,17 +195,35 @@
         "quote": null
       },
       {
-        "source_id": "TER-43017",
+        "source_id": "VEH-[VIN_1]",
+        "field_path": "/theft_index",
+        "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
         "field_path": "/risk_tier",
         "quote": null
+      },
+      {
+        "source_id": "TER-[ZIP_1]",
+        "field_path": "/relativity",
+        "quote": null
+      },
+      {
+        "source_id": "APP-1001",
+        "field_path": "/applicant_statement",
+        "quote": "No accidents or tickets."
       }
     ],
     "unresolved_issues": [],
     "limitations": [
-      "The score and rules are illustrative, not actuarial."
+      "Recommendation rests on the records retrieved (MVR, claims, vehicle, territory); any out-of-state driving history or undisclosed household drivers not covered by these records could not be considered.",
+      "Favorable territory relativity (CN-01) and below-average theft index (CN-02) are not reflected in the scoring table, so the score may understate how favorable this risk is."
     ],
     "reviewer_checklist": [
-      "Confirm the stated annual mileage of 11,000 at renewal."
+      "Confirm the MVR-OH-[LICENSE_1] record covers the full 5-year lookback and the correct licensed driver.",
+      "Verify no additional household drivers or vehicles need to be added to the policy.",
+      "Confirm prior carrier coverage of 60 months with zero lapse days before applying any continuous-coverage discount."
     ]
   }
 }
