@@ -1,0 +1,3 @@
+SCN-10 C-20261204-C595508C
+  rejected by enrichment: FN-02: R-004 /license_status: unknown source
+
