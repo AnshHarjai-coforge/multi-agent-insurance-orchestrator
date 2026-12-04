@@ -102,20 +102,28 @@ def review_reasons(final_state: dict[str, JsonValue]) -> list[str]:
 
 def show_risk_tab(
     final_state: dict[str, JsonValue],
+    score_min: int,
+    score_max: int,
     approve_max: int,
     deny_min: int,
     borderline_margin: int,
 ) -> None:
-    """Show the score on its bands, the factors and the considerations."""
+    """Show the score on its bands, the factors and the considerations.
+
+    The score range and the bands come from the policy's [score] and [bands]
+    sections, passed as numbers because the UI may not import src/rules/ (P.3).
+    """
     if final_state["risk_scoring"] == {}:
         st.info("No risk score: the case escalated before Risk scoring finished.")
         return
     risk = RiskAssessment.model_validate(final_state["risk_scoring"])
     st.metric("Score", risk.score, help=f"Band {risk.band}, base {risk.base_points}")
     st.echarts_chart(
-        score_bar(risk.score, approve_max, deny_min, borderline_margin),
+        score_bar(
+            risk.score, score_min, score_max, approve_max, deny_min, borderline_margin
+        ),
         height=140,
-        alt=f"Score {risk.score} of 100, in the {risk.band} band",
+        alt=f"Score {risk.score} of {score_max}, in the {risk.band} band",
     )
     show_factors(risk)
     show_bullets("Knockouts", hit_lines(risk.knockouts))
@@ -163,12 +171,18 @@ def hit_lines(hits: list[EligibilityHit]) -> list[str]:
 
 
 def score_bar(
-    score: int, approve_max: int, deny_min: int, borderline_margin: int
+    score: int,
+    score_min: int,
+    score_max: int,
+    approve_max: int,
+    deny_min: int,
+    borderline_margin: int,
 ) -> dict[str, JsonValue]:
     """Return an ECharts chart: the three bands, the borderline margins and the score.
 
-    The bands are one stacked bar from 0 to 100. The first band also carries the
-    score line and the grey margins, because ECharts draws marks on a series.
+    The bands are one stacked bar over the policy's score range. The first band
+    also carries the score line and the grey margins, because ECharts draws
+    marks on a series.
     """
     # The approve band ends at approve_max inclusive, so the refer band starts
     # one point later.
@@ -199,12 +213,14 @@ def score_bar(
     series: list[JsonValue] = [
         first_band,
         band_series("REFER", deny_min - approve_end, "#e0a526"),
-        band_series("DENY", 100 - deny_min, "#c0392b"),
+        band_series("DENY", score_max - deny_min, "#c0392b"),
     ]
     return {
         "legend": {"top": 0},
         "grid": {"left": 16, "right": 24, "top": 36, "bottom": 28},
-        "xAxis": {"type": "value", "min": 0, "max": 100},
+        # A stacked bar starts at 0, so the axis minimum hides any part of the
+        # approve band below the policy's lowest score.
+        "xAxis": {"type": "value", "min": score_min, "max": score_max},
         "yAxis": {"type": "category", "data": ["score"], "show": False},
         "series": series,
     }

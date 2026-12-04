@@ -64,9 +64,15 @@ def show_case_detail(settings: Settings, components: Components) -> None:
     with tabs[0]:
         show_decision_tab(final_state)
     with tabs[1]:
+        score = components.policy.score
         bands = components.policy.bands
         show_risk_tab(
-            final_state, bands.approve_max, bands.deny_min, bands.borderline_margin
+            final_state,
+            score.min,
+            score.max,
+            bands.approve_max,
+            bands.deny_min,
+            bands.borderline_margin,
         )
     with tabs[2]:
         show_evidence_tab(final_state)
