@@ -12,6 +12,7 @@ from pathlib import Path
 
 from src.config import Settings
 from src.evidence.dataset import load_catalogue, load_scenario_application
+from src.schemas.batch import BatchCaseResult
 from src.schemas.case import SystemDecision
 from src.service.build import Components, build_llm, choose_fault_plan
 from src.service.case_service import SpendingCapError, submit_case
@@ -51,8 +52,8 @@ def run_batch(
     clock: Callable[[], datetime],
     concurrency: int,
     fault_flag: str | None,
-) -> list[str]:
-    """Run each scenario as a case; return one line per case, in the same order.
+) -> list[BatchCaseResult]:
+    """Run each scenario as a case; return one result per case, in the same order.
 
     `concurrency` cases run at once, each on its own thread; a low number keeps
     a live batch inside the Foundry rate limits (R5). A case that stops does not
@@ -73,10 +74,10 @@ def run_batch(
                 )
             )
     # Read in the order submitted, whichever case finished first.
-    lines = []
+    results = []
     for future in futures:
-        lines.append(future.result())
-    return lines
+        results.append(future.result())
+    return results
 
 
 def run_batch_case(
@@ -85,7 +86,7 @@ def run_batch_case(
     settings: Settings,
     clock: Callable[[], datetime],
     fault_flag: str | None,
-) -> str:
+) -> BatchCaseResult:
     """Run one scenario as a case and describe how it ended in one line.
 
     An agent that fails for good escalates the case, which then ends REFER like
@@ -102,16 +103,20 @@ def run_batch_case(
         llm = build_llm(settings, scenario_id, fault_plan)
         record = submit_case(application, scenario_id, llm, components, settings, clock)
     except (SpendingCapError, ValueError, OSError) as error:
-        return f"{scenario_id} stopped: {error}"
+        return BatchCaseResult(line=f"{scenario_id} stopped: {error}", decided=False)
     except Exception as error:
         # Anything else (a bug, a locked database) must not stop the other cases
         # or lose their lines, so it is reported here too, by its kind.
-        return f"{scenario_id} stopped (unexpected {type(error).__name__}): {error}"
+        kind = type(error).__name__
+        line = f"{scenario_id} stopped (unexpected {kind}): {error}"
+        return BatchCaseResult(line=line, decided=False)
     if record.final_state is None or record.decided_at is None:
-        return f"{scenario_id} {record.case_id} has no decision"
+        line = f"{scenario_id} {record.case_id} has no decision"
+        return BatchCaseResult(line=line, decided=False)
     decision = SystemDecision.model_validate(record.final_state["system_decision"])
     seconds = (record.decided_at - record.submitted_at).total_seconds()
-    return (
+    line = (
         f"{scenario_id} {record.case_id} {decision.outcome} "
         f"({', '.join(decision.reason_codes)}) in {seconds:.1f} s"
     )
+    return BatchCaseResult(line=line, decided=True)

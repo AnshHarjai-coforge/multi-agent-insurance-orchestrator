@@ -10,6 +10,7 @@ at once all pass that check before any records its cost, so a batch can end up t
 Each scenario uses its own fault plan (SCN-07, SCN-08); --fault AGENT:TIMEOUTS
 applies one plan to every case instead, and --fault none turns faults off.
 Then: uv run python scripts/cost_report.py --latest <number of cases>
+Exits with code 1 if any case stopped before a decision (CI's smoke run uses this).
 """
 
 import argparse
@@ -48,7 +49,7 @@ def parse_args(default_llm: str, default_concurrency: int) -> argparse.Namespace
 
 
 def main() -> None:
-    """Run the batch and print one line per case and the total time."""
+    """Run the batch, print one line per case and the total time, and fail on a stop."""
     try:
         settings = load_settings()
     except ValueError as error:
@@ -73,11 +74,19 @@ def main() -> None:
         fail(f"problem: {error}")
     print(f"running {len(ids)} cases, {args.concurrency} at a time, llm={args.llm}")
     started = time.monotonic()
-    lines = run_batch(ids, components, settings, utc_now, args.concurrency, args.fault)
+    results = run_batch(
+        ids, components, settings, utc_now, args.concurrency, args.fault
+    )
     elapsed = time.monotonic() - started
-    for line in lines:
-        print(line)
+    undecided = 0
+    for result in results:
+        print(result.line)
+        if not result.decided:
+            undecided = undecided + 1
     print(f"{len(ids)} cases in {elapsed:.1f} s")
+    if undecided > 0:
+        # A failing exit code lets the CI smoke run fail on a stopped case.
+        fail(f"{undecided} of {len(ids)} cases did not reach a decision")
 
 
 if __name__ == "__main__":
