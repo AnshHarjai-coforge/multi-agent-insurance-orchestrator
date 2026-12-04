@@ -137,6 +137,19 @@ class TraceRecorder:
             failure_payload(self.settings, deployment, error, call),
         )
 
+    def agent_skipped(self, agent: AgentName) -> None:
+        """Record that an agent never ran, because the case escalated before it."""
+        self.record(EventType.AGENT_SKIPPED, agent, None, {})
+
+    def case_escalated(self, escalation: dict[str, JsonValue]) -> None:
+        """Record that the case went to a human, with the escalation slot."""
+        self.record(EventType.CASE_ESCALATED, None, None, {"escalation": escalation})
+
+    def case_decided(self, system_decision: dict[str, JsonValue]) -> None:
+        """Record the case's final decision, with the system_decision slot."""
+        payload: dict[str, JsonValue] = {"system_decision": system_decision}
+        self.record(EventType.CASE_DECIDED, None, None, payload)
+
 
 def failure_payload(
     settings: Settings,

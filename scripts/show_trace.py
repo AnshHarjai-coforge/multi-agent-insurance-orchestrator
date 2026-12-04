@@ -2,8 +2,8 @@
 
 Usage: uv run python scripts/show_trace.py C-20261203-1A2B3C4D [--json]
 The table shows each attempt's status, start, duration, model, tokens, cost and
-error; --json prints every event in full, with what each agent received and
-produced.
+error, and a skipped agent as "skipped"; the decision is printed under it.
+--json prints every event in full, with what each agent received and produced.
 """
 
 import argparse
@@ -16,7 +16,7 @@ from rich.table import Table
 
 from src.config import load_settings
 from src.rules.policy import PolicyError
-from src.schemas.case import CaseRecord
+from src.schemas.case import CaseRecord, SystemDecision
 from src.schemas.trace import CaseEvent, TraceRow
 from src.service.build import build_components
 from src.service.case_service import get_case, get_case_events, trace_rows
@@ -67,7 +67,7 @@ def attempt_table(rows: list[TraceRow]) -> Table:
     for row in rows:
         table.add_row(
             row.agent,
-            str(row.attempt),
+            cell(row.attempt),
             row.status,
             row.started_at.strftime("%H:%M:%S.%f")[:-3],
             seconds(row.duration_ms),
@@ -89,16 +89,29 @@ def print_events(events: list[CaseEvent]) -> None:
 
 
 def print_header(record: CaseRecord) -> None:
-    """Print which case this is, and whether its run finished."""
-    finished = "finished"
-    if record.final_state is None:
-        finished = "unfinished (still running, or it crashed)"
+    """Print which case this is, and whether it is still running or decided."""
+    status = f"{record.status}"
+    if record.decided_at is None:
+        status = f"{status} (still running, or it crashed)"
+    else:
+        status = f"{status} at {record.decided_at:%Y-%m-%d %H:%M:%S} UTC"
     print(
         f"case {record.case_id}: application {record.application_id}, "
-        f"scenario {record.scenario_id}, llm={record.llm_mode}, {finished}"
+        f"scenario {record.scenario_id}, llm={record.llm_mode}, {status}"
     )
     if record.langsmith_run_id is not None:
         print(f"LangSmith root run: {record.langsmith_run_id}")
+
+
+def print_decision(record: CaseRecord) -> None:
+    """Print the case's decision and why, once it has one."""
+    if record.final_state is None:
+        return
+    decision = SystemDecision.model_validate(record.final_state["system_decision"])
+    print(
+        f"decision: {decision.outcome} ({', '.join(decision.reason_codes)}), "
+        f"policy {decision.policy_version}"
+    )
 
 
 def main() -> None:
@@ -119,6 +132,7 @@ def main() -> None:
         return
     print_header(record)
     Console().print(attempt_table(trace_rows(events)))
+    print_decision(record)
 
 
 if __name__ == "__main__":

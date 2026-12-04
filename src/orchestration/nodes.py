@@ -1,26 +1,43 @@
-"""The graph's agent nodes: thin adapters between the case state and each agent (K).
+"""The graph's nodes (PRD K): one adapter per agent, then escalate and record_decision.
 
-Each node reads its inputs from the state and re-validates them, calls its agent,
-records the attempt, and returns only its own slot (ADR-0001).
+Each agent node reads its inputs from the state and re-validates them, calls its
+agent, records the attempt, and returns only its own slot (ADR-0001). escalate
+and record_decision are plain Python with no LLM call.
 """
 
 from collections.abc import Callable
 from typing import Any
 
-from langgraph.graph import END
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from src.agents.enrichment import enrichment_agent
 from src.agents.intake import intake_agent
+from src.agents.recommendation import recommendation_agent
+from src.agents.risk_scoring import risk_scoring_agent
 from src.config import deployment_for
 from src.llm.client import LLMClient, LLMResult
 from src.llm.errors import NonRetryableError
 from src.llm.recording import RecordingLLMClient
 from src.orchestration.context import RunContext
 from src.orchestration.state import CaseState
+from src.schemas.case import Escalation, SystemDecision
 from src.schemas.common import AgentName
+from src.schemas.enrichment import EnrichmentResult
 from src.schemas.intake import IntakeResult, Processability
+from src.schemas.recommendation import Outcome, ReasonCode, Recommendation
+from src.schemas.risk import RiskAssessment
+
+# The names of the two nodes that are not agents.
+ESCALATE = "escalate"
+RECORD_DECISION = "record_decision"
+
+# The agents that never run when Intake finds the application unusable.
+AGENTS_AFTER_INTAKE = [
+    AgentName.ENRICHMENT,
+    AgentName.RISK_SCORING,
+    AgentName.RECOMMENDATION,
+]
 
 
 def run_attempt(
@@ -157,12 +174,132 @@ def enrichment_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState
     return {"enrichment": slot}
 
 
-def route_after_intake(state: CaseState) -> str:
-    """Send a processable case on to Enrichment, and end an unprocessable one.
+def risk_scoring_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
+    """Run Risk scoring on the application, Intake's and Enrichment's results."""
+    context = runtime.context
+    settings = context.settings
+    deployment = deployment_for(settings, settings.model_risk_scoring)
+    application_raw = state["application_raw"]
+    intake_slot = state["intake"]
+    enrichment_slot = state["enrichment"]
 
-    Phase 6 sends the unprocessable case to the escalate node instead of the end.
+    def call_agent(llm: LLMClient) -> BaseModel:
+        """Re-validate the two earlier results, then call Risk scoring with them."""
+        intake = IntakeResult.model_validate(intake_slot)
+        enrichment = EnrichmentResult.model_validate(enrichment_slot)
+        return risk_scoring_agent(
+            application_raw,
+            intake,
+            enrichment,
+            context.sources,
+            context.policy,
+            llm,
+            deployment,
+            settings.effort_risk_scoring,
+        )
+
+    received: dict[str, JsonValue] = {
+        "application_raw": application_raw,
+        "intake": intake_slot,
+        "enrichment": enrichment_slot,
+    }
+    slot = run_attempt(
+        AgentName.RISK_SCORING, runtime, deployment, received, call_agent
+    )
+    return {"risk_scoring": slot}
+
+
+def recommendation_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
+    """Run Recommendation on the application and the three earlier results."""
+    context = runtime.context
+    settings = context.settings
+    deployment = deployment_for(settings, settings.model_recommendation)
+    application_raw = state["application_raw"]
+    intake_slot = state["intake"]
+    enrichment_slot = state["enrichment"]
+    risk_slot = state["risk_scoring"]
+
+    def call_agent(llm: LLMClient) -> BaseModel:
+        """Re-validate the three earlier results, then call Recommendation."""
+        intake = IntakeResult.model_validate(intake_slot)
+        enrichment = EnrichmentResult.model_validate(enrichment_slot)
+        risk = RiskAssessment.model_validate(risk_slot)
+        return recommendation_agent(
+            application_raw,
+            intake,
+            enrichment,
+            risk,
+            context.sources,
+            context.policy,
+            llm,
+            deployment,
+            settings.effort_recommendation,
+        )
+
+    received: dict[str, JsonValue] = {
+        "application_raw": application_raw,
+        "intake": intake_slot,
+        "enrichment": enrichment_slot,
+        "risk_scoring": risk_slot,
+    }
+    slot = run_attempt(
+        AgentName.RECOMMENDATION, runtime, deployment, received, call_agent
+    )
+    return {"recommendation": slot}
+
+
+def escalate_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
+    """Send an unusable application to a human: record the skipped agents and why.
+
+    In Phase 6 only Intake NONE leads here, so the three later agents never ran
+    and the reason is INVALID_APPLICATION. Phase 8's error handler also routes
+    here after an agent fails.
+    """
+    recorder = runtime.context.recorder
+    for agent in AGENTS_AFTER_INTAKE:
+        recorder.agent_skipped(agent)
+    escalation = Escalation(reason_code=ReasonCode.INVALID_APPLICATION)
+    slot: dict[str, JsonValue] = escalation.model_dump(mode="json")
+    recorder.case_escalated(slot)
+    return {"escalation": slot}
+
+
+def record_decision_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
+    """Write the case's decision: the recommendation's, or REFER on escalation."""
+    context = runtime.context
+    decision = decide(state, context.policy.meta.policy_version)
+    slot: dict[str, JsonValue] = decision.model_dump(mode="json")
+    context.recorder.case_decided(slot)
+    return {"system_decision": slot}
+
+
+def decide(state: CaseState, policy_version: str) -> SystemDecision:
+    """Return the recommendation's outcome and reasons, or REFER with the escalation's.
+
+    Exactly one of the two slots is filled: the graph reaches record_decision
+    either from Recommendation or from escalate.
+    """
+    if state["recommendation"]:
+        recommendation = Recommendation.model_validate(state["recommendation"])
+        return SystemDecision(
+            outcome=recommendation.outcome,
+            reason_codes=recommendation.reason_codes,
+            policy_version=policy_version,
+        )
+    escalation = Escalation.model_validate(state["escalation"])
+    return SystemDecision(
+        outcome=Outcome.REFER,
+        reason_codes=[escalation.reason_code],
+        policy_version=policy_version,
+    )
+
+
+def route_after_intake(state: CaseState) -> str:
+    """Send a processable case on to Enrichment, and an unusable one to escalate.
+
+    Enrichment cannot run without a cleaned application, which NONE does not have.
     """
     intake = IntakeResult.model_validate(state["intake"])
     if intake.processability == Processability.NONE:
-        return END
+        return ESCALATE
     return AgentName.ENRICHMENT

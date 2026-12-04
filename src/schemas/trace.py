@@ -9,12 +9,16 @@ from src.schemas.common import AgentName
 
 
 class EventType(StrEnum):
-    """The kinds of event Phase 5 records. Phase 6 and 8 add the other three."""
+    """The seven kinds of event in a case's timeline (PRD J.2)."""
 
     CASE_SUBMITTED = "case.submitted"
     ATTEMPT_STARTED = "agent.attempt_started"
     ATTEMPT_SUCCEEDED = "agent.attempt_succeeded"
     ATTEMPT_FAILED = "agent.attempt_failed"
+    # An agent that never ran because the case escalated before it.
+    AGENT_SKIPPED = "agent.skipped"
+    CASE_ESCALATED = "case.escalated"
+    CASE_DECIDED = "case.decided"
 
 
 class CaseEvent(BaseModel):
@@ -27,8 +31,9 @@ class CaseEvent(BaseModel):
     # 1, 2, 3 ... in the order the events happened within the case.
     seq: int
     type: EventType
-    # None for case events; set for agent attempt events.
+    # None for case events; set for agent events.
     agent: AgentName | None
+    # Set only for attempt events; a skipped agent made no attempt.
     attempt: int | None
     ts: datetime
     # What the event carries, for example what an agent received or produced, and
@@ -37,12 +42,18 @@ class CaseEvent(BaseModel):
 
 
 class TraceRow(BaseModel):
-    """One agent attempt as the trace table shows it: a start and its finish joined."""
+    """One agent attempt as the trace table shows it: a start and its finish joined.
+
+    A skipped agent gets a row too, with no attempt, so the table names all four.
+    """
 
     agent: AgentName
-    attempt: int
-    # "succeeded", "failed", or "unfinished" when the run stopped mid-attempt.
+    # None for a skipped agent, which made no attempt.
+    attempt: int | None
+    # "succeeded", "failed", "unfinished" when the run stopped mid-attempt, or
+    # "skipped" when the case escalated before the agent.
     status: str
+    # For a skipped agent, when the skip was recorded.
     started_at: datetime
     # None while unfinished.
     duration_ms: int | None

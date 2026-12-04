@@ -1,0 +1,244 @@
+"""All 13 scenarios through the service and the compiled graph, on offline answers.
+
+Each test submits one scenario with the fake LLM and checks one thing against the
+hand-worked expectation in scenarios.json, or against the trace.
+"""
+
+import pytest
+
+from src.schemas.case import CaseRecord
+from src.schemas.common import AgentName
+from src.schemas.evidence import EvidenceStatus
+from src.schemas.recommendation import Outcome
+from src.schemas.scenario import Scenario
+from src.schemas.trace import CaseEvent, EventType
+from src.service.case_service import get_case_events, submit_case, trace_rows
+from tests.helpers import (
+    FIXED_TIME,
+    FixedClock,
+    load_scenario_raw,
+    load_scenarios,
+    make_components,
+    make_settings,
+    offline_llm,
+)
+
+# SCN-08 needs Phase 8: its fault plan makes risk scoring time out on every
+# attempt, so the case escalates. Without fault plans and retries it runs like
+# SCN-07 and is approved.
+PHASE_8 = pytest.mark.xfail(
+    strict=True, reason="Phase 8: fault plans, retries and the error handler"
+)
+ALL_AGENTS = [
+    AgentName.INTAKE,
+    AgentName.ENRICHMENT,
+    AgentName.RISK_SCORING,
+    AgentName.RECOMMENDATION,
+]
+
+
+def _scenario_params(pending_phase_8):
+    """Return every scenario as a test case; SCN-08 is marked xfail if pending."""
+    params = []
+    for scenario in load_scenarios():
+        if pending_phase_8 and scenario.scenario_id == "SCN-08":
+            params.append(pytest.param(scenario, marks=PHASE_8))
+        else:
+            params.append(pytest.param(scenario))
+    return params
+
+
+def _approve_or_deny_scenarios():
+    """Return the scenarios expected to end APPROVE or DENY."""
+    params = []
+    for scenario in load_scenarios():
+        if scenario.expected.outcome != Outcome.REFER:
+            params.append(pytest.param(scenario))
+    return params
+
+
+def _scenario_id(scenario: Scenario) -> str:
+    """Name a test case after its scenario."""
+    return scenario.scenario_id
+
+
+def _submit(tmp_path, scenario):
+    """Submit a scenario on its offline answers; return the case and its events."""
+    components = make_components(tmp_path)
+    scenario_id = scenario.scenario_id
+    record = submit_case(
+        load_scenario_raw(scenario_id),
+        scenario_id,
+        offline_llm(scenario_id),
+        components,
+        make_settings(),
+        FixedClock([FIXED_TIME] * 50),
+    )
+    return record, get_case_events(components.store, record.case_id)
+
+
+def _slot(record: CaseRecord, name: str) -> dict:
+    """Return one slot of the case's final state ({} when no step filled it)."""
+    if record.final_state is None:
+        raise AssertionError("the case has no final state")
+    return record.final_state[name]
+
+
+def _score(record: CaseRecord) -> int | None:
+    """Return the risk score, or None when risk scoring never ran."""
+    risk = _slot(record, "risk_scoring")
+    if not risk:
+        return None
+    return risk["score"]
+
+
+def _gates_fired(record: CaseRecord) -> list[str]:
+    """Return the IDs of the gates that fired; none when there is no recommendation."""
+    gates = []
+    recommendation = _slot(record, "recommendation")
+    if not recommendation:
+        return gates
+    for gate in recommendation["gates_fired"]:
+        gates.append(gate["gate_id"])
+    return gates
+
+
+def _agents_accounted_for(events: list[CaseEvent]) -> list[AgentName]:
+    """Return the agents that either succeeded or were skipped, in trace order."""
+    agents = []
+    for event in events:
+        finished = event.type == EventType.ATTEMPT_SUCCEEDED
+        if finished or event.type == EventType.AGENT_SKIPPED:
+            if event.agent is not None:
+                agents.append(event.agent)
+    return agents
+
+
+def _attempts_missing_a_part(events: list[CaseEvent]) -> list[str]:
+    """Return one line per attempt event without what it received or produced."""
+    missing = []
+    for event in events:
+        if event.type == EventType.ATTEMPT_STARTED and "received" not in event.payload:
+            missing.append(f"{event.agent} start has no received")
+        if (
+            event.type == EventType.ATTEMPT_SUCCEEDED
+            and "produced" not in event.payload
+        ):
+            missing.append(f"{event.agent} success has no produced")
+    return missing
+
+
+def _row_statuses(events: list[CaseEvent]) -> list[str]:
+    """Return the status of each row of the trace table."""
+    statuses = []
+    for row in trace_rows(events):
+        statuses.append(row.status)
+    return statuses
+
+
+def _llm_calls_with_tokens(events: list[CaseEvent]) -> int:
+    """Count the successful attempts that recorded their LLM call's tokens."""
+    count = 0
+    for event in events:
+        if event.type == EventType.ATTEMPT_SUCCEEDED:
+            if "input_tokens" in event.payload and "output_tokens" in event.payload:
+                count = count + 1
+    return count
+
+
+def _expected_llm_calls(scenario: Scenario) -> int:
+    """Every agent calls the model once, except on an unusable application (none)."""
+    if scenario.expected.processability == "NONE":
+        return 0
+    return 4
+
+
+# ---------- the decision ----------
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(True), ids=_scenario_id)
+def test_scenario_reaches_its_expected_outcome(tmp_path, scenario):
+    record, _ = _submit(tmp_path, scenario)
+
+    assert record.outcome == scenario.expected.outcome
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(True), ids=_scenario_id)
+def test_scenario_decision_gives_the_expected_reason_codes(tmp_path, scenario):
+    record, _ = _submit(tmp_path, scenario)
+
+    assert _slot(record, "system_decision")["reason_codes"] == (
+        scenario.expected.reason_codes
+    )
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+def test_scenario_intake_finds_the_expected_processability(tmp_path, scenario):
+    record, _ = _submit(tmp_path, scenario)
+
+    assert _slot(record, "intake")["processability"] == (
+        scenario.expected.processability
+    )
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(True), ids=_scenario_id)
+def test_scenario_risk_score_matches_the_hand_worked_score(tmp_path, scenario):
+    record, _ = _submit(tmp_path, scenario)
+
+    assert _score(record) == scenario.expected.score
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+def test_scenario_fires_the_expected_gates(tmp_path, scenario):
+    record, _ = _submit(tmp_path, scenario)
+
+    assert _gates_fired(record) == scenario.expected.gates
+
+
+@pytest.mark.parametrize("scenario", _approve_or_deny_scenarios(), ids=_scenario_id)
+def test_scenario_approve_or_deny_cites_only_verified_evidence(tmp_path, scenario):
+    record, _ = _submit(tmp_path, scenario)
+
+    assert _slot(record, "recommendation")["cited_evidence_status"] == (
+        EvidenceStatus.VERIFIED
+    )
+
+
+# ---------- the trace ----------
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+def test_scenario_trace_shows_every_agent_as_run_or_skipped(tmp_path, scenario):
+    _, events = _submit(tmp_path, scenario)
+
+    assert _agents_accounted_for(events) == ALL_AGENTS
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+def test_scenario_trace_ends_with_the_decision(tmp_path, scenario):
+    _, events = _submit(tmp_path, scenario)
+
+    assert events[-1].type == EventType.CASE_DECIDED
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+def test_scenario_every_attempt_records_what_it_received_and_produced(
+    tmp_path, scenario
+):
+    _, events = _submit(tmp_path, scenario)
+
+    assert _attempts_missing_a_part(events) == []
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+def test_scenario_every_attempt_finished_or_was_skipped(tmp_path, scenario):
+    _, events = _submit(tmp_path, scenario)
+
+    assert set(_row_statuses(events)) <= {"succeeded", "skipped"}
+
+
+@pytest.mark.parametrize("scenario", _scenario_params(False), ids=_scenario_id)
+def test_scenario_every_llm_call_records_its_tokens(tmp_path, scenario):
+    _, events = _submit(tmp_path, scenario)
+
+    assert _llm_calls_with_tokens(events) == _expected_llm_calls(scenario)

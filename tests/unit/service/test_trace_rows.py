@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from src.schemas.common import AgentName
-from src.schemas.trace import CaseEvent, EventType
+from src.schemas.trace import CaseEvent, EventType, TraceRow
 from src.service.case_service import trace_rows
 from tests.helpers import FIXED_TIME
 
@@ -18,6 +18,17 @@ TIMEOUT = {
     "output_tokens": None,
     "cost_usd": None,
 }
+
+# Recommendation never ran, because the case escalated before it.
+SKIPPED = CaseEvent(
+    case_id="C-1",
+    seq=1,
+    type=EventType.AGENT_SKIPPED,
+    agent=AgentName.RECOMMENDATION,
+    attempt=None,
+    ts=FIXED_TIME,
+    payload={},
+)
 
 
 def _event(seq, event_type, seconds=0, payload=None, agent=AgentName.INTAKE):
@@ -118,6 +129,25 @@ def test_trace_rows_leave_out_case_events():
     rows = trace_rows([submitted])
 
     assert rows == []
+
+
+def test_trace_rows_give_a_skipped_agent_one_skipped_row_with_no_attempt():
+    rows = trace_rows([SKIPPED])
+
+    assert rows == [
+        TraceRow(
+            agent=AgentName.RECOMMENDATION,
+            attempt=None,
+            status="skipped",
+            started_at=FIXED_TIME,
+            duration_ms=None,
+            deployment=None,
+            input_tokens=None,
+            output_tokens=None,
+            cost_usd=None,
+            error_type=None,
+        )
+    ]
 
 
 def test_trace_rows_keep_the_order_agents_ran_in():

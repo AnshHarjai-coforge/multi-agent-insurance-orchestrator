@@ -1,4 +1,4 @@
-"""Intake hands its result to Enrichment through the graph (lab steps 3 and 4)."""
+"""Each agent hands its result to the next through the graph (lab steps 3 and 4)."""
 
 import traceback
 
@@ -15,6 +15,8 @@ from src.orchestration.nodes import enrichment_node
 from src.orchestration.state import CaseState
 from src.schemas.common import AgentName
 from src.schemas.intake import IntakeResult
+from src.schemas.recommendation import Recommendation
+from src.schemas.risk import RiskAssessment
 from src.schemas.trace import EventType
 from tests.helpers import (
     SYNTHETIC_DIR,
@@ -26,7 +28,7 @@ from tests.helpers import (
 
 
 def _run(context, scenario_id="SCN-01"):
-    """Run the two-agent graph on a scenario's application; return the last state."""
+    """Run the graph on a scenario's application; return the last state."""
     return build_graph().invoke(
         {"application_raw": load_scenario_raw(scenario_id)}, context=context
     )
@@ -54,10 +56,11 @@ def _types_and_agents(tmp_path):
 
 
 def _attempt_numbers(tmp_path):
-    """Return the attempt number of every recorded event, in order."""
+    """Return the attempt number of every attempt event, in order."""
     attempts = []
     for event in _events(tmp_path):
-        attempts.append(event.attempt)
+        if event.attempt is not None:
+            attempts.append(event.attempt)
     return attempts
 
 
@@ -124,7 +127,7 @@ def _enrichment_only_graph():
 # ---------- the hand-off ----------
 
 
-def test_two_agent_graph_fills_the_enrichment_slot(tmp_path):
+def test_graph_fills_the_enrichment_slot(tmp_path):
     context = make_run_context(tmp_path)
 
     final = _run(context)
@@ -132,7 +135,7 @@ def test_two_agent_graph_fills_the_enrichment_slot(tmp_path):
     assert final["enrichment"] != {}
 
 
-def test_two_agent_graph_intake_slot_matches_a_standalone_intake_run(tmp_path):
+def test_graph_intake_slot_matches_a_standalone_intake_run(tmp_path):
     context = make_run_context(tmp_path)
 
     final = _run(context)
@@ -140,7 +143,7 @@ def test_two_agent_graph_intake_slot_matches_a_standalone_intake_run(tmp_path):
     assert final["intake"] == _standalone_intake(context).model_dump(mode="json")
 
 
-def test_two_agent_graph_enrichment_slot_matches_a_standalone_run(tmp_path):
+def test_graph_enrichment_slot_matches_a_standalone_run(tmp_path):
     context = make_run_context(tmp_path)
     intake = _standalone_intake(context)
     expected = enrichment_agent(
@@ -158,7 +161,7 @@ def test_two_agent_graph_enrichment_slot_matches_a_standalone_run(tmp_path):
     assert final["enrichment"] == expected.model_dump(mode="json")
 
 
-def test_two_agent_graph_enrichment_receives_what_intake_produced(tmp_path):
+def test_graph_enrichment_receives_what_intake_produced(tmp_path):
     context = make_run_context(tmp_path)
 
     _run(context)
@@ -170,7 +173,53 @@ def test_two_agent_graph_enrichment_receives_what_intake_produced(tmp_path):
     )
 
 
-def test_two_agent_graph_intake_slot_is_a_valid_intake_result(tmp_path):
+def test_graph_risk_scoring_receives_what_enrichment_produced(tmp_path):
+    context = make_run_context(tmp_path)
+
+    _run(context)
+
+    produced = _event(tmp_path, EventType.ATTEMPT_SUCCEEDED, AgentName.ENRICHMENT)
+    received = _event(tmp_path, EventType.ATTEMPT_STARTED, AgentName.RISK_SCORING)
+    assert (
+        received.payload["received"]["enrichment"]
+        == produced.payload["produced"]["enrichment"]
+    )
+
+
+def test_graph_recommendation_receives_what_risk_scoring_produced(tmp_path):
+    context = make_run_context(tmp_path)
+
+    _run(context)
+
+    produced = _event(tmp_path, EventType.ATTEMPT_SUCCEEDED, AgentName.RISK_SCORING)
+    received = _event(tmp_path, EventType.ATTEMPT_STARTED, AgentName.RECOMMENDATION)
+    assert (
+        received.payload["received"]["risk_scoring"]
+        == produced.payload["produced"]["risk_scoring"]
+    )
+
+
+def test_graph_risk_scoring_slot_is_a_valid_risk_assessment(tmp_path):
+    context = make_run_context(tmp_path)
+
+    final = _run(context)
+
+    assert isinstance(
+        RiskAssessment.model_validate(final["risk_scoring"]), RiskAssessment
+    )
+
+
+def test_graph_recommendation_slot_is_a_valid_recommendation(tmp_path):
+    context = make_run_context(tmp_path)
+
+    final = _run(context)
+
+    assert isinstance(
+        Recommendation.model_validate(final["recommendation"]), Recommendation
+    )
+
+
+def test_graph_intake_slot_is_a_valid_intake_result(tmp_path):
     context = make_run_context(tmp_path)
 
     final = _run(context)
@@ -216,7 +265,7 @@ def test_failed_attempt_after_a_billed_call_records_its_tokens(tmp_path):
     assert failed.payload["input_tokens"] == 1_000
 
 
-def test_two_agent_graph_unprocessable_application_leaves_enrichment_empty(
+def test_graph_unprocessable_application_leaves_enrichment_empty(
     tmp_path,
 ):
     context = make_run_context(tmp_path, "SCN-09")
@@ -230,7 +279,7 @@ def test_two_agent_graph_unprocessable_application_leaves_enrichment_empty(
 # ---------- the trace ----------
 
 
-def test_two_agent_graph_records_a_start_and_success_for_each_agent(tmp_path):
+def test_graph_records_a_start_and_success_for_each_agent(tmp_path):
     context = make_run_context(tmp_path)
 
     _run(context)
@@ -240,26 +289,31 @@ def test_two_agent_graph_records_a_start_and_success_for_each_agent(tmp_path):
         [EventType.ATTEMPT_SUCCEEDED, AgentName.INTAKE],
         [EventType.ATTEMPT_STARTED, AgentName.ENRICHMENT],
         [EventType.ATTEMPT_SUCCEEDED, AgentName.ENRICHMENT],
+        [EventType.ATTEMPT_STARTED, AgentName.RISK_SCORING],
+        [EventType.ATTEMPT_SUCCEEDED, AgentName.RISK_SCORING],
+        [EventType.ATTEMPT_STARTED, AgentName.RECOMMENDATION],
+        [EventType.ATTEMPT_SUCCEEDED, AgentName.RECOMMENDATION],
+        [EventType.CASE_DECIDED, None],
     ]
 
 
-def test_two_agent_graph_records_langgraphs_attempt_number(tmp_path):
+def test_graph_records_langgraphs_attempt_number(tmp_path):
     context = make_run_context(tmp_path)
 
     _run(context)
 
-    assert _attempt_numbers(tmp_path) == [1, 1, 1, 1]
+    assert _attempt_numbers(tmp_path) == [1, 1, 1, 1, 1, 1, 1, 1]
 
 
-def test_two_agent_graph_records_tokens_for_each_agents_llm_call(tmp_path):
+def test_graph_records_tokens_for_each_agents_llm_call(tmp_path):
     context = make_run_context(tmp_path)
 
     _run(context)
 
-    assert _successes_with_tokens(tmp_path) == [True, True]
+    assert _successes_with_tokens(tmp_path) == [True, True, True, True]
 
 
-def test_two_agent_graph_records_the_primary_deployment_of_each_agent(tmp_path):
+def test_graph_records_the_primary_deployment_of_each_agent(tmp_path):
     context = make_run_context(tmp_path)
 
     _run(context)
@@ -268,7 +322,16 @@ def test_two_agent_graph_records_the_primary_deployment_of_each_agent(tmp_path):
     assert produced.payload["deployment"] == "claude-sonnet-5"
 
 
-def test_two_agent_graph_records_a_failed_attempt_before_raising(tmp_path):
+def test_graph_records_opus_as_the_recommendation_deployment(tmp_path):
+    context = make_run_context(tmp_path)
+
+    _run(context)
+
+    produced = _event(tmp_path, EventType.ATTEMPT_SUCCEEDED, AgentName.RECOMMENDATION)
+    assert produced.payload["deployment"] == "claude-opus-5"
+
+
+def test_graph_records_a_failed_attempt_before_raising(tmp_path):
     context = make_run_context(tmp_path, llm=_intake_answer_only())
 
     with pytest.raises(KeyError):

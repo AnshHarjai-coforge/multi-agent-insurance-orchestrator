@@ -30,7 +30,11 @@ def write_once(
 
 
 class CaseState(TypedDict, total=False):
-    """The case record: the submitted application and each agent's result.
+    """The case record: the application, each agent's result, and how it ended.
+
+    Each agent's slot is named after the agent (AgentName). escalation is filled
+    only when the case goes to a human without a recommendation, and
+    system_decision is filled last, on every finished case.
 
     Every slot holds plain JSON data (a Pydantic model dumped with mode="json"),
     so each step re-validates what it reads. The case's identifiers are not here:
@@ -45,3 +49,7 @@ class CaseState(TypedDict, total=False):
     application_raw: Annotated[dict[str, JsonValue], write_once]
     intake: Annotated[dict[str, JsonValue], write_once]
     enrichment: Annotated[dict[str, JsonValue], write_once]
+    risk_scoring: Annotated[dict[str, JsonValue], write_once]
+    recommendation: Annotated[dict[str, JsonValue], write_once]
+    escalation: Annotated[dict[str, JsonValue], write_once]
+    system_decision: Annotated[dict[str, JsonValue], write_once]
