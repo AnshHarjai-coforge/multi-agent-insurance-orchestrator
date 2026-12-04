@@ -14,7 +14,11 @@ from langchain_core.runnables import RunnableConfig
 from pydantic import JsonValue, ValidationError
 
 from src.config import Settings
-from src.evidence.dataset import describe_validation_error
+from src.evidence.dataset import (
+    describe_validation_error,
+    load_catalogue,
+    load_scenario_application,
+)
 from src.llm.client import LLMClient
 from src.observability.recorder import TraceRecorder
 from src.orchestration.context import RunContext
@@ -219,15 +223,24 @@ def list_cases(store: CaseStore, status: CaseStatus | None) -> list[CaseRecord]:
 
 
 def list_scenarios(synthetic_data_dir: Path) -> list[Scenario]:
-    """Return every scenario in the catalogue, for the app's scenario cards."""
-    raise NotImplementedError
+    """Return every scenario in the catalogue, for the app's scenario cards.
+
+    It only passes the call on, because the UI may not import src/evidence/ (P.3).
+    """
+    return load_catalogue(synthetic_data_dir).scenarios
 
 
 def scenario_application(
     synthetic_data_dir: Path, scenario_id: str
 ) -> dict[str, JsonValue]:
-    """Return the application a scenario runs."""
-    raise NotImplementedError
+    """Return the application a scenario runs.
+
+    It only passes the call on, because the UI may not import src/evidence/ (P.3).
+
+    Raises:
+        ValueError: no scenario has this ID.
+    """
+    return load_scenario_application(synthetic_data_dir, scenario_id)
 
 
 def get_case(store: CaseStore, case_id: str) -> CaseRecord:
