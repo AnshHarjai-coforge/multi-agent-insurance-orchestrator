@@ -18,7 +18,7 @@ from src.service.cost_report import case_cost_row
 from src.service.evidence_view import as_object, model_items, rule_items
 from src.service.progress import agent_progress, escalation_line
 from src.service.report_tables import unknown_tokens_note
-from src.ui.widgets import agent_title, show_outcome_banner
+from src.ui.widgets import agent_title, show_outcome_banner, text_or_dash
 
 
 def show_bullets(title: str, lines: list[str]) -> None:
@@ -302,7 +302,7 @@ def add_fact_rows(
         table["fact"].append(item.item_id)
         table["name = value"].append(item.text)
         table["from"].append(source)
-        table["status"].append(str(item.evidence_status))
+        table["status"].append(text_or_dash(item.evidence_status))
 
 
 def show_statement(final_state: dict[str, JsonValue], intake: IntakeResult) -> None:
@@ -375,7 +375,7 @@ def show_cost_tab(case: CaseRecord, events: list[CaseEvent], max_attempts: int) 
         table["agent"].append(agent_title(agent.agent))
         table["attempts"].append(str(agent.attempts))
         table["seconds"].append(f"{agent.duration_ms / 1000:.1f}")
-        table["model"].append(str(agent.deployment))
+        table["model"].append(text_or_dash(agent.deployment))
         table["in tokens"].append(str(agent.input_tokens))
         table["out tokens"].append(str(agent.output_tokens))
         table["cost $"].append(f"{agent.cost_usd:.4f}")

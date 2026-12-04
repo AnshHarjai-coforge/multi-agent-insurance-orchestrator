@@ -30,6 +30,7 @@ from src.ui.widgets import (
     pick_pointer,
     show_record,
     show_strip,
+    text_or_dash,
 )
 
 STEPS = ["Python", "Claude", "Check"]
@@ -193,18 +194,18 @@ def attempt_table(rows: list[TraceRow]) -> dict[str, list[str]]:
     }
     for row in rows:
         table["agent"].append(str(row.agent))
-        table["attempt"].append(str(row.attempt))
+        table["attempt"].append(text_or_dash(row.attempt))
         table["status"].append(row.status)
         table["started (UTC)"].append(f"{row.started_at:%H:%M:%S.%f}"[:-3])
-        seconds = "-"
+        seconds = "—"
         if row.duration_ms is not None:
             seconds = f"{row.duration_ms / 1000:.1f}"
         table["seconds"].append(seconds)
-        table["model"].append(str(row.deployment))
-        table["in tokens"].append(str(row.input_tokens))
-        table["out tokens"].append(str(row.output_tokens))
-        table["cost $"].append(str(row.cost_usd))
-        table["error"].append(str(row.error_type))
+        table["model"].append(text_or_dash(row.deployment))
+        table["in tokens"].append(text_or_dash(row.input_tokens))
+        table["out tokens"].append(text_or_dash(row.output_tokens))
+        table["cost $"].append(text_or_dash(row.cost_usd))
+        table["error"].append(text_or_dash(row.error_type))
     return table
 
 

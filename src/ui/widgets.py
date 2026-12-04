@@ -65,6 +65,13 @@ def mode_label(llm_mode: str) -> str:
     return "live"
 
 
+def text_or_dash(value: object) -> str:
+    """Return a value as table text, or a dash when it is missing (None)."""
+    if value is None:
+        return "—"
+    return str(value)
+
+
 def as_table(lines: list[list[str]]) -> dict[str, list[str]]:
     """Return a report table (a heading line, then rows) as columns for st.dataframe."""
     columns: dict[str, list[str]] = {}

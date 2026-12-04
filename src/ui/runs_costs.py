@@ -27,7 +27,7 @@ from src.service.report_tables import (
     summary_table,
     unknown_tokens_note,
 )
-from src.ui.widgets import agent_title, as_table, mode_label
+from src.ui.widgets import agent_title, as_table, mode_label, text_or_dash
 
 
 def show_runs_costs(settings: Settings, components: Components) -> None:
@@ -94,13 +94,10 @@ def run_table(cases: list[CaseRecord]) -> dict[str, list[str]]:
     }
     for case in cases:
         table["case"].append(case.case_id)
-        table["scenario"].append(str(case.scenario_id))
+        table["scenario"].append(text_or_dash(case.scenario_id))
         table["mode"].append(mode_label(case.llm_mode))
         table["status"].append(str(case.status))
-        outcome = "—"
-        if case.outcome is not None:
-            outcome = str(case.outcome)
-        table["outcome"].append(outcome)
+        table["outcome"].append(text_or_dash(case.outcome))
         table["submitted (UTC)"].append(f"{case.submitted_at:%Y-%m-%d %H:%M:%S}")
     return table
 
