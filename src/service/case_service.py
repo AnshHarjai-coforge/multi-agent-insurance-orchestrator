@@ -223,7 +223,14 @@ def latest_live_cases(store: CaseStore, latest: int) -> list[CaseRecord]:
     Fake cases are left out, because they cost nothing and their timings mean
     nothing (M.4); so are unfinished cases, which have no decision time.
     """
-    raise NotImplementedError
+    live_cases = []
+    for case in store.list_cases(CaseStatus.DECIDED):
+        if case.llm_mode == "foundry":
+            live_cases.append(case)
+    first = len(live_cases) - latest
+    if first < 0:
+        first = 0
+    return live_cases[first:]
 
 
 def get_case_events(store: CaseStore, case_id: str) -> list[CaseEvent]:
@@ -232,7 +239,14 @@ def get_case_events(store: CaseStore, case_id: str) -> list[CaseEvent]:
 
 
 # The payload fields a finished attempt copies onto its row, when present.
-ROW_FIELDS = ["deployment", "input_tokens", "output_tokens", "cost_usd", "error_type"]
+ROW_FIELDS = [
+    "deployment",
+    "input_tokens",
+    "output_tokens",
+    "cost_usd",
+    "llm_duration_ms",
+    "error_type",
+]
 
 
 def trace_rows(events: list[CaseEvent]) -> list[TraceRow]:

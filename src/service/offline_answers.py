@@ -13,10 +13,11 @@ from pydantic import JsonValue
 
 from src.evidence.dataset import load_scenario
 from src.llm.fake import write_offline_answers
-from src.schemas.case import CaseRecord, CaseStatus, SystemDecision
+from src.schemas.case import CaseRecord, SystemDecision
 from src.schemas.common import AgentName
 from src.schemas.scenario import ScenarioExpectation
 from src.schemas.trace import CaseEvent, EventType
+from src.service.case_service import latest_live_cases
 from src.storage.case_store import CaseStore
 
 
@@ -84,21 +85,15 @@ def save_offline_answers(
 ) -> list[str]:
     """Rewrite the offline files from the latest live cases; return one line each.
 
-    Only the latest `latest` decided live cases that came from a scenario are
-    read, and each scenario's newest one is used. Fake cases are left out: their
-    answers are the offline answers already.
+    Only the latest `latest` decided live cases are read, and each scenario's
+    newest one is used; a case from a JSON file has no scenario to save. Fake
+    cases are left out: their answers are the offline answers already.
     """
-    live_cases = []
-    for case in store.list_cases(CaseStatus.DECIDED):
-        if case.llm_mode == "foundry" and case.scenario_id is not None:
-            live_cases.append(case)
-    first = len(live_cases) - latest
-    if first < 0:
-        first = 0
     # Cases come oldest first, so a later case of a scenario replaces an earlier.
     newest: dict[str, CaseRecord] = {}
-    for case in live_cases[first:]:
-        newest[str(case.scenario_id)] = case
+    for case in latest_live_cases(store, latest):
+        if case.scenario_id is not None:
+            newest[case.scenario_id] = case
     lines = []
     for scenario_id in sorted(newest):
         lines.append(
