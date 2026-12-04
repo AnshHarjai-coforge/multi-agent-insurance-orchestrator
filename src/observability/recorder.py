@@ -13,8 +13,8 @@ from pydantic import JsonValue
 
 from src.config import Settings
 from src.llm.client import LLMResult
+from src.llm.cost import call_cost_usd
 from src.llm.errors import NonRetryableError, RetryableError
-from src.observability.cost import call_cost_usd
 from src.schemas.common import AgentName
 from src.schemas.trace import CaseEvent, EventType
 

@@ -1,6 +1,6 @@
 import pytest
 
-from src.observability.cost import call_cost_usd
+from src.llm.cost import call_cost_usd
 from tests.helpers import make_settings
 
 # ---------- call_cost_usd ----------
