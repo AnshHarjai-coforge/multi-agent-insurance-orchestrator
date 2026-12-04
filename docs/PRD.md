@@ -557,7 +557,7 @@ A `[history]` section holds the lookback windows, the major and DUI violation co
 | `submit_case(payload, origin, scenario_id=None, fault_plan=None, listener=None) -> CaseRecord` | Create a case and run it synchronously; `listener` receives live events |
 | `get_case(case_id) -> CaseRecord` / `list_cases(status=None) -> list[CaseRecord]` | Read a case; `CaseRecord` is one row of the `cases` table |
 | `get_case_events(case_id, after_seq=0) -> list[CaseEvent]` | Timeline and polling-style reads |
-| `build_cost_report(case_ids)` | Cost and latency analysis: plain functions that return the report's table rows, with no report class |
+| `latest_live_cases(latest)`, then `case_cost_row`, `agent_cost_rows`, `cost_summary` (in `cost_report.py`) | Cost and latency analysis: plain functions that return the report's table rows, with no report class (Phase 7; replaces the planned `build_cost_report(case_ids)`) |
 
 ### J.2 Event payload (`case_events`)
 
@@ -854,6 +854,7 @@ multi-agent-insurance-orchestrator/
 │   ├── run_batch.py              # run many scenarios (cost/latency measurement)
 │   ├── show_trace.py             # print a case's trace as a table (or --json)
 │   ├── cost_report.py            # cost & latency tables for docs/cost-latency-analysis.md
+│   ├── save_offline_answers.py   # rebuild the offline answers from the latest live cases
 │   └── run_app.py                # start the Streamlit app (src/ui/app.py)
 │
 ├── src/                          # ALL code. Each sub-folder is a Python package with one job.
@@ -866,13 +867,14 @@ multi-agent-insurance-orchestrator/
 │   │                             #   policy · validation · normalization · facts · intake_rules · record_facts
 │   │                             #   · conflicts · enrichment_rules · scoring · decision_gates
 │   ├── evidence/                 # dataset (checks the synthetic data) · source_store · validator (with its JSON Pointer reader)
-│   ├── llm/                      # client (LLMClient interface + Foundry client) · fake · faults · recording · errors
+│   ├── llm/                      # client (LLMClient interface + Foundry client) · fake · faults · recording · errors · cost
 │   ├── agents/                   # intake · enrichment · risk_scoring · recommendation · privacy
 │   │                             #   · prompts (one system prompt variable per agent)
 │   ├── orchestration/            # state · context · nodes · failure · graph   (the ONLY LangGraph code)
-│   ├── observability/            # recorder · logging_setup · cost · redaction · langsmith_setup
+│   ├── observability/            # recorder · logging_setup · langsmith_setup
 │   ├── storage/                  # case_store (SQLite: cases + case_events)
 │   ├── service/                  # build.py (wires real components from Settings) · case_service.py (J.1)
+│   │                             #   · batch · cost_report · offline_answers (Phase 7)
 │   └── ui/                       # app.py · pages/ · components/  (Streamlit; talks only to src/service)
 │
 ├── data/
@@ -1122,6 +1124,35 @@ Size: **S** < **M** < **L** (relative complexity, not calendar time). Each phase
   - Live spend in the case store: $0.185. The deleted Phase 5 file's $0.046 is no longer counted by the cap; Azure Cost Management remains the backstop.
 - **Known limit:** `escalate` and `record_decision` do not go through `run_attempt`, so a malformed `recommendation` or `escalation` slot would raise a plain Pydantic error, not a contract error. Both slots are written one step earlier by our own nodes from validated models, so this cannot happen without a bug.
 
+**Phase 7 decisions (2026-12-04):**
+
+- **The cost of one call moved to `src/llm/cost.py`** (owner's decision). The gateway needs it to send each call's cost to LangSmith, and the gateway may not import `src/observability/`. The recorder already imported from `src/llm/`, so no import rule changed. A new `call_cost_parts_usd` returns the input and output cost apart, because LangSmith shows them apart; `call_cost_usd` adds the two.
+- **The gateway sends cost to LangSmith (R6):** `usage_metadata` now holds `input_cost`, `output_cost` and `total_cost` next to the token counts. `FoundryLLMClient` keeps the `Settings` for the prices, so `make_foundry_client` now takes `Settings` alone instead of five of its values.
+- **The four cache price fields are gone** from `Settings` and `.env.example`; they return with add-on A5.
+- **The model's answer is saved on each successful attempt** (`llm_output` in the `agent.attempt_succeeded` payload; J.2, M.2). It is the answer before Python's checks, still labelled by the privacy layer (ADR-0006).
+  - It lives in the event's JSON payload, so the `cases` and `case_events` tables did not change.
+  - Cases recorded before Phase 7 have no `llm_output`.
+- **Offline answers are recorded from live runs** (owner's decision), with `scripts/save_offline_answers.py --latest N` and `src/service/offline_answers.py`.
+  - For each scenario among the latest N decided live cases, the newest case that reached the scenario's expected outcome and reason codes, with nothing rejected by any agent, replaces `offline_llm_responses/<scenario>.json`.
+  - If no case qualifies, the file is kept and the reason is printed, so one off run cannot break the end-to-end tests.
+  - The saved answers keep their labels (owner's decision): replay works because the same inputs give the same prompt and the same labels, and the files hold no personal values. A prompt edit that moves the labels would show as a failing offline-answer test.
+  - `write_offline_answers` sits next to `load_offline_answers` in `src/llm/fake.py`, so the file format is in one place. `load_scenario` and `load_catalogue` were added to `src/evidence/dataset.py`.
+- **`scripts/run_batch.py`** (`--scenarios all | SCN-01,SCN-04`, `--repeat N`, `--concurrency`, `--llm`) calls `run_batch` in `src/service/batch.py`.
+  - The cases run on a thread pool of `BATCH_CONCURRENCY` threads (default 2), each one an ordinary `submit_case`, so the spending cap is checked before every live case.
+  - `--repeat` runs the whole list again (A, B, A, B), so repeats are spread over the batch.
+  - A case that stops does not stop the batch: its line says why, and the case stays RUNNING.
+- **`scripts/cost_report.py --latest N [--markdown]`** prints three tables from plain functions in `src/service/cost_report.py`: per case (`case_cost_row`), per agent (`agent_cost_rows`) and totals (`cost_summary`). The rows are `CaseCostRow`, `AgentCostRow` and `CostSummary` in `src/schemas/cost_report.py`.
+  - Only decided live cases are read (`latest_live_cases` in `case_service.py`).
+  - Everything comes from `trace_rows`, so the report always agrees with the trace. `TraceRow` gained `llm_duration_ms` for the LLM-versus-Python time split.
+  - Percentiles use the nearest-rank method.
+  - Retries, retry overhead and the tokens of timed-out calls are not in the report yet: nothing can retry until Phase 8, and an attempt that fails today stops its case, so no decided case has any of them.
+- **Live measurement (2026-12-04, owner-approved).** 25 live cases: all 13 scenarios once, then SCN-01, SCN-02 and SCN-04 four more times each, two at a time, with LangSmith on. No attempt failed. Results are in `docs/cost-latency-analysis.md`:
+  - Mean $0.0975 per case ($0.1016 over the 24 that called the model) and p95 $0.13. Wall-clock p95 50.3 s (mean 35.1 s). 199 cases per hour at 2 at a time. Python's own work is about 20 ms per case.
+  - Verdicts: not suitable for real-time (p95 under 10 s), suitable for near-real-time async (p95 under 3 min) and for overnight batch.
+  - Total spend of the two batches: $2.44.
+- **What the live runs showed beyond cost.** Opus chose REFER inside the allowed outcomes more often than the catalogue expects: SCN-02 in 2 of 5 runs, SCN-10 once, and SCN-08 (run without its fault plan), each time after Risk scoring marked a consideration for human review. On SCN-08 the reason was a misreading: Opus thought a 2022 speeding ticket should have been scored, though it is outside the 36-month window. 7 of the 25 runs had 8 rejected model items between them (a quote on a field that is not text, an invented `APPLICANT_STATEMENT` source, a citation with no field), each caught by the evidence check. Whether to tighten the prompts is left for the owner to decide.
+- **Offline answers after the live run:** 9 files were replaced by recorded answers (SCN-01 to SCN-07, SCN-11 and SCN-12), and SCN-09's stays `{}`. SCN-08, SCN-10 and SCN-13 keep their hand-written files, because no run qualified. The whole suite passes on the recorded answers.
+
 **Optional add-ons (only after the project is complete; each is standalone):**
 
 - **A1 Human review loop.**
@@ -1150,9 +1181,9 @@ The enhancements deliberately **not** recommended are microservice-per-agent, an
 | R1 | **This week's course material is not in the repo** (trace format, integration article, state article) | **Resolved: assume common best practice (your instruction).** **Trace:** one record per agent attempt with case ID, agent, attempt number, start and end time, duration, what it received, what it produced, input and output tokens, cost, status and error. This is the span-like shape tracing tools use. **Retry-then-escalate:** retry only temporary errors, a small fixed number of attempts with growing waits and random jitter, never retry errors that will fail the same way again, then hand the case to a human with the error and any partial results. **State:** a written decision record before any code |
 | R2 | `messages.parse` behaviour on `AnthropicFoundry` and its JSON-schema limits | **Decided in Phase 3:** `messages.create` + `output_config.format` + `model_validate_json`, so `stop_reason` is checked first (section Q, Phase 3 decisions). Verified in the live smoke test. LLM-facing models are kept simple |
 | R3 | LangGraph 1.2-only features (`error_handler`, `set_node_defaults`, `execution_info.node_attempt`) | Pin `langgraph>=1.2,<2` (latest seen: 1.2.24). Attempts are counted one way only: `node_attempt` if Phase 5 confirms it works, otherwise the recorder's own count, never both. **Resolved in Phase 5:** `node_attempt` works on 1.2.25 and is the only counter |
-| R4 | Opus 5 latency with adaptive thinking (default effort `high`) | Per-agent `effort` in settings (start: intake `low`, enrichment `low`, risk `medium`, recommendation `medium`); tuned with measurements in Phase 7. Thinking is not disabled (the SDK guidance warns of failure modes) |
+| R4 | Opus 5 latency with adaptive thinking (default effort `high`) | Per-agent `effort` in settings (start: intake `low`, enrichment `low`, risk `medium`, recommendation `medium`); tuned with measurements in Phase 7. Thinking is not disabled (the SDK guidance warns of failure modes). **Measured in Phase 7:** Risk scoring has the longest tail (p50 8.5 s, p95 19.9 s) and Recommendation the most time (mean 16.6 s); no effort change was measured, so the settings stay as they are |
 | R5 | Foundry quota (TPM/RPM) gives 429s in batch | Retry policy + `batch --concurrency` default 2; rate-limit headers are absent on Foundry, so monitor in Azure |
-| R6 | LangSmith may not price `claude-opus-5` or custom deployment names | We push explicit `input_cost` and `output_cost` from our pricing table |
+| R6 | LangSmith may not price `claude-opus-5` or custom deployment names | We push explicit `input_cost` and `output_cost` from our pricing table. **Done in Phase 7:** each traced model call carries `input_cost`, `output_cost` and `total_cost` in `usage_metadata` |
 | R7 | Timed-out attempts' token usage is unknowable | Reported as "unknown, not included" in the analysis |
 | R8 | Refusals: the SDK suggests a client-side fallback middleware for Opus 5 | Deliberately escalate instead (ADR-0003). The model fallback added in ADR-0005 covers only retryable errors, runs inside LangGraph's retry, and records the deployment on every attempt, so nothing switches silently |
 | R9 | Streamlit blocks the session during a run (~tens of seconds to minutes) | Live progress via the listener; the A3 worker is the upgrade path |
