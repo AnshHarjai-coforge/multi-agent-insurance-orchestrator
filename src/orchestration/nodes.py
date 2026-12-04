@@ -258,10 +258,20 @@ def escalate_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
     recorder = runtime.context.recorder
     for agent in AGENTS_AFTER_INTAKE:
         recorder.agent_skipped(agent)
-    escalation = Escalation(reason_code=ReasonCode.INVALID_APPLICATION)
+    escalation = Escalation(
+        reason_code=ReasonCode.INVALID_APPLICATION,
+        failed_agent=None,
+        error_type=None,
+        attempts=None,
+    )
     slot: dict[str, JsonValue] = escalation.model_dump(mode="json")
     recorder.case_escalated(slot)
     return {"escalation": slot}
+
+
+def agents_after(agent: AgentName) -> list[AgentName]:
+    """Return the agents that run after the given one, in pipeline order."""
+    raise NotImplementedError
 
 
 def record_decision_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:

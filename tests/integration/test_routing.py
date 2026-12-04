@@ -144,7 +144,12 @@ def test_graph_unusable_application_makes_no_llm_call(tmp_path):
 def test_escalate_writes_invalid_application_as_the_reason(tmp_path):
     final = _run_scenario(tmp_path, "SCN-09")
 
-    assert final["escalation"] == {"reason_code": "INVALID_APPLICATION"}
+    assert final["escalation"] == {
+        "reason_code": "INVALID_APPLICATION",
+        "failed_agent": None,
+        "error_type": None,
+        "attempts": None,
+    }
 
 
 def test_escalated_case_is_decided_refer(tmp_path):

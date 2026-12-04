@@ -140,6 +140,10 @@ class TraceRecorder:
             failure_payload(self.settings, deployment, error, call),
         )
 
+    def last_attempt(self, agent: AgentName) -> int:
+        """Return the number of the agent's latest started attempt."""
+        raise NotImplementedError
+
     def agent_skipped(self, agent: AgentName) -> None:
         """Record that an agent never ran, because the case escalated before it."""
         self.record(EventType.AGENT_SKIPPED, agent, None, {})

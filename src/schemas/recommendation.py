@@ -53,6 +53,8 @@ class ReasonCode(StrEnum):
     # The escalation reasons: the case never reached a normal recommendation.
     PIPELINE_FAILURE = "PIPELINE_FAILURE"
     INVALID_APPLICATION = "INVALID_APPLICATION"
+    # The model declined to answer; a human looks at the case (ADR-0003).
+    MODEL_REFUSAL = "MODEL_REFUSAL"
 
 
 class GateResult(BaseModel):

@@ -17,7 +17,7 @@ from src.orchestration.context import RunContext
 from src.rules.intake_rules import run_intake_rules
 from src.rules.policy import UnderwritingPolicy, load_policy
 from src.schemas.application import NormalizedApplication
-from src.schemas.case import CaseRecord, CaseStatus
+from src.schemas.case import CaseRecord, CaseStatus, Escalation
 from src.schemas.common import AgentName, Fact, Issue, IssueSeverity, IssueType
 from src.schemas.enrichment import (
     Conflict,
@@ -298,6 +298,22 @@ def make_succeeded_event(
         attempt=1,
         ts=FIXED_TIME,
         payload={"deployment": "claude-sonnet-5", "cost_usd": cost_usd},
+    )
+
+
+def make_failure_escalation(
+    agent: AgentName = AgentName.RISK_SCORING,
+    reason_code: ReasonCode = ReasonCode.PIPELINE_FAILURE,
+) -> Escalation:
+    """Return the escalation the error handler writes after an agent's 3 timeouts."""
+    error_type = "timeout"
+    if reason_code == ReasonCode.MODEL_REFUSAL:
+        error_type = "refusal"
+    return Escalation(
+        reason_code=reason_code,
+        failed_agent=agent,
+        error_type=error_type,
+        attempts=3,
     )
 
 

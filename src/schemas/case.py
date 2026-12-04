@@ -5,6 +5,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, JsonValue
 
+from src.schemas.common import AgentName
 from src.schemas.recommendation import Outcome, ReasonCode
 
 
@@ -18,14 +19,20 @@ class CaseStatus(StrEnum):
 class Escalation(BaseModel):
     """Why a case went to a human without a normal recommendation.
 
-    Phase 6 escalates only an unusable application (Intake NONE). The agent that
-    failed, its error type and its attempts arrive with the error handler in
-    Phase 8. Which agents ran is shown by which slots are filled, so it is not
-    stored here.
+    Two things escalate a case: an unusable application (Intake NONE), and an
+    agent that failed for good (the error handler, PRD N). Which agents ran is
+    shown by which slots are filled, so it is not stored here.
     """
 
-    # INVALID_APPLICATION for now; Phase 8 adds PIPELINE_FAILURE and refusals.
+    # INVALID_APPLICATION, PIPELINE_FAILURE or MODEL_REFUSAL.
     reason_code: ReasonCode
+    # The next three are set only when an agent failed; None for an unusable
+    # application, where no agent failed.
+    failed_agent: AgentName | None
+    # The error_type of the failed attempt, for example "timeout" or "refusal".
+    error_type: str | None
+    # How many attempts the failed agent made, the last one included.
+    attempts: int | None
 
 
 class SystemDecision(BaseModel):
