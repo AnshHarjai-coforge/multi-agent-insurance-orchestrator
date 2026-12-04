@@ -16,6 +16,8 @@ from src.service.case_service import (
     get_case_events,
     latest_live_cases,
     list_cases,
+    list_scenarios,
+    scenario_application,
     submit_case,
     validate_application_payload,
 )
@@ -477,3 +479,26 @@ def test_submit_case_calls_the_listener_on_the_callers_thread(tmp_path):
     _submit_listening(components, "SCN-01", offline_llm("SCN-01"), listener)
 
     assert threads == {threading.current_thread()}
+
+
+# ---------- scenarios for the app ----------
+
+
+def test_list_scenarios_gives_every_scenario_in_catalogue_order():
+    scenarios = list_scenarios(SYNTHETIC_DIR)
+
+    ids = []
+    for scenario in scenarios:
+        ids.append(scenario.scenario_id)
+    assert ids == scenario_ids()
+
+
+def test_scenario_application_gives_the_application_the_scenario_runs():
+    application = scenario_application(SYNTHETIC_DIR, "SCN-04")
+
+    assert application == load_scenario_raw("SCN-04")
+
+
+def test_scenario_application_unknown_scenario_raises_value_error():
+    with pytest.raises(ValueError):
+        scenario_application(SYNTHETIC_DIR, "SCN-99")

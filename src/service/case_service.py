@@ -6,6 +6,7 @@ The cost report is in src/service/cost_report.py, and batches in batch.py.
 import uuid
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import langsmith
@@ -21,6 +22,7 @@ from src.orchestration.graph import build_graph
 from src.schemas.application import RawApplication
 from src.schemas.case import CaseRecord, CaseStatus, SystemDecision
 from src.schemas.common import AgentName
+from src.schemas.scenario import Scenario
 from src.schemas.trace import CaseEvent, EventType, TraceRow
 from src.service.build import Components
 from src.storage.case_store import CaseStore
@@ -214,6 +216,18 @@ def list_cases(store: CaseStore, status: CaseStatus | None) -> list[CaseRecord]:
     import src/storage/ (P.3).
     """
     return store.list_cases(status)
+
+
+def list_scenarios(synthetic_data_dir: Path) -> list[Scenario]:
+    """Return every scenario in the catalogue, for the app's scenario cards."""
+    raise NotImplementedError
+
+
+def scenario_application(
+    synthetic_data_dir: Path, scenario_id: str
+) -> dict[str, JsonValue]:
+    """Return the application a scenario runs."""
+    raise NotImplementedError
 
 
 def get_case(store: CaseStore, case_id: str) -> CaseRecord:
