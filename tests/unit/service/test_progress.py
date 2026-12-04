@@ -1,6 +1,11 @@
 from src.schemas.common import AgentName
-from src.schemas.trace import TraceRow
-from src.service.progress import agent_progress, escalation_line, key_result
+from src.schemas.trace import CaseEvent, EventType, TraceRow
+from src.service.progress import (
+    agent_key_results,
+    agent_progress,
+    escalation_line,
+    key_result,
+)
 from tests.helpers import (
     FIXED_TIME,
     make_enrichment_result,
@@ -258,3 +263,35 @@ def test_escalation_line_case_saved_before_phase_8_gives_the_reason_code():
     line = escalation_line({"reason_code": "PIPELINE_FAILURE"})
 
     assert line == "PIPELINE_FAILURE"
+
+
+# ---------- agent_key_results ----------
+
+
+def _succeeded(agent, slot):
+    """Return the succeeded event of an agent's attempt that produced slot."""
+    return CaseEvent(
+        case_id="C-1",
+        seq=1,
+        type=EventType.ATTEMPT_SUCCEEDED,
+        agent=agent,
+        attempt=1,
+        ts=FIXED_TIME,
+        payload={"produced": {agent: slot}},
+    )
+
+
+def test_agent_key_results_reads_each_succeeded_agents_produced_slot():
+    slot = make_risk_assessment().model_dump(mode="json")
+
+    results = agent_key_results([_succeeded(AgentName.RISK_SCORING, slot)])
+
+    assert results[AgentName.RISK_SCORING] == "Score 32 · APPROVE band"
+
+
+def test_agent_key_results_agent_without_a_success_has_no_result():
+    slot = make_risk_assessment().model_dump(mode="json")
+
+    results = agent_key_results([_succeeded(AgentName.RISK_SCORING, slot)])
+
+    assert results[AgentName.RECOMMENDATION] == "no result"

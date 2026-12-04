@@ -13,7 +13,7 @@ from src.schemas.intake import IntakeResult
 from src.schemas.progress import AgentProgress
 from src.schemas.recommendation import Recommendation
 from src.schemas.risk import RiskAssessment
-from src.schemas.trace import TraceRow
+from src.schemas.trace import CaseEvent, EventType, TraceRow
 
 
 def agent_progress(rows: list[TraceRow], finished: bool) -> list[AgentProgress]:
@@ -112,6 +112,11 @@ def key_result(agent: AgentName, slot: dict[str, JsonValue]) -> str:
     if not gates:
         return str(recommendation.outcome)
     return f"{recommendation.outcome} · {', '.join(gates)}"
+
+
+def agent_key_results(events: list[CaseEvent]) -> dict[AgentName, str]:
+    """Return each agent's key result line, read from its succeeded event."""
+    raise NotImplementedError
 
 
 def counted(count: int, word: str) -> str:
