@@ -118,6 +118,11 @@ def deployment_for(settings: Settings, model: str) -> str:
     raise ValueError(f"unknown model {model}; use sonnet or opus")
 
 
+def deployment_for_attempt(settings: Settings, model: str, attempt: int) -> str:
+    """Return the deployment one attempt of an agent calls (ADR-0005)."""
+    raise NotImplementedError
+
+
 def load_settings() -> Settings:
     """Create the settings once at program start; callers pass them down explicitly."""
     return Settings()

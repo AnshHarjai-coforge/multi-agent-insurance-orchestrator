@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from src.config import PROJECT_ROOT, Settings, deployment_for
+from src.config import PROJECT_ROOT, Settings, deployment_for, deployment_for_attempt
 
 
 def clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -119,6 +119,59 @@ def test_deployment_for_unknown_model_raises_value_error(monkeypatch):
 
     with pytest.raises(ValueError):
         deployment_for(settings, "haiku")
+
+
+def test_deployment_for_attempt_first_attempt_uses_the_primary_model(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None, max_attempts=3, sonnet_deployment="my-sonnet")
+
+    deployment = deployment_for_attempt(settings, "sonnet", 1)
+
+    assert deployment == "my-sonnet"
+
+
+def test_deployment_for_attempt_middle_attempt_uses_the_primary_model(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None, max_attempts=3, sonnet_deployment="my-sonnet")
+
+    deployment = deployment_for_attempt(settings, "sonnet", 2)
+
+    assert deployment == "my-sonnet"
+
+
+def test_deployment_for_attempt_last_attempt_of_sonnet_uses_opus(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None, max_attempts=3, opus_deployment="my-opus")
+
+    deployment = deployment_for_attempt(settings, "sonnet", 3)
+
+    assert deployment == "my-opus"
+
+
+def test_deployment_for_attempt_last_attempt_of_opus_uses_sonnet(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None, max_attempts=3, sonnet_deployment="my-sonnet")
+
+    deployment = deployment_for_attempt(settings, "opus", 3)
+
+    assert deployment == "my-sonnet"
+
+
+def test_deployment_for_attempt_single_attempt_uses_the_primary_model(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None, max_attempts=1, opus_deployment="my-opus")
+
+    deployment = deployment_for_attempt(settings, "opus", 1)
+
+    assert deployment == "my-opus"
+
+
+def test_deployment_for_attempt_unknown_model_raises_value_error(monkeypatch):
+    clear_settings_env(monkeypatch)
+    settings = Settings(_env_file=None, max_attempts=3)
+
+    with pytest.raises(ValueError):
+        deployment_for_attempt(settings, "haiku", 3)
 
 
 def test_default_log_level_is_info(monkeypatch):
