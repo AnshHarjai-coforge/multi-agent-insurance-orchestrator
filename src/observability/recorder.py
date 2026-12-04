@@ -25,7 +25,8 @@ class TraceRecorder:
     """Records the events of one case, numbered 1, 2, 3 ... in the order they happen.
 
     One recorder serves one case, so its event numbers never mix with another
-    case's. It does not count attempts: the node passes LangGraph's attempt number.
+    case's. It does not count attempts: the node passes LangGraph's attempt number, and
+    the recorder only remembers the latest one per agent.
     """
 
     def __init__(
@@ -46,6 +47,8 @@ class TraceRecorder:
         # Passed in, so tests can fix the time.
         self.clock = clock
         self.last_seq = 0
+        # Each agent's latest attempt number, as the node passed it in.
+        self.last_attempts: dict[AgentName, int] = {}
 
     def record(
         self,
@@ -87,6 +90,7 @@ class TraceRecorder:
         self, agent: AgentName, attempt: int, received: dict[str, JsonValue]
     ) -> None:
         """Record that an agent attempt began, with what the agent received."""
+        self.last_attempts[agent] = attempt
         self.record(EventType.ATTEMPT_STARTED, agent, attempt, {"received": received})
 
     def attempt_succeeded(
@@ -141,8 +145,18 @@ class TraceRecorder:
         )
 
     def last_attempt(self, agent: AgentName) -> int:
-        """Return the number of the agent's latest started attempt."""
-        raise NotImplementedError
+        """Return the number of the agent's latest started attempt.
+
+        The error handler reads it to say how many attempts a failed agent made,
+        because LangGraph does not hand that number to the handler. The number
+        itself is LangGraph's node_attempt, kept as it was passed in (R3).
+
+        Raises:
+            KeyError: the agent never started an attempt in this case.
+        """
+        if agent not in self.last_attempts:
+            raise KeyError(f"{agent} never started an attempt")
+        return self.last_attempts[agent]
 
     def agent_skipped(self, agent: AgentName) -> None:
         """Record that an agent never ran, because the case escalated before it."""

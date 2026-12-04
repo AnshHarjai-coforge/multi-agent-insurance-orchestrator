@@ -32,8 +32,9 @@ from src.schemas.risk import RiskAssessment
 ESCALATE = "escalate"
 RECORD_DECISION = "record_decision"
 
-# The agents that never run when Intake finds the application unusable.
-AGENTS_AFTER_INTAKE = [
+# The four agents in the order the pipeline runs them.
+PIPELINE_ORDER = [
+    AgentName.INTAKE,
     AgentName.ENRICHMENT,
     AgentName.RISK_SCORING,
     AgentName.RECOMMENDATION,
@@ -249,14 +250,24 @@ def recommendation_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseS
 
 
 def escalate_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
-    """Send an unusable application to a human: record the skipped agents and why.
+    """Send a case to a human: record the agents that never ran, and why.
 
-    In Phase 6 only Intake NONE leads here, so the three later agents never ran
-    and the reason is INVALID_APPLICATION. Phase 8's error handler also routes
-    here after an agent fails.
+    Two paths lead here. After an agent failed for good, the error handler has
+    already written the escalation, so only the agents after the failed one are
+    skipped and the slot is left as it is. After Intake NONE, the three later
+    agents never ran and the reason is INVALID_APPLICATION.
     """
     recorder = runtime.context.recorder
-    for agent in AGENTS_AFTER_INTAKE:
+    if state["escalation"]:
+        escalation = Escalation.model_validate(state["escalation"])
+        if escalation.failed_agent is None:
+            raise ValueError("an escalation already written must name its agent")
+        for agent in agents_after(escalation.failed_agent):
+            recorder.agent_skipped(agent)
+        recorder.case_escalated(state["escalation"])
+        # The slot is already filled; returning it again would change nothing.
+        return {}
+    for agent in agents_after(AgentName.INTAKE):
         recorder.agent_skipped(agent)
     escalation = Escalation(
         reason_code=ReasonCode.INVALID_APPLICATION,
@@ -271,7 +282,14 @@ def escalate_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
 
 def agents_after(agent: AgentName) -> list[AgentName]:
     """Return the agents that run after the given one, in pipeline order."""
-    raise NotImplementedError
+    later = []
+    found = False
+    for name in PIPELINE_ORDER:
+        if found:
+            later.append(name)
+        if name == agent:
+            found = True
+    return later
 
 
 def record_decision_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
