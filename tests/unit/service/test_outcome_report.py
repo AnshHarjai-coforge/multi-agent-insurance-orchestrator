@@ -3,7 +3,6 @@
 from src.llm.fake import FakeLLMClient, load_offline_answers
 from src.schemas.common import AgentName
 from src.schemas.recommendation import Outcome
-from src.service.case_service import submit_case
 from src.service.outcome_report import (
     outcome_totals,
     rejected_item_count,
@@ -11,28 +10,10 @@ from src.service.outcome_report import (
     scenario_outcome_rows,
 )
 from tests.helpers import (
-    FIXED_TIME,
     SYNTHETIC_DIR,
-    FixedClock,
-    load_scenario_raw,
     make_components,
-    make_settings,
-    offline_llm,
+    submit_scenario,
 )
-
-
-def _submit(components, scenario_id, llm=None):
-    """Run a scenario on its offline answers; return the decided case."""
-    if llm is None:
-        llm = offline_llm(scenario_id)
-    return submit_case(
-        load_scenario_raw(scenario_id),
-        scenario_id,
-        llm,
-        components,
-        make_settings(),
-        FixedClock([FIXED_TIME] * 50),
-    )
 
 
 def _referred_scn01_llm():
@@ -46,16 +27,16 @@ def _two_scn01_runs_and_one_scn04(tmp_path):
     """SCN-04, then SCN-01 approved, then SCN-01 referred; return the rows."""
     components = make_components(tmp_path)
     cases = [
-        _submit(components, "SCN-04"),
-        _submit(components, "SCN-01"),
-        _submit(components, "SCN-01", _referred_scn01_llm()),
+        submit_scenario(components, "SCN-04"),
+        submit_scenario(components, "SCN-01"),
+        submit_scenario(components, "SCN-01", _referred_scn01_llm()),
     ]
     return scenario_outcome_rows(cases, SYNTHETIC_DIR)
 
 
 def _final_state(tmp_path, scenario_id="SCN-01"):
     """Return a decided case's final state."""
-    return _submit(make_components(tmp_path), scenario_id).final_state
+    return submit_scenario(make_components(tmp_path), scenario_id).final_state
 
 
 # ---------- scenario_outcome_rows ----------
@@ -87,7 +68,9 @@ def test_scenario_outcome_rows_count_the_runs_that_met_the_expectation(tmp_path)
 
 def test_scenario_outcome_rows_leave_cases_without_a_scenario_out(tmp_path):
     components = make_components(tmp_path)
-    case = _submit(components, "SCN-01").model_copy(update={"scenario_id": None})
+    case = submit_scenario(components, "SCN-01").model_copy(
+        update={"scenario_id": None}
+    )
 
     rows = scenario_outcome_rows([case], SYNTHETIC_DIR)
 

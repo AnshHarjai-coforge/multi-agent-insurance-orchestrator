@@ -41,6 +41,7 @@ from src.schemas.scenario import Scenario, ScenarioCatalogue
 from src.schemas.sources import SourceType
 from src.schemas.trace import CaseEvent, EventType
 from src.service.build import Components
+from src.service.case_service import submit_case
 from src.storage.case_store import CaseStore
 
 # Fixed paths into the repo, so tests never depend on a local .env file.
@@ -388,6 +389,25 @@ def make_components(tmp_path) -> Components:
     """Return the run parts with a fresh case store in the test's folder."""
     store = CaseStore(tmp_path / "underwriting.sqlite")
     return Components(store, make_source_store(), make_policy(), None)
+
+
+def submit_scenario(
+    components: Components,
+    scenario_id: str = "SCN-01",
+    llm=None,
+    settings: Settings | None = None,
+) -> CaseRecord:
+    """Submit a scenario's application with a fixed clock; return the case.
+
+    llm defaults to the scenario's offline answers, settings to make_settings().
+    """
+    if llm is None:
+        llm = offline_llm(scenario_id)
+    if settings is None:
+        settings = make_settings()
+    clock = FixedClock([FIXED_TIME] * 50)
+    raw = load_scenario_raw(scenario_id)
+    return submit_case(raw, scenario_id, llm, components, settings, clock)
 
 
 def offline_llm(scenario_id: str = "SCN-01") -> FakeLLMClient:

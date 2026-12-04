@@ -10,36 +10,24 @@ from src.llm.fake import FakeLLMClient, load_offline_answers
 from src.schemas.common import AgentName
 from src.schemas.recommendation import Outcome, ReasonCode
 from src.schemas.trace import EventType
-from src.service.case_service import get_case_events, submit_case
+from src.service.case_service import get_case_events
 from src.service.offline_answers import (
     answer_problems,
     answers_from_events,
     save_offline_answers,
 )
 from tests.helpers import (
-    FIXED_TIME,
     SYNTHETIC_DIR,
-    FixedClock,
-    load_scenario_raw,
     load_scenarios,
     make_components,
     make_settings,
-    offline_llm,
+    submit_scenario,
 )
 
 
-def _submit(components, scenario_id, llm_mode="foundry", llm=None):
-    """Submit a scenario on its offline answers; return the case record."""
-    if llm is None:
-        llm = offline_llm(scenario_id)
-    return submit_case(
-        load_scenario_raw(scenario_id),
-        scenario_id,
-        llm,
-        components,
-        make_settings(llm_mode=llm_mode),
-        FixedClock([FIXED_TIME] * 50),
-    )
+def _live_settings():
+    """Settings that record a case as live (foundry), as a real live run would."""
+    return make_settings(llm_mode="foundry")
 
 
 def _expected(scenario_id):
@@ -61,7 +49,7 @@ def _synthetic_dir(tmp_path):
 def _live_case(tmp_path, scenario_id="SCN-01"):
     """Run a scenario as a live case; return its components, record and events."""
     components = make_components(tmp_path)
-    record = _submit(components, scenario_id)
+    record = submit_scenario(components, scenario_id, settings=_live_settings())
     return components, record, get_case_events(components.store, record.case_id)
 
 
@@ -155,13 +143,13 @@ def test_save_offline_answers_replays_to_the_same_final_state(tmp_path):
     save_offline_answers(components.store, synthetic_dir, 1)
 
     replay_llm = FakeLLMClient(load_offline_answers(synthetic_dir, "SCN-01"))
-    replay = _submit(components, "SCN-01", llm_mode="fake", llm=replay_llm)
+    replay = submit_scenario(components, "SCN-01", replay_llm)
     assert replay.final_state == record.final_state
 
 
 def test_save_offline_answers_leaves_fake_cases_out(tmp_path):
     components = make_components(tmp_path)
-    _submit(components, "SCN-01", llm_mode="fake")
+    submit_scenario(components, "SCN-01")
     synthetic_dir = _synthetic_dir(tmp_path)
 
     save_offline_answers(components.store, synthetic_dir, 1)
@@ -183,8 +171,8 @@ def test_save_offline_answers_keeps_the_file_when_the_case_missed_its_expectatio
 
 def test_save_offline_answers_looks_only_at_the_latest_cases(tmp_path):
     components = make_components(tmp_path)
-    _submit(components, "SCN-01")
-    _submit(components, "SCN-04")
+    submit_scenario(components, "SCN-01", settings=_live_settings())
+    submit_scenario(components, "SCN-04", settings=_live_settings())
     synthetic_dir = _synthetic_dir(tmp_path)
 
     save_offline_answers(components.store, synthetic_dir, 1)
@@ -196,11 +184,11 @@ def test_save_offline_answers_uses_the_newest_case_that_met_its_expectation(
     tmp_path,
 ):
     components = make_components(tmp_path)
-    good = _submit(components, "SCN-01")
+    good = submit_scenario(components, "SCN-01", settings=_live_settings())
     # A newer SCN-01 case where the model proposed REFER, which the gates allow.
     answers = load_offline_answers(SYNTHETIC_DIR, "SCN-01")
     answers[AgentName.RECOMMENDATION]["proposed_outcome"] = "REFER"
-    _submit(components, "SCN-01", llm=FakeLLMClient(answers))
+    submit_scenario(components, "SCN-01", FakeLLMClient(answers), _live_settings())
     synthetic_dir = _synthetic_dir(tmp_path)
 
     lines = save_offline_answers(components.store, synthetic_dir, 2)
@@ -210,8 +198,8 @@ def test_save_offline_answers_uses_the_newest_case_that_met_its_expectation(
 
 def test_save_offline_answers_returns_one_line_per_scenario(tmp_path):
     components = make_components(tmp_path)
-    _submit(components, "SCN-01")
-    _submit(components, "SCN-08")
+    submit_scenario(components, "SCN-01", settings=_live_settings())
+    submit_scenario(components, "SCN-08", settings=_live_settings())
     synthetic_dir = _synthetic_dir(tmp_path)
 
     lines = save_offline_answers(components.store, synthetic_dir, 2)
