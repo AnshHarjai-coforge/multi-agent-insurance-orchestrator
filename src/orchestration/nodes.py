@@ -15,7 +15,7 @@ from src.agents.enrichment import enrichment_agent
 from src.agents.intake import intake_agent
 from src.agents.recommendation import recommendation_agent
 from src.agents.risk_scoring import risk_scoring_agent
-from src.config import deployment_for
+from src.config import deployment_for_attempt
 from src.llm.client import LLMClient, LLMResult
 from src.llm.errors import NonRetryableError
 from src.llm.recording import RecordingLLMClient
@@ -129,9 +129,10 @@ def intake_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState:
     """Run Intake on the submitted application and fill the intake slot."""
     settings = runtime.context.settings
     policy = runtime.context.policy
-    # The fallback to the other model on the last attempt comes with the
-    # RetryPolicy in Phase 8; until then every attempt uses the primary model.
-    deployment = deployment_for(settings, settings.model_intake)
+    # The last of several attempts uses the other model (ADR-0005).
+    deployment = deployment_for_attempt(
+        settings, settings.model_intake, attempt_number(runtime)
+    )
     application_raw = state["application_raw"]
 
     def call_agent(llm: LLMClient) -> BaseModel:
@@ -149,7 +150,9 @@ def enrichment_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseState
     """Run Enrichment on the application and Intake's result; fill its slot."""
     context = runtime.context
     settings = context.settings
-    deployment = deployment_for(settings, settings.model_enrichment)
+    deployment = deployment_for_attempt(
+        settings, settings.model_enrichment, attempt_number(runtime)
+    )
     application_raw = state["application_raw"]
     intake_slot = state["intake"]
 
@@ -179,7 +182,9 @@ def risk_scoring_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseSta
     """Run Risk scoring on the application, Intake's and Enrichment's results."""
     context = runtime.context
     settings = context.settings
-    deployment = deployment_for(settings, settings.model_risk_scoring)
+    deployment = deployment_for_attempt(
+        settings, settings.model_risk_scoring, attempt_number(runtime)
+    )
     application_raw = state["application_raw"]
     intake_slot = state["intake"]
     enrichment_slot = state["enrichment"]
@@ -214,7 +219,9 @@ def recommendation_node(state: CaseState, runtime: Runtime[RunContext]) -> CaseS
     """Run Recommendation on the application and the three earlier results."""
     context = runtime.context
     settings = context.settings
-    deployment = deployment_for(settings, settings.model_recommendation)
+    deployment = deployment_for_attempt(
+        settings, settings.model_recommendation, attempt_number(runtime)
+    )
     application_raw = state["application_raw"]
     intake_slot = state["intake"]
     enrichment_slot = state["enrichment"]

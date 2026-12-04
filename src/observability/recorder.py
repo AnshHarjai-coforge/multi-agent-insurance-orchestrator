@@ -14,7 +14,7 @@ from pydantic import JsonValue
 from src.config import Settings
 from src.llm.client import LLMResult
 from src.llm.cost import call_cost_usd
-from src.llm.errors import NonRetryableError, RetryableError
+from src.llm.errors import NonRetryableError, RetryableError, error_type_of
 from src.schemas.common import AgentName
 from src.schemas.trace import CaseEvent, EventType
 
@@ -186,11 +186,9 @@ def failure_payload(
     call. The cost is None when the tokens are unknown (a timeout), so it is
     never guessed.
     """
-    error_type = "unexpected"
     input_tokens = None
     output_tokens = None
     if isinstance(error, RetryableError) or isinstance(error, NonRetryableError):
-        error_type = error.error_type
         input_tokens = error.input_tokens
         output_tokens = error.output_tokens
     if call is not None:
@@ -201,7 +199,7 @@ def failure_payload(
     if input_tokens is not None and output_tokens is not None:
         cost_usd = call_cost_usd(settings, deployment, input_tokens, output_tokens)
     return {
-        "error_type": error_type,
+        "error_type": error_type_of(error),
         "retryable": isinstance(error, RetryableError),
         "message": str(error),
         "deployment": deployment,

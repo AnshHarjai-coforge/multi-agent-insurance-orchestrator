@@ -28,26 +28,42 @@ def _run(tmp_path, ids, settings=None):
     return components.store, lines
 
 
-def _broken_scn01_settings(tmp_path):
-    """Settings whose data folder gives SCN-01 an answer Intake cannot read."""
+def _copied_data_settings(tmp_path):
+    """Return settings whose data folder is a copy the test may change."""
     folder = tmp_path / "synthetic"
     shutil.copytree(SYNTHETIC_DIR, folder)
-    (folder / "offline_llm_responses" / "SCN-01.json").write_text(
-        '{"intake": {"not_a_field": 1}}'
-    )
-    return make_settings(synthetic_data_dir=folder)
+    return make_settings(synthetic_data_dir=folder), folder
+
+
+def _missing_scn01_answers_settings(tmp_path):
+    """Settings whose data folder has no offline answers file for SCN-01.
+
+    The case then stops before it starts, with FileNotFoundError.
+    """
+    settings, folder = _copied_data_settings(tmp_path)
+    (folder / "offline_llm_responses" / "SCN-01.json").unlink()
+    return settings
+
+
+def _unreadable_scn01_answers_settings(tmp_path):
+    """Settings whose SCN-01 answers file holds a number instead of an object.
+
+    Reading it raises TypeError outside any agent, an error the batch does not
+    expect, like a bug or a locked database would.
+    """
+    settings, folder = _copied_data_settings(tmp_path)
+    (folder / "offline_llm_responses" / "SCN-01.json").write_text("5")
+    return settings
 
 
 def _unscripted_scn01_settings(tmp_path):
-    """Settings whose data folder has no answers at all for SCN-01.
+    """Settings whose SCN-01 answers file is empty, so Intake's LLM call fails.
 
-    The fake client then raises KeyError, an error no agent turns into one of
-    our LLM errors, like a bug or a locked database would.
+    The agent fails for good, so the case escalates instead of stopping.
     """
-    folder = tmp_path / "synthetic"
-    shutil.copytree(SYNTHETIC_DIR, folder)
+    settings, folder = _copied_data_settings(tmp_path)
     (folder / "offline_llm_responses" / "SCN-01.json").write_text("{}")
-    return make_settings(synthetic_data_dir=folder)
+    return settings
 
 
 # ---------- batch_scenario_ids ----------
@@ -102,16 +118,16 @@ def test_run_batch_line_names_the_outcome(tmp_path):
     assert "REFER" in lines[0]
 
 
-def test_run_batch_failed_case_still_lets_the_others_finish(tmp_path):
-    settings = _broken_scn01_settings(tmp_path)
+def test_run_batch_stopped_case_still_lets_the_others_finish(tmp_path):
+    settings = _missing_scn01_answers_settings(tmp_path)
 
     store, _ = _run(tmp_path, ["SCN-01", "SCN-04"], settings)
 
     assert len(list_cases(store, CaseStatus.DECIDED)) == 1
 
 
-def test_run_batch_failed_case_line_says_it_stopped(tmp_path):
-    settings = _broken_scn01_settings(tmp_path)
+def test_run_batch_stopped_case_line_says_it_stopped(tmp_path):
+    settings = _missing_scn01_answers_settings(tmp_path)
 
     _, lines = _run(tmp_path, ["SCN-01"], settings)
 
@@ -119,7 +135,7 @@ def test_run_batch_failed_case_line_says_it_stopped(tmp_path):
 
 
 def test_run_batch_unexpected_error_still_lets_the_others_finish(tmp_path):
-    settings = _unscripted_scn01_settings(tmp_path)
+    settings = _unreadable_scn01_answers_settings(tmp_path)
 
     store, _ = _run(tmp_path, ["SCN-01", "SCN-04"], settings)
 
@@ -127,8 +143,16 @@ def test_run_batch_unexpected_error_still_lets_the_others_finish(tmp_path):
 
 
 def test_run_batch_unexpected_error_line_names_the_error(tmp_path):
+    settings = _unreadable_scn01_answers_settings(tmp_path)
+
+    _, lines = _run(tmp_path, ["SCN-01"], settings)
+
+    assert "stopped (unexpected TypeError)" in lines[0]
+
+
+def test_run_batch_failed_agent_line_shows_the_escalation(tmp_path):
     settings = _unscripted_scn01_settings(tmp_path)
 
     _, lines = _run(tmp_path, ["SCN-01"], settings)
 
-    assert "stopped (unexpected KeyError)" in lines[0]
+    assert "REFER (PIPELINE_FAILURE)" in lines[0]

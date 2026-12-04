@@ -257,8 +257,7 @@ def test_contract_error_traceback_holds_no_value_from_the_case(tmp_path):
 
 def test_failed_attempt_after_a_billed_call_records_its_tokens(tmp_path):
     context = make_run_context(tmp_path, llm=_WrongAnswerClient())
-    with pytest.raises(AttributeError):
-        _run(context)
+    _run(context)
 
     failed = _event(tmp_path, EventType.ATTEMPT_FAILED, AgentName.INTAKE)
 
@@ -331,13 +330,11 @@ def test_graph_records_opus_as_the_recommendation_deployment(tmp_path):
     assert produced.payload["deployment"] == "claude-opus-5"
 
 
-def test_graph_records_a_failed_attempt_before_raising(tmp_path):
+def test_graph_records_a_failed_attempt_before_escalating(tmp_path):
     context = make_run_context(tmp_path, llm=_intake_answer_only())
 
-    with pytest.raises(KeyError):
-        _run(context)
+    _run(context)
 
-    assert _types_and_agents(tmp_path)[-1] == [
-        EventType.ATTEMPT_FAILED,
-        AgentName.ENRICHMENT,
-    ]
+    assert [EventType.ATTEMPT_FAILED, AgentName.ENRICHMENT] in _types_and_agents(
+        tmp_path
+    )
