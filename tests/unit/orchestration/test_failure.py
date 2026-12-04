@@ -1,3 +1,5 @@
+import logging
+
 from langgraph.errors import NodeError
 from langgraph.runtime import Runtime
 
@@ -121,3 +123,38 @@ def test_escalate_on_agent_failure_after_one_refusal_records_one_attempt(tmp_pat
     command = _handle(tmp_path, LLMRefusalError("declined"), attempts=1)
 
     assert command.update["escalation"]["attempts"] == 1
+
+
+def _error_records(caplog):
+    """Return the ERROR log records."""
+    records = []
+    for record in caplog.records:
+        if record.levelno == logging.ERROR:
+            records.append(record)
+    return records
+
+
+def test_escalate_on_agent_failure_bug_in_our_code_logs_its_traceback(tmp_path, caplog):
+    _handle(tmp_path, KeyError("intake"), attempts=1)
+
+    assert _error_records(caplog)[0].exc_info is not None
+
+
+def test_escalate_on_agent_failure_configuration_error_logs_a_fix_hint(
+    tmp_path, caplog
+):
+    _handle(tmp_path, NonRetryableError("configuration", "bad key"), attempts=1)
+
+    assert "ANTHROPIC_FOUNDRY_API_KEY" in _error_records(caplog)[0].getMessage()
+
+
+def test_escalate_on_agent_failure_contract_error_logs_an_error(tmp_path, caplog):
+    _handle(tmp_path, NonRetryableError("contract", "1 validation error"), attempts=1)
+
+    assert len(_error_records(caplog)) == 1
+
+
+def test_escalate_on_agent_failure_timeout_logs_no_error(tmp_path, caplog):
+    _handle(tmp_path, TIMEOUT)
+
+    assert _error_records(caplog) == []

@@ -269,6 +269,15 @@ def test_case_cost_row_counts_failed_attempts_with_unknown_tokens():
     assert row.unknown_token_attempts == 1
 
 
+def test_case_cost_row_failure_before_any_call_is_not_unknown_tokens():
+    # A contract error while re-reading an earlier slot never reached the model.
+    rows = [_attempt(1, "failed", 10, None, None, "contract")]
+
+    row = case_cost_row(_case(), rows)
+
+    assert row.unknown_token_attempts == 0
+
+
 def test_case_cost_row_without_retries_has_no_retry_overhead():
     row = case_cost_row(_case(), _one_case_rows())
 

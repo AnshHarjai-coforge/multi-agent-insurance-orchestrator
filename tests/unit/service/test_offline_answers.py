@@ -16,6 +16,7 @@ from src.service.case_service import get_case_events
 from src.service.offline_answers import (
     answer_problems,
     answers_from_events,
+    failure_problems,
     save_offline_answers,
 )
 from tests.helpers import (
@@ -240,3 +241,12 @@ def test_save_offline_answers_returns_one_line_per_scenario(tmp_path):
     lines = save_offline_answers(components.store, synthetic_dir, 2)
 
     assert len(lines) == 2
+
+
+def test_failure_problems_escalation_recorded_before_phase_8_gives_no_problem():
+    # Cases saved before Phase 8 hold only the reason code in their escalation.
+    final_state = {"escalation": {"reason_code": "INVALID_APPLICATION"}}
+
+    problems = failure_problems(final_state)
+
+    assert problems == []

@@ -83,3 +83,12 @@ def test_setup_logging_keeps_langgraphs_warnings(tmp_path):
     logging.getLogger("langgraph").warning("something is wrong")
 
     assert "something is wrong" in _log_text(log_path)
+
+
+def test_setup_logging_at_debug_keeps_langgraphs_info_lines(tmp_path):
+    log_path = tmp_path / "app.log"
+    setup_logging(log_path, "DEBUG")
+
+    logging.getLogger("langgraph.pregel._retry").info("Retrying task risk_scoring")
+
+    assert "Retrying task" in _log_text(log_path)

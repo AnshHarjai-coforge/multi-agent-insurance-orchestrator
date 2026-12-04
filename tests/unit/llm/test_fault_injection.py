@@ -174,3 +174,8 @@ def test_parse_fault_flag_negative_count_raises_value_error():
 def test_parse_fault_flag_without_a_colon_raises_value_error():
     with pytest.raises(ValueError):
         parse_fault_flag("risk_scoring")
+
+
+def test_parse_fault_flag_non_ascii_digit_gets_the_usage_message():
+    with pytest.raises(ValueError, match="AGENT:TIMEOUTS"):
+        parse_fault_flag("risk_scoring:\u00b2")
